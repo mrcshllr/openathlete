@@ -342,12 +342,24 @@ const SUUNTO_ACTIVITY_NAMES: Record<number, string> = {
   121: 'Yoga',
 };
 
+const SUUNTO_OWN_NAMES = new Set([
+  ...Object.values(SUUNTO_ACTIVITY_NAMES),
+  'Suunto activity',
+]);
+
 /** The name we gave Suunto workouts before reading their sport */
 const GENERATED_NAME = /^Suunto Workout [0-9a-f]+$/;
 
 /** Whether an activity still has the name we generated from its key */
 export const isGeneratedSuuntoName = (name: string) =>
   GENERATED_NAME.test(name);
+
+/**
+ * Whether an activity is still named after its sport or its key, and not by
+ * its athlete: the title written in the Suunto app is still worth asking for
+ */
+export const isSuuntoOwnName = (name: string) =>
+  SUUNTO_OWN_NAMES.has(name) || isGeneratedSuuntoName(name);
 
 /**
  * A workout's name: the one the athlete gave it in the Suunto app, else its
