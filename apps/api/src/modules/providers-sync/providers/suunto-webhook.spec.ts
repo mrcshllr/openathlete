@@ -192,6 +192,21 @@ describe('SuuntoProviderService webhooks', () => {
       });
     });
 
+    it('looks once a day, for every account that imports activities', async () => {
+      const { service, prisma, queue } = setup({
+        ENABLE_ACTIVITY_IMPORT: true as unknown as string,
+      });
+      prisma.providerAccount.findMany.mockResolvedValue([
+        { providerAccountId: 7 },
+        { providerAccountId: 8 },
+      ]);
+
+      await service.queueDailyTitles();
+
+      expect(queue.addSuuntoTitlesJob).toHaveBeenCalledTimes(2);
+      expect(queue.addSuuntoTitlesJob).toHaveBeenCalledWith(7, 60_000);
+    });
+
     it('spares the quota when every recent activity has its title', async () => {
       const { service, prisma } = setup();
       prisma.providerAccount.findUnique.mockResolvedValue(account);

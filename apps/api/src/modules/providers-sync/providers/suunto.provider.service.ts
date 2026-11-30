@@ -1651,4 +1651,30 @@ export class SuuntoProviderService
       );
     }
   }
+
+  /**
+   * Titles written in the Suunto app days after the workout, or while no new
+   * workout came to trigger a look: a daily pass over the accounts. It asks
+   * Suunto only for those with a recent activity still without its title.
+   */
+  @Cron('10 5 * * *', { timeZone: 'UTC' })
+  async queueDailyTitles(): Promise<void> {
+    // The API and the worker run the same image: one of them queues
+    if (this.configService.get('ENABLE_ACTIVITY_IMPORT') !== true) return;
+    const accounts = await this.prisma.providerAccount.findMany({
+      where: {
+        provider: ConnectorProvider.SUUNTO,
+        status: 'active',
+        importActivitiesEnabled: true,
+      },
+      select: { providerAccountId: true },
+    });
+    for (const [index, account] of accounts.entries()) {
+      // Spread the requests over an hour
+      await this.queueService.addSuuntoTitlesJob(
+        account.providerAccountId,
+        Math.round((index / Math.max(1, accounts.length)) * 3_600_000) + 60_000,
+      );
+    }
+  }
 }
