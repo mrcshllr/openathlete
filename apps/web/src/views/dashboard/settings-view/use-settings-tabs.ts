@@ -53,13 +53,15 @@ export function useSettingsTabs() {
     useCurrentSubscription();
   // The instance's administrators only: nothing to see for the others
   const { data: adminAccess } = useAdminAccessQuery();
-  // Nothing to subscribe to on instances without billing, nor in the
-  // Android app; the iOS app sells through the App Store when it is set up
+  // Nothing to subscribe to on instances without billing; a mobile app
+  // sells through its store when the instance is set up for it (the
+  // Android app has no channel at all until then)
   const channel = purchaseChannel();
   const showSubscription =
     Boolean(subscription?.billingEnabled) &&
     (channel === 'stripe' ||
-      (channel === 'app-store' && Boolean(subscription?.appStoreEnabled)));
+      (channel === 'app-store' && Boolean(subscription?.appStoreEnabled)) ||
+      (channel === 'play-store' && Boolean(subscription?.playStoreEnabled)));
 
   const allowedTabs = [
     'connectors',

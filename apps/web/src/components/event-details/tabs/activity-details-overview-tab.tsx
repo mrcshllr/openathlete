@@ -29,6 +29,7 @@ import { ReserveCard } from '../../performance-model/reserve-card';
 import { ActivityRecordsCharts } from '../../records/activity-records-charts';
 import { ChartRecord } from '../../records/record-metrics';
 import { StrengthLogCard } from '../../strength/strength-log-card';
+import { ActivityRecordNudge } from '../../supporter/activity-record-nudge';
 import { ActivitySupporterNudge } from '../../supporter/activity-supporter-nudge';
 import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card';
 import { ActivityDetailsMap } from '../activity-details-map';
@@ -188,6 +189,7 @@ export function ActivityDetailsOverviewTab({
           startDate={new Date(event.startDate)}
         />
       )}
+      <ActivityRecordNudge event={event} isMyActivity={isMyActivity} />
       {/* Its athlete or their coaches, the only ones who see it, can fix it */}
       {!!stream?.time?.length && (
         <CorrectionsCard event={event} stream={stream} />
