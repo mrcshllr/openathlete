@@ -183,6 +183,8 @@
   "statistics_recovery_resting": "Resting heart rate",
   "statistics_recovery_sleep": "Sleep",
   "statistics_recovery_empty": "Recovery shows once your watch or your own entries bring heart rate variability, resting heart rate or sleep.",
+  "statistics_recovery_read": "{name}: {recent} on average over the last 7 days, {before} over the days before.",
+  "statistics_recovery_read_limit": "A week's mean says more than a night, but not why: illness, travel, heat and alcohol move these figures as training does.",
   "statistics_changed_time": "Training time: {percent}% against the period before.",
   "statistics_changed_load": "Load: {percent}% against the period before.",
   "statistics_predictions_title": "Likely race times",

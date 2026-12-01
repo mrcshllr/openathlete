@@ -5,7 +5,12 @@ import { GarminAttribution } from '../garmin-attribution/garmin-attribution';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { SkeletonChart } from '../ui/skeleton';
 import { MetricInfo } from './metric-info';
-import { RecoveryPoint, recoveryTrend } from './recovery-data';
+import { QuickRead, QuickReadLine } from './quick-read';
+import {
+  RecoveryPoint,
+  recentAgainstBefore,
+  recoveryTrend,
+} from './recovery-data';
 import { StatChart } from './stat-chart';
 import { StatSection } from './stat-section';
 import { Period } from './statistics-period';
@@ -84,41 +89,65 @@ function Recovery({ athleteId, period, visible }: P & { visible: boolean }) {
       </Card>
     );
   }
+  // The last week against the days before it, then what it cannot say
+  const read = series.flatMap((item): QuickReadLine[] => {
+    const levels = recentAgainstBefore(points, item.value);
+    const withUnit = (text: string) =>
+      item.unit ? `${text} ${item.unit}` : text;
+    return levels
+      ? [
+          {
+            kind: 'observation',
+            text: m.statistics_recovery_read({
+              name: item.title,
+              recent: withUnit(item.format(levels.recent)),
+              before: withUnit(item.format(levels.before)),
+            }),
+          },
+        ]
+      : [];
+  });
+  const lines: QuickReadLine[] = read.length
+    ? [...read, { kind: 'limit', text: m.statistics_recovery_read_limit() }]
+    : [];
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-recovery>
-      {series.map((item) => (
-        <Card
-          key={item.key}
-          className="gap-0 py-0"
-          data-recovery-series={item.key}
-        >
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 pb-2">
-            <CardTitle className="text-sm font-medium">
-              {item.title}
-              {item.unit && (
-                <span className="font-normal text-muted-foreground">
-                  {' '}
-                  ({item.unit})
-                </span>
-              )}
-            </CardTitle>
-            {item.estimate && <MetricInfo metric="hrvTrend" />}
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <StatChart
-              label={item.title}
-              granularity="day"
-              color={item.color}
-              formatValue={item.format}
-              data={points.map((point) => ({
-                period: point.date,
-                partial: false,
-                value: item.value(point),
-              }))}
-            />
-          </CardContent>
-        </Card>
-      ))}
+    <div className="space-y-3">
+      <QuickRead lines={lines} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-recovery>
+        {series.map((item) => (
+          <Card
+            key={item.key}
+            className="gap-0 py-0"
+            data-recovery-series={item.key}
+          >
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 pb-2">
+              <CardTitle className="text-sm font-medium">
+                {item.title}
+                {item.unit && (
+                  <span className="font-normal text-muted-foreground">
+                    {' '}
+                    ({item.unit})
+                  </span>
+                )}
+              </CardTitle>
+              {item.estimate && <MetricInfo metric="hrvTrend" />}
+            </CardHeader>
+            <CardContent className="p-4 pt-0">
+              <StatChart
+                label={item.title}
+                granularity="day"
+                color={item.color}
+                formatValue={item.format}
+                data={points.map((point) => ({
+                  period: point.date,
+                  partial: false,
+                  value: item.value(point),
+                }))}
+              />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }

@@ -183,6 +183,8 @@
   "statistics_recovery_resting": "Ruhepuls",
   "statistics_recovery_sleep": "Schlaf",
   "statistics_recovery_empty": "Erholung wird angezeigt, sobald deine Uhr oder deine eigenen Einträge Herzfrequenzvariabilität, Ruhepuls oder Schlaf liefern.",
+  "statistics_recovery_read": "{name}: im Mittel {recent} in den letzten 7 Tagen, {before} in den Tagen davor.",
+  "statistics_recovery_read_limit": "Ein Wochenmittel sagt mehr als eine Nacht, aber nicht warum: Krankheit, Reisen, Hitze und Alkohol verschieben diese Werte ebenso wie Training.",
   "statistics_changed_time": "Trainingszeit: {percent} % gegenüber dem Zeitraum davor.",
   "statistics_changed_load": "Belastung: {percent} % gegenüber dem Zeitraum davor.",
   "statistics_predictions_title": "Wahrscheinliche Wettkampfzeiten",

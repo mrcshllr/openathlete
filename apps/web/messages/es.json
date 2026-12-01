@@ -183,6 +183,8 @@
   "statistics_recovery_resting": "Frecuencia cardíaca en reposo",
   "statistics_recovery_sleep": "Sueño",
   "statistics_recovery_empty": "La recuperación aparece cuando tu reloj o tus datos aportan variabilidad cardíaca, frecuencia en reposo o sueño.",
+  "statistics_recovery_read": "{name}: {recent} de media en los últimos 7 días, {before} en los días anteriores.",
+  "statistics_recovery_read_limit": "La media de una semana dice más que una noche, pero no por qué: enfermedad, viajes, calor y alcohol mueven estos valores igual que el entrenamiento.",
   "statistics_changed_time": "Tiempo de entrenamiento: {percent} % respecto al periodo anterior.",
   "statistics_changed_load": "Carga: {percent} % respecto al periodo anterior.",
   "statistics_predictions_title": "Tiempos de carrera probables",

@@ -183,6 +183,8 @@
   "statistics_recovery_resting": "Rusthartslag",
   "statistics_recovery_sleep": "Slaap",
   "statistics_recovery_empty": "Herstel verschijnt zodra je horloge of je eigen invoer hartslagvariabiliteit, rusthartslag of slaap aanlevert.",
+  "statistics_recovery_read": "{name}: gemiddeld {recent} in de laatste 7 dagen, {before} in de dagen ervoor.",
+  "statistics_recovery_read_limit": "Een weekgemiddelde zegt meer dan één nacht, maar niet waarom: ziekte, reizen, hitte en alcohol verschuiven deze waarden net als training.",
   "statistics_changed_time": "Trainingstijd: {percent}% tegenover de periode ervoor.",
   "statistics_changed_load": "Belasting: {percent}% tegenover de periode ervoor.",
   "statistics_predictions_title": "Waarschijnlijke wedstrijdtijden",

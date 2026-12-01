@@ -181,6 +181,8 @@
   "statistics_recovery_resting": "Fréquence cardiaque de repos",
   "statistics_recovery_sleep": "Sommeil",
   "statistics_recovery_empty": "La récupération apparaît dès que votre montre ou vos saisies apportent la variabilité cardiaque, la fréquence de repos ou le sommeil.",
+  "statistics_recovery_read": "{name} : {recent} en moyenne sur les 7 derniers jours, {before} sur les jours précédents.",
+  "statistics_recovery_read_limit": "La moyenne d’une semaine en dit plus qu’une nuit, mais pas pourquoi : maladie, voyage, chaleur et alcool font bouger ces chiffres comme l’entraînement.",
   "statistics_changed_time": "Temps d'entraînement : {percent} % par rapport à la période précédente.",
   "statistics_changed_load": "Charge : {percent} % par rapport à la période précédente.",
   "statistics_predictions_title": "Temps de course probables",

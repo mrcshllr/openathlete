@@ -183,6 +183,8 @@
   "statistics_recovery_resting": "Tętno spoczynkowe",
   "statistics_recovery_sleep": "Sen",
   "statistics_recovery_empty": "Regeneracja pojawi się, gdy Twój zegarek lub Twoje wpisy dostarczą zmienność rytmu serca, tętno spoczynkowe lub sen.",
+  "statistics_recovery_read": "{name}: średnio {recent} w ostatnich 7 dniach, {before} w dniach wcześniejszych.",
+  "statistics_recovery_read_limit": "Średnia z tygodnia mówi więcej niż jedna noc, ale nie mówi dlaczego: choroba, podróż, upał i alkohol zmieniają te wartości tak samo jak trening.",
   "statistics_changed_time": "Czas treningu: {percent}% wobec poprzedniego okresu.",
   "statistics_changed_load": "Obciążenie: {percent}% wobec poprzedniego okresu.",
   "statistics_predictions_title": "Prawdopodobne czasy na zawodach",

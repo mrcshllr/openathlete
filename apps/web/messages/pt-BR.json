@@ -183,6 +183,8 @@
   "statistics_recovery_resting": "Frequência cardíaca de repouso",
   "statistics_recovery_sleep": "Sono",
   "statistics_recovery_empty": "A recuperação aparece quando seu relógio ou seus registros trazem variabilidade cardíaca, frequência de repouso ou sono.",
+  "statistics_recovery_read": "{name}: {recent} em média nos últimos 7 dias, {before} nos dias anteriores.",
+  "statistics_recovery_read_limit": "A média de uma semana diz mais do que uma noite, mas não o porquê: doença, viagens, calor e álcool mexem nesses números tanto quanto o treino.",
   "statistics_changed_time": "Tempo de treino: {percent}% em relação ao período anterior.",
   "statistics_changed_load": "Carga: {percent}% em relação ao período anterior.",
   "statistics_predictions_title": "Tempos prováveis de prova",
