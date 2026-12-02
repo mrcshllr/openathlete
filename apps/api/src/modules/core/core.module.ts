@@ -213,6 +213,9 @@ import { YearReviewService } from './services/year-review.service';
     MetricService,
     RecordService,
     TrainingZoneService,
+    CustomExerciseService,
+    // Recorded files brought by an import from another platform
+    ManualFitImportService,
   ],
 })
 export class CoreModule {}

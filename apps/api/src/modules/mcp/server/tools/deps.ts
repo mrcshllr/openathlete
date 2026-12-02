@@ -6,6 +6,7 @@ import type {
 import { z } from 'zod';
 
 import { CaslAbilityFactory } from 'src/modules/auth';
+import { CustomExerciseService } from 'src/modules/core/services/custom-exercise.service';
 import { CycleService } from 'src/modules/core/services/cycle.service';
 import { EventBatchService } from 'src/modules/core/services/event-batch.service';
 import { EventBulkService } from 'src/modules/core/services/event-bulk.service';
@@ -36,6 +37,7 @@ export type ToolDeps = {
   records: RecordService;
   statistics: StatisticsService;
   plans: TrainingPlanLibraryService;
+  customExercises: CustomExerciseService;
 };
 
 export type ToolRegistrar = (

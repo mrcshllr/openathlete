@@ -674,6 +674,16 @@ export class EventService {
       throw new ForbiddenException('You are not allowed to create this event');
     }
 
+    // Checked before anything is written: a refused workout must not leave
+    // its session behind, empty
+    const parsedWorkout =
+      type === 'TRAINING' && workout
+        ? createWorkoutSchema.safeParse({ steps: workout.steps || [] })
+        : null;
+    if (parsedWorkout && !parsedWorkout.success) {
+      throw new BadRequestException(parsedWorkout.error.format());
+    }
+
     const created = await this.prisma.event.create({
       data: {
         athleteId: finalAthleteId,
@@ -696,19 +706,13 @@ export class EventService {
       include: EVENT_INCLUDES,
     });
 
-    if (type === 'TRAINING' && workout && created.training) {
-      const parsed = createWorkoutSchema.safeParse({
-        steps: workout.steps || [],
-      });
-      if (!parsed.success) {
-        throw new BadRequestException(parsed.error.format());
-      }
+    if (parsedWorkout?.success && created.training) {
       // Leftover zones of another athlete become the athlete's own
       const stepsForCreate = await remapZonesForAthlete(
         this.prisma,
         finalAthleteId,
         created.training.sport,
-        parsed.data.steps,
+        parsedWorkout.data.steps,
       );
       const workoutData = await this.prisma.workout.create({
         data: {
@@ -808,7 +812,7 @@ export class EventService {
     isFuture: boolean,
   ): Promise<number | null> {
     try {
-      const [event, hrMax, hrRest] = await Promise.all([
+      const [event, hrMax, hrRest, hrThreshold] = await Promise.all([
         this.prisma.event.findUnique({
           where: { eventId },
           include: {
@@ -850,6 +854,10 @@ export class EventService {
           where: { athleteId, type: MetricType.HR_REST },
           orderBy: { date: 'desc' },
         }),
+        this.prisma.athleteMetric.findFirst({
+          where: { athleteId, type: MetricType.HR_THRESHOLD },
+          orderBy: { date: 'desc' },
+        }),
       ]);
 
       if (!event?.training || !event.athlete) {
@@ -861,6 +869,9 @@ export class EventService {
           ...(hrMax ? [{ type: MetricType.HR_MAX, value: hrMax.value }] : []),
           ...(hrRest
             ? [{ type: MetricType.HR_REST, value: hrRest.value }]
+            : []),
+          ...(hrThreshold
+            ? [{ type: MetricType.HR_THRESHOLD, value: hrThreshold.value }]
             : []),
         ],
         event.athlete.user.gender,

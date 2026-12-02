@@ -26,6 +26,7 @@ export {
   estimateStepDistanceFromDuration,
   defaultSpeedForSport,
   isDurationSetByHand,
+  knownMetricType,
   paceToSpeed,
   speedToPace,
   speedMsToKmh,
