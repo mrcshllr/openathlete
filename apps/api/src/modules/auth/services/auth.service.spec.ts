@@ -1,3 +1,5 @@
+import { sign } from 'jsonwebtoken';
+
 import {
   ConflictException,
   ForbiddenException,
@@ -179,5 +181,22 @@ describe('an account the administrator locked', () => {
     await expect(
       service.validateUser({ userId: 7, email: locked.email } as never),
     ).resolves.toMatchObject({ userId: 7 });
+  });
+});
+
+describe('AuthService.refresh', () => {
+  it('answers 401 to an expired or forged refresh token', async () => {
+    const { service } = setup();
+    const expired = sign(
+      { userId: 7, exp: Math.floor(Date.now() / 1000) - 60 },
+      'test-jwt-secret-at-least-32-characters-long',
+    );
+
+    await expect(service.refresh(expired)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    await expect(service.refresh('not-a-token')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 });

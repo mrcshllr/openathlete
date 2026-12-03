@@ -1046,26 +1046,6 @@ export class SuuntoProviderService
     return toQueue.length;
   }
 
-  /** Activities saved before their sport was read were named after their key */
-  private async renameGeneratedNames(
-    activities: ImportedActivity[],
-    savedById: Map<string, { eventId: number; event: { name: string } }>,
-  ): Promise<number> {
-    const updates = activities.flatMap((activity) => {
-      const saved = savedById.get(activity.externalId);
-      if (!saved || !isGeneratedSuuntoName(saved.event.name)) return [];
-      if (isGeneratedSuuntoName(activity.name)) return [];
-      return [
-        this.prisma.event.update({
-          where: { eventId: saved.eventId },
-          data: { name: activity.name },
-        }),
-      ];
-    });
-    if (updates.length > 0) await this.prisma.$transaction(updates);
-    return updates.length;
-  }
-
   /**
    * Gives the activities already saved the title their athlete wrote in the
    * Suunto app, when they still carry Suunto's own name: imported before the
@@ -1105,6 +1085,26 @@ export class SuuntoProviderService
         data: { name: title },
       });
     }
+  }
+
+  /** Activities saved before their sport was read were named after their key */
+  private async renameGeneratedNames(
+    activities: ImportedActivity[],
+    savedById: Map<string, { eventId: number; event: { name: string } }>,
+  ): Promise<number> {
+    const updates = activities.flatMap((activity) => {
+      const saved = savedById.get(activity.externalId);
+      if (!saved || !isGeneratedSuuntoName(saved.event.name)) return [];
+      if (isGeneratedSuuntoName(activity.name)) return [];
+      return [
+        this.prisma.event.update({
+          where: { eventId: saved.eventId },
+          data: { name: activity.name },
+        }),
+      ];
+    });
+    if (updates.length > 0) await this.prisma.$transaction(updates);
+    return updates.length;
   }
 
   /**

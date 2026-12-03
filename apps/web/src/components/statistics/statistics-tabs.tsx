@@ -20,7 +20,7 @@ const VIEWS: { id: StatisticsView; label: () => string }[] = [
   { id: 'review', label: m.statistics_view_review },
 ];
 
-interface P<T extends string> {
+interface P<T extends string | number> {
   items: { id: T; label: () => string; locked?: boolean }[];
   value: T;
   onChange: (id: T) => void;
@@ -30,7 +30,7 @@ interface P<T extends string> {
 }
 
 /** One level of the statistics: it scrolls sideways rather than wrapping */
-export function SegmentTabs<T extends string>({
+export function SegmentTabs<T extends string | number>({
   items,
   value,
   onChange,
