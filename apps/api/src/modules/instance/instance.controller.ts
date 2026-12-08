@@ -36,6 +36,11 @@ export class InstanceController {
         googleSignIn: { type: 'boolean' },
         email: { type: 'boolean' },
         garminPersonalApi: { type: 'boolean' },
+        appleHealth: {
+          type: 'boolean',
+          description:
+            'Takes Apple Health workouts and daily values from the iOS app',
+        },
         personalEmails: {
           type: 'boolean',
           description:
@@ -82,6 +87,7 @@ export class InstanceController {
           : mode,
       oidc: this.oidc.info(),
       images: this.storage.isEnabled(),
+      appleHealth: true,
     };
   }
 }
