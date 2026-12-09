@@ -3,16 +3,17 @@ import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import { getDateFnsLocale } from '@/utils/locales';
 import { differenceInCalendarDays, format } from 'date-fns';
-import { Calendar, Trash2 } from 'lucide-react';
+import { Calendar, Sun, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { CYCLE_KIND, Cycle } from '@openathlete/shared';
+import { CYCLE_KIND, Cycle, EVENT_TYPE } from '@openathlete/shared';
 
 import { ConfirmAction } from '../confirm-action';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Separator } from '../ui/separator';
+import { useCalendarContext } from './hooks/use-calendar-context';
 import {
   cycleKindIcon,
   cycleKindLabel,
@@ -28,6 +29,7 @@ interface P {
 
 export function CycleDetailsDialog({ open, onClose, cycle, onEditCycle }: P) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const { events } = useCalendarContext();
 
   const deleteCycleMutation = useDeleteCycleMutation({
     onSuccess: () => {
@@ -39,6 +41,17 @@ export function CycleDetailsDialog({ open, onClose, cycle, onEditCycle }: P) {
       toast.error(m.failed_to_delete_cycle());
     },
   });
+
+  // The first race after the block, among those the calendar has loaded
+  const nextRace = cycle
+    ? events
+        ?.filter(
+          (event) =>
+            event.type === EVENT_TYPE.COMPETITION &&
+            new Date(event.startDate) > new Date(cycle.endDate),
+        )
+        .sort((a, b) => +new Date(a.startDate) - +new Date(b.startDate))[0]
+    : undefined;
 
   if (!cycle) return null;
 
@@ -106,6 +119,26 @@ export function CycleDetailsDialog({ open, onClose, cycle, onEditCycle }: P) {
               </span>
             </div>
           </div>
+
+          {cycle.kind === CYCLE_KIND.HEAT && (
+            <div className="flex items-start gap-3 text-sm" data-heat-block>
+              <Sun className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+              <div className="space-y-1">
+                <p>{m.heat_block_read({ days: duration })}</p>
+                {nextRace && (
+                  <p className="text-muted-foreground">
+                    {m.heat_block_race({
+                      days: differenceInCalendarDays(
+                        new Date(nextRace.startDate),
+                        endDate,
+                      ),
+                      name: nextRace.name,
+                    })}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           <Separator />
 

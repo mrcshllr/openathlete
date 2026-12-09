@@ -5,10 +5,11 @@ import {
   CalendarRange,
   LucideIcon,
   Plane,
+  Sun,
   Thermometer,
 } from 'lucide-react';
 
-import { CYCLE_KIND } from '@openathlete/shared';
+import { CYCLE_KIND, UNAVAILABLE_CYCLE_KINDS } from '@openathlete/shared';
 
 export const cycleKindLabel: Record<CYCLE_KIND, () => string> = {
   [CYCLE_KIND.TRAINING]: m.cycle_kind_training,
@@ -16,6 +17,7 @@ export const cycleKindLabel: Record<CYCLE_KIND, () => string> = {
   [CYCLE_KIND.ILLNESS]: m.cycle_kind_illness,
   [CYCLE_KIND.INJURY]: m.cycle_kind_injury,
   [CYCLE_KIND.UNAVAILABLE]: m.cycle_kind_unavailable,
+  [CYCLE_KIND.HEAT]: m.cycle_kind_heat,
 };
 
 export const cycleKindIcon: Record<CYCLE_KIND, LucideIcon> = {
@@ -24,11 +26,12 @@ export const cycleKindIcon: Record<CYCLE_KIND, LucideIcon> = {
   [CYCLE_KIND.ILLNESS]: Thermometer,
   [CYCLE_KIND.INJURY]: Bandage,
   [CYCLE_KIND.UNAVAILABLE]: CalendarOff,
+  [CYCLE_KIND.HEAT]: Sun,
 };
 
-/** A period the athlete cannot train */
+/** A period the athlete cannot train: a heat block is training */
 export const isUnavailableKind = (kind: `${CYCLE_KIND}` | null | undefined) =>
-  !!kind && kind !== CYCLE_KIND.TRAINING;
+  !!kind && (UNAVAILABLE_CYCLE_KINDS as readonly string[]).includes(kind);
 
 /** Periods without training are hatched grey, whatever their colour */
 export const cycleBackground = (cycle: {

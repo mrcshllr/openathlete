@@ -547,6 +547,8 @@ enum CycleKind {
   ILLNESS
   INJURY
   UNAVAILABLE
+  /// A block of training in the heat, before a race in the heat
+  HEAT
 
   @@map("cycle_kind")
 }

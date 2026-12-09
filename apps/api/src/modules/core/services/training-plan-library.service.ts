@@ -42,6 +42,7 @@ import {
   TrainingPlanRemoveResult,
   TrainingPlanTemplateDetail,
   TrainingPlanTemplateSummary,
+  UNAVAILABLE_CYCLE_KINDS,
   UpdateTrainingPlanTemplateDto,
   WorkoutStepTargetDto,
   countPlanWeeks,
@@ -1126,7 +1127,8 @@ export class TrainingPlanLibraryService {
       this.prisma.cycle.findMany({
         where: {
           athleteId: target.athleteId,
-          kind: { not: CycleKind.TRAINING },
+          // Periods without training: a heat block is no obstacle to a plan
+          kind: { in: [...UNAVAILABLE_CYCLE_KINDS] as CycleKind[] },
           startDate: { lt: to },
           endDate: { gte: from },
         },
