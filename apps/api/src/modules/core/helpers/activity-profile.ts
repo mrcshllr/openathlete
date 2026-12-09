@@ -29,7 +29,27 @@ const CLIMBING = new Set<string>([
 
 /** Slope is read over this distance: shorter, it is altitude noise */
 const GRADE_SEGMENT_M = 50;
-const MAX_GRADE_PERCENT = 25;
+/** Up to this slope each percent is a bin of its own */
+const FINE_GRADE_PERCENT = 25;
+/**
+ * Steeper ground is filed in steps of 5 % (26-30 as 30), 50 % and beyond as
+ * 50: too little time is spent at each percent to read a speed, but the
+ * metres are real. On alpine trail runs about a third of the climb and of
+ * the descent lies beyond 25 %.
+ */
+const STEEP_GRADE_STEP = 5;
+const MAX_GRADE_PERCENT = 50;
+
+/** The bin of a slope in percent */
+export function gradeBin(percent: number): number {
+  const steepness = Math.abs(percent);
+  if (steepness <= FINE_GRADE_PERCENT) return percent;
+  const filed = Math.min(
+    MAX_GRADE_PERCENT,
+    Math.ceil(steepness / STEEP_GRADE_STEP) * STEEP_GRADE_STEP,
+  );
+  return Math.sign(percent) * filed;
+}
 const MIN_MOVING_SPEED = 0.3;
 /** Heart rate lags behind the first minutes of an effort */
 const HEART_RATE_WARMUP_S = 5 * 60;
@@ -54,11 +74,12 @@ function gradeBins(stream: ActivityStream): ProfileBin[] {
     const climbed = smooth[i] - smooth[start];
     if (seconds > 0 && metres / seconds >= MIN_MOVING_SPEED) {
       const percent = Math.round((climbed / metres) * 100);
-      if (percent !== 0 && Math.abs(percent) <= MAX_GRADE_PERCENT) {
-        const bin = bins.get(percent) ?? { seconds: 0, vertical: 0 };
+      if (percent !== 0) {
+        const key = gradeBin(percent);
+        const bin = bins.get(key) ?? { seconds: 0, vertical: 0 };
         bin.seconds += seconds;
         bin.vertical += Math.abs(climbed);
-        bins.set(percent, bin);
+        bins.set(key, bin);
       }
     }
     start = i;

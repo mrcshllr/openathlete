@@ -1,6 +1,6 @@
 import { ActivityStream, SPORT_TYPE } from '@openathlete/shared';
 
-import { ProfileBin, activityProfile } from './activity-profile';
+import { ProfileBin, activityProfile, gradeBin } from './activity-profile';
 
 /** One sample every 5 s at `speed` m/s on a steady grade */
 function steady(minutes: number, speed: number, grade = 0): ActivityStream {
@@ -35,6 +35,18 @@ describe('activityProfile', () => {
     );
     expect(bin.bin).toBe(-10);
     expect(bin.value).toBeCloseTo(1080, -1);
+  });
+
+  it('files ground steeper than 25 % in steps of 5 %', () => {
+    // 1 m/s down 32 %: 0.32 m/s, 1152 m/h, filed with 31 to 35 %
+    const bin = dominant(
+      activityProfile(steady(30, 1, -0.32), SPORT_TYPE.TRAIL_RUNNING),
+    );
+    expect(bin.bin).toBe(-35);
+    expect(bin.value).toBeCloseTo(1152, -1);
+    expect([25, 26, 30, 31, 49, 51, 80, -27].map(gradeBin)).toEqual([
+      25, 30, 30, 35, 50, 50, 50, -30,
+    ]);
   });
 
   it('leaves flat ground out of the slopes', () => {

@@ -18,7 +18,8 @@ import { ActivityPipelineContext, ActivityProcessor } from '../types';
 // figures; main's 5 recomputes them from 4, with its final formulas
 // 8 to 10: heart rate by speed and power on the flat stretches of a run,
 // for the training check
-export const INTENSITY_VERSION = 10;
+// 11: slopes steeper than 25 % are filed too
+export const INTENSITY_VERSION = 11;
 
 /** Reads the recording once, so statistics never have to. */
 @Injectable()
