@@ -1,16 +1,31 @@
 import { useStatisticsTerrainQuery } from '@/api/statistics';
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
+import { getLocale } from '@/paraglide/runtime';
+import { getDateFnsLocale } from '@/utils/locales';
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
-import { SPORT_TYPE, StatisticsTerrainDto } from '@openathlete/shared';
+import {
+  SPORT_TYPE,
+  STEEP_DESCENT_PERCENT,
+  StatisticsTerrainDto,
+} from '@openathlete/shared';
 
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '../ui/chart';
 import { SkeletonChart } from '../ui/skeleton';
 import { ExportButton } from './export-button';
 import { QuantileChart } from './quantile-chart';
-import { QuickRead } from './quick-read';
+import { QuickRead, QuickReadLine } from './quick-read';
+import { bucketLabel, bucketTick } from './stat-chart-format';
 import { StatSection } from './stat-section';
 import { Period } from './statistics-period';
+import {
+  DESCENT_READ_WEEKS,
+  DescentWeek,
+  descentWeeks,
+  recentDescent,
+} from './terrain-data';
 
 interface P {
   athleteId: number;
@@ -60,6 +75,81 @@ function SlopeCard({
   );
 }
 
+/** Metres descended each week, steep ground apart: shown, not judged */
+function DescentCard({ rows }: { rows: DescentWeek[] }) {
+  const units = useUnits();
+  const locale = getDateFnsLocale(getLocale());
+  const data = rows.map(({ week, steep, gentle }) => ({
+    week,
+    steep: units.elevation(steep),
+    gentle: units.elevation(gentle),
+  }));
+  return (
+    <Card className="gap-0 py-0" data-terrain="descent-weeks">
+      <CardHeader className="p-4 pb-2">
+        <CardTitle className="text-sm font-medium">
+          {m.statistics_terrain_descent_weeks()}{' '}
+          <span className="font-normal text-muted-foreground">
+            ({units.elevationLabel})
+          </span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="p-4 pt-0">
+        <ChartContainer
+          config={{
+            gentle: {
+              label: m.statistics_terrain_descent_gentle(),
+              color: 'var(--chart-3)',
+            },
+            steep: {
+              label: m.statistics_terrain_descent_steep({
+                percent: STEEP_DESCENT_PERCENT,
+              }),
+              color: 'var(--chart-5)',
+            },
+          }}
+          className="h-[240px] w-full"
+        >
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 0 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis
+              dataKey="week"
+              tickFormatter={(value: string) =>
+                bucketTick(value, 'week', locale)
+              }
+              tick={{ fontSize: 11 }}
+              minTickGap={16}
+            />
+            <YAxis width={44} tick={{ fontSize: 11 }} />
+            <ChartTooltip
+              content={
+                <ChartTooltipContent
+                  labelFormatter={(_, payload) => {
+                    const row = payload?.[0]?.payload as
+                      { week: string } | undefined;
+                    return row ? bucketLabel(row.week, 'week', locale) : '';
+                  }}
+                />
+              }
+            />
+            <Bar
+              dataKey="gentle"
+              stackId="descent"
+              fill="var(--color-gentle)"
+            />
+            <Bar
+              dataKey="steep"
+              stackId="descent"
+              fill="var(--color-steep)"
+              radius={[2, 2, 0, 0]}
+            />
+          </BarChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
+  );
+}
+
 function Terrain({
   athleteId,
   data,
@@ -83,6 +173,24 @@ function Terrain({
   const total = (key: 'climbed' | 'descended') =>
     data.classes.reduce((sum, row) => sum + row[key], 0);
   const steepest = [...data.classes].sort((a, b) => b.climbed - a.climbed)[0];
+  // The phone app can be newer than a self-hosted server, which then sends
+  // no weeks yet
+  const weeks = descentWeeks(data.weeks ?? []);
+  const recent = recentDescent(weeks);
+  const descentLines: QuickReadLine[] = recent
+    ? [
+        {
+          kind: 'observation',
+          text: m.statistics_terrain_read_descent({
+            amount: `${Math.round(units.elevation(recent.perWeek)).toLocaleString()} ${units.elevationLabel}`,
+            weeks: DESCENT_READ_WEEKS,
+            share: recent.steepShare,
+            percent: STEEP_DESCENT_PERCENT,
+          }),
+        },
+        { kind: 'limit', text: m.statistics_terrain_read_descent_limit() },
+      ]
+    : [];
   return (
     <div className="space-y-4">
       <QuickRead
@@ -101,6 +209,7 @@ function Terrain({
                 },
               ]
             : []),
+          ...descentLines,
           { kind: 'limit', text: m.statistics_terrain_read_limit() },
         ]}
       />
@@ -138,6 +247,7 @@ function Terrain({
           }
         />
       </div>
+      {weeks.length > 1 && <DescentCard rows={weeks} />}
       <Card className="gap-0 py-0">
         <CardHeader className="p-4 pb-2">
           <CardTitle className="text-sm font-medium">

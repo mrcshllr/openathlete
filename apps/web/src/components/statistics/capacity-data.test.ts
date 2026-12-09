@@ -43,6 +43,7 @@ describe('slope figures', () => {
   const terrain = {
     bins: [bin(9, 500), bin(11, 600), bin(-12, 900)],
     classes: [],
+    weeks: [],
   };
 
   it('reads the nearest slope within two percent', () => {
@@ -51,7 +52,7 @@ describe('slope figures', () => {
   });
 
   it('has nothing without a slope close enough', () => {
-    expect(climbAt({ bins: [bin(4, 300)], classes: [] })).toBeNull();
+    expect(climbAt({ bins: [bin(4, 300)], classes: [], weeks: [] })).toBeNull();
     expect(climbAt(undefined)).toBeNull();
   });
 });

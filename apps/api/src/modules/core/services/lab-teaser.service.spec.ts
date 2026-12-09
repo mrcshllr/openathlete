@@ -25,6 +25,7 @@ const bin = (slope: number, median: number) => ({
 const terrain = (climb: number, descent: number): StatisticsTerrainDto => ({
   bins: [bin(10, climb), bin(-10, descent)],
   classes: [],
+  weeks: [],
 });
 const cost = (heartrate: number): StatisticsCardiacCostDto => ({
   unit: 'speed',

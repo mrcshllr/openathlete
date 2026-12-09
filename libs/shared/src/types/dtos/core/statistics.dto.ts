@@ -262,7 +262,23 @@ export const statisticsTerrainSchema = z.object({
       descended: z.number(),
     }),
   ),
+  /** Metres descended each week that has an activity, oldest first */
+  weeks: z.array(
+    z.object({
+      /** First day of the week on the athlete's calendar, YYYY-MM-DD */
+      week: z.string(),
+      descended: z.number(),
+      /** Of which on slopes of STEEP_DESCENT_PERCENT and steeper */
+      steep: z.number(),
+    }),
+  ),
 });
+/**
+ * From this slope a descent counts as steep. Our own line, not a study's:
+ * muscle damage grows with slope, speed and duration without a threshold
+ * (Bontemps et al. 2020, https://doi.org/10.1007/s40279-020-01355-z).
+ */
+export const STEEP_DESCENT_PERCENT = 15;
 export type StatisticsTerrainDto = z.infer<typeof statisticsTerrainSchema>;
 
 export const statisticsCardiacCostSchema = z.object({

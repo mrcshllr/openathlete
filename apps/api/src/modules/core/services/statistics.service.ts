@@ -18,6 +18,7 @@ import {
   GetStatisticsTrendsQueryDto,
   SPORT_GROUPS,
   SPORT_TYPE,
+  STEEP_DESCENT_PERCENT,
   SportGroup,
   StatisticsCardiacCostDto,
   StatisticsDaysDto,
@@ -435,8 +436,8 @@ export class StatisticsService {
     query: GetStatisticsTrendsQueryDto,
   ): Promise<StatisticsTerrainDto> {
     const { athleteId, from, to, sport } = query;
-    await this.assertCanRead(user, athleteId);
-    const [bins, classes] = await Promise.all([
+    const timeZone = await this.readableTimeZone(user, athleteId);
+    const [bins, classes, weeks] = await Promise.all([
       this.profileQuantiles('GRADE', query),
       this.prisma.$queryRaw<StatisticsTerrainDto['classes']>`
         SELECT least(abs(p.bin) / 5, 4)::int * 5 AS "from",
@@ -453,8 +454,27 @@ export class StatisticsService {
           AND a.sport = ${sport}::sport_type
         GROUP BY 1
         ORDER BY 1`,
+      // Descending loads the legs by its eccentric work: the metres of each
+      // week, and those on steep ground, shown without a verdict
+      this.prisma.$queryRaw<StatisticsTerrainDto['weeks']>`
+        SELECT ${this.bucketOf('week', timeZone)} AS week,
+          sum(p.value * p.seconds / 3600)::float8 AS descended,
+          coalesce(sum(p.value * p.seconds / 3600)
+            FILTER (WHERE p.bin <= ${-STEEP_DESCENT_PERCENT}), 0)::float8 AS steep
+        FROM activity_profile_bin p
+        JOIN event_activity a ON a.event_activity_id = p.event_activity_id
+        JOIN event e ON e.event_id = a.event_id
+        WHERE p.kind = 'GRADE'
+          AND p.bin < 0
+          AND e.athlete_id = ${athleteId}
+          AND e.type = 'ACTIVITY'
+          AND e.start_date >= ${from}
+          AND e.start_date <= ${to}
+          AND a.sport = ${sport}::sport_type
+        GROUP BY 1
+        ORDER BY 1`,
     ]);
-    return { bins, classes };
+    return { bins, classes, weeks };
   }
 
   /** Heart rate at each speed or power: lower at the same output is fitter. */

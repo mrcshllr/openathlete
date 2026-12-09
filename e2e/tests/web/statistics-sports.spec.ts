@@ -344,6 +344,11 @@ test('a runner reads their capacities, from terrain to coherence', async ({
   await open(page, `${trail}&capacity=terrain`);
   await expect(page.locator('[data-terrain="climb"]')).toBeVisible();
   await expect(page.locator('[data-quick-read]')).toContainText('Limit');
+  // Four weeks with a hilly run each: the descent of each week, and its read
+  await expect(page.locator('[data-terrain="descent-weeks"]')).toBeVisible();
+  await expect(page.locator('[data-quick-read]')).toContainText(
+    'a week over the last 4 weeks',
+  );
 
   await open(page, `${trail}&capacity=endurance`);
   await expect(page.locator('[data-durability]')).toBeVisible();

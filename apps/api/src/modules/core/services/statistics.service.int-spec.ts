@@ -468,6 +468,30 @@ describe('StatisticsService (PostgreSQL)', () => {
     expect(classes[0].climbed).toBeCloseTo(350, 0);
   });
 
+  it('sums the metres descended each week, and those on steep ground', async () => {
+    // Monday 9 March and Sunday 15 March are one week, Monday 16 the next
+    const monday = await activity('monday', '2026-03-09T08:00:00Z');
+    await profile(monday.eventId, 'GRADE', -10, 1800, 600);
+    await profile(monday.eventId, 'GRADE', -20, 600, 1200);
+    await profile(monday.eventId, 'GRADE', 10, 1800, 600);
+    const sunday = await activity('sunday', '2026-03-15T08:00:00Z');
+    await profile(sunday.eventId, 'GRADE', -35, 360, 1000);
+    const next = await activity('next', '2026-03-16T08:00:00Z');
+    await profile(next.eventId, 'GRADE', -5, 3600, 300);
+
+    const { weeks } = await service.getTerrain(athlete, {
+      ...period,
+      sport: 'RUNNING' as SPORT_TYPE,
+    });
+
+    expect(weeks.map(({ week }) => week)).toEqual(['2026-03-09', '2026-03-16']);
+    // 300 m at 10 %, 200 m at 20 %, 100 m beyond 30 %: the climb is not in it
+    expect(weeks[0].descended).toBeCloseTo(600, 5);
+    expect(weeks[0].steep).toBeCloseTo(300, 5);
+    expect(weeks[1].descended).toBeCloseTo(300, 5);
+    expect(weeks[1].steep).toBe(0);
+  });
+
   it('wants several activities before showing a slope', async () => {
     const session = await activity('once', '2026-03-10T08:00:00Z');
     await profile(session.eventId, 'GRADE', 10, 600, 700);
