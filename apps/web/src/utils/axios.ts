@@ -57,6 +57,7 @@ export const routes = {
     planForAthletesPreview: '/event/plan-for-athletes/preview',
     batch: (batchId: string) => `/event/batch/${encodeURIComponent(batchId)}`,
     course: (eventId: Event['eventId']) => `/event/${eventId}/course`,
+    raceReview: (eventId: Event['eventId']) => `/event/${eventId}/race-review`,
     getMyEvents: '/event',
     season: '/event/season',
     getUpcomingCompetitions: '/event/upcoming-competitions',

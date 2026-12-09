@@ -81,3 +81,32 @@ export const raceCourseDtoSchema = z.object({
     .nullable(),
 });
 export type RaceCourseDto = z.infer<typeof raceCourseDtoSchema>;
+
+const reviewThirdSchema = z.object({
+  /** Mean speed in motion, grade-adjusted when the recording has it, m/s */
+  speed: z.number().nullable(),
+  up: z.number().nullable(),
+  flat: z.number().nullable(),
+  down: z.number().nullable(),
+});
+
+export const raceReviewDtoSchema = z.object({
+  /** The first, middle and last third of the time in motion */
+  thirds: z.array(reviewThirdSchema).length(3),
+  /** Change of speed from the first third to the last, in percent */
+  fade: z.number().nullable(),
+  /** Each waypoint against the plan; null without a plan of this route */
+  legs: z
+    .array(
+      z.object({
+        name: z.string(),
+        distance: z.number(),
+        /** Seconds after the start */
+        planned: z.number(),
+        actual: z.number(),
+        delta: z.number(),
+      }),
+    )
+    .nullable(),
+});
+export type RaceReviewDto = z.infer<typeof raceReviewDtoSchema>;

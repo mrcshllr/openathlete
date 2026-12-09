@@ -9,6 +9,7 @@ import {
 } from 'src/modules/auth/services/account-deletion.fixture';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
+import { compressActivityStream } from '../helpers/activity-stream';
 import { RaceCourseService } from './race-course.service';
 
 const databaseUrl = process.env.INTEGRATION_DATABASE_URL;
@@ -217,6 +218,55 @@ describe('RaceCourseService (PostgreSQL)', () => {
     await expect(
       service.upload(athlete, raceId, { buffer: junk, size: junk.length }),
     ).rejects.toEqual(new BadRequestException('GPX_INVALID'));
+  });
+
+  it('looks back on the race from the activity linked to it', async () => {
+    expect(await service.review(athlete, raceId)).toBeNull();
+    // An hour at 1 Hz: 3 m/s for 40 minutes, then 2.4 m/s
+    const time = Array.from({ length: 3601 }, (_, second) => second);
+    let metres = 0;
+    const distance = time.map((second) => {
+      if (second > 0) metres += second <= 2400 ? 3 : 2.4;
+      return Math.round(metres * 10) / 10;
+    });
+    const startDate = new Date('2026-06-05T06:00:00Z');
+    const done = await prisma.event.create({
+      data: {
+        name: 'Raced',
+        type: 'ACTIVITY',
+        startDate,
+        endDate: new Date(startDate.getTime() + 3600_000),
+        athleteId: DELETED_ATHLETE_ID,
+        activity: {
+          create: {
+            sport: 'TRAIL_RUNNING',
+            distance: metres,
+            elevationGain: 0,
+            movingTime: 3600,
+            averageSpeed: 2.8,
+            maxSpeed: 3,
+            externalId: 'raced',
+            stream: compressActivityStream({ time, distance }) as object,
+          },
+        },
+      },
+      include: { activity: true },
+    });
+    await prisma.eventCompetition.update({
+      where: { eventId: raceId },
+      data: { relatedActivityId: done.activity!.eventActivityId },
+    });
+
+    const review = await service.review(athlete, raceId);
+
+    expect(review!.thirds[0].speed).toBeCloseTo(3, 1);
+    expect(review!.thirds[2].speed).toBeCloseTo(2.4, 1);
+    expect(review!.fade).toBeCloseTo(-20, 0);
+    // No course, hence no plan to set it against
+    expect(review!.legs).toBeNull();
+    await expect(service.review(stranger, raceId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('goes with its race', async () => {

@@ -64,3 +64,4 @@ export * from './critical-model';
 export * from './capacity-profile';
 export * from './fueling';
 export * from './race-plan';
+export * from './race-review';

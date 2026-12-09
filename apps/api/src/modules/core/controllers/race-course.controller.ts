@@ -59,6 +59,21 @@ export class RaceCourseController {
     return this.service.get(user, eventId);
   }
 
+  @Get(':eventId/race-review')
+  @ApiOperation({
+    summary: 'A race looked back on',
+    description:
+      'From the activity linked to the race: the mean speed of each third of the time in motion (grade-adjusted when the recording has it), on climbs, on the flat and on descents, the change from the first third to the last, and each waypoint of the plan against the time it was reached. Null while no activity is linked.',
+  })
+  @ApiResponse({ status: 200, description: 'The review, or null' })
+  @ApiResponse({ status: 404, description: 'No such race for this user' })
+  review(
+    @JwtUser() user: AuthUser,
+    @Param('eventId', ParseIntPipe) eventId: number,
+  ) {
+    return this.service.review(user, eventId);
+  }
+
   @Put(':eventId/course')
   @ApiOperation({
     summary: 'Set the course of a race from a GPX file',

@@ -12,6 +12,13 @@ export const useRaceCourseQuery = (eventId: number) =>
     queryFn: () => RaceCourseAPI.get(eventId),
   });
 
+/** Keyed by the linked activity too: another one is another review */
+export const useRaceReviewQuery = (eventId: number, activityId: number) =>
+  useQuery({
+    queryKey: ['RaceCourseAPI.review', eventId, activityId],
+    queryFn: () => RaceCourseAPI.review(eventId),
+  });
+
 /** Each change answers with the course and its plan: the page shows it at once */
 function useCourseMutation<Input>(
   eventId: number,

@@ -1,6 +1,10 @@
 import client, { routes } from '@/utils/axios';
 
-import { RaceCourseDto, UpdateRaceCourseDto } from '@openathlete/shared';
+import {
+  RaceCourseDto,
+  RaceReviewDto,
+  UpdateRaceCourseDto,
+} from '@openathlete/shared';
 
 export class RaceCourseAPI {
   /** The course of a race with its plan; null while it has none */
@@ -9,6 +13,14 @@ export class RaceCourseAPI {
       routes.event.course(eventId),
     );
     // An empty body, not the word null, when there is no course
+    return res.data || null;
+  }
+
+  /** The race looked back on; null while no activity is linked to it */
+  static async review(eventId: number): Promise<RaceReviewDto | null> {
+    const res = await client.get<RaceReviewDto | null>(
+      routes.event.raceReview(eventId),
+    );
     return res.data || null;
   }
 

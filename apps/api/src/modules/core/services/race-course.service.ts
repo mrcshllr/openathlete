@@ -7,12 +7,15 @@ import {
 
 import { Prisma } from '@openathlete/database';
 import {
+  CompressedActivityStream,
   GradeSpeed,
   MAX_PLAN_FADE,
   RaceCourseDto,
+  RaceReviewDto,
   RaceWaypointDto,
   UpdateRaceCourseDto,
   planRace,
+  raceReview,
   raceWaypointSchema,
   speedOnSlope,
 } from '@openathlete/shared';
@@ -22,6 +25,7 @@ import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
 import { accessibleBy } from 'src/modules/auth/services/casl-prisma';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
+import { uncompressActivityStream } from '../helpers/activity-stream';
 import { StoredCourseProfile, courseFromGpx } from '../helpers/race-course';
 
 export type CourseFile = { buffer: Buffer; size: number };
@@ -192,6 +196,35 @@ export class RaceCourseService {
     return race.course
       ? this.toDto(race.athleteId, race.startDate, race.course)
       : null;
+  }
+
+  /**
+   * The race looked back on, from the activity linked to it: the pace of
+   * each third and each waypoint against the plan. Null while no activity
+   * is linked, or when its recording says too little.
+   */
+  async review(user: AuthUser, eventId: number): Promise<RaceReviewDto | null> {
+    const race = await this.race(user, eventId, 'read');
+    const linked = await this.prisma.eventCompetition.findUnique({
+      where: { eventCompetitionId: race.eventCompetitionId },
+      select: { relatedActivity: { select: { stream: true } } },
+    });
+    const stored = linked?.relatedActivity?.stream;
+    if (!stored) return null;
+    const { time, distance, altitude, gap } = uncompressActivityStream(
+      stored as unknown as CompressedActivityStream,
+    );
+    if (!time?.length || !distance?.length) return null;
+    const course = race.course
+      ? await this.toDto(race.athleteId, race.startDate, race.course)
+      : null;
+    return raceReview(
+      { time, distance, altitude, gap },
+      course?.plan && {
+        legs: course.plan.legs,
+        courseDistance: course.distance,
+      },
+    );
   }
 
   /** Sets the course of a race from a GPX file, in place of the one before */
