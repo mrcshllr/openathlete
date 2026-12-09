@@ -20,6 +20,11 @@ import { summarizeGroup } from '@/components/coach-dashboard/group-summary';
 import { ThresholdsDialog } from '@/components/coach-dashboard/thresholds-dialog';
 import { useCoachDashboardSettings } from '@/components/coach-dashboard/use-coach-dashboard-settings';
 import { CoachLimitNotice } from '@/components/coach/coach-trial';
+import {
+  AddDemoAthlete,
+  DemoAthleteNotice,
+  DemoBadge,
+} from '@/components/coach/demo-athlete';
 import { GarminAttribution } from '@/components/garmin-attribution/garmin-attribution';
 import { useFeaturePaywall } from '@/components/supporter-perks/feature-paywall';
 import { ButtonLock, SupporterMark } from '@/components/supporter-perks/locks';
@@ -393,6 +398,7 @@ export function CoachDashboardView() {
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <SupportCampaignBanner />
       <CoachLimitNotice />
+      <DemoAthleteNotice rows={allRows} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <PageTitle>{m.coach_dashboard()}</PageTitle>
@@ -565,6 +571,7 @@ export function CoachDashboardView() {
                 {m.invite_athlete()}
               </Link>
             </Button>
+            <AddDemoAthlete />
           </CardContent>
         </Card>
       ) : (
@@ -642,6 +649,7 @@ export function CoachDashboardView() {
                         <SupporterBadge
                           show={!!row.userId && badges.has(row.userId)}
                         />
+                        {row.demo && <DemoBadge />}
                       </div>
                       <div className="text-xs text-muted-foreground truncate">
                         {row.email}
@@ -673,6 +681,7 @@ export function CoachDashboardView() {
                         <SupporterBadge
                           show={!!row.userId && badges.has(row.userId)}
                         />
+                        {row.demo && <DemoBadge />}
                       </div>
                       <LastActivity row={row} />
                     </div>
