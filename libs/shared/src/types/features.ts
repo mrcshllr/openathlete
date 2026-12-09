@@ -30,6 +30,8 @@ export enum Feature {
   THEMES = 'themes',
   /** OpenAthlete World: riding the island on a trainer */
   WORLD = 'world',
+  /** The plan of a race from its course, and the race looked back on */
+  RACE_PLAN = 'race-plan',
 }
 
 /** Who gets a feature once its early access is over */
@@ -121,6 +123,14 @@ export const FEATURES: Record<Feature, FeatureRule> = {
     perk: 'everyone',
     earlyAccess: { since: '2026-12-08', days: 90 },
     teaser: 'locked-entry',
+    serverEnforced: true,
+  },
+  // For everyone once the early access is over. `since` is the day of the
+  // deploy: set it then
+  [Feature.RACE_PLAN]: {
+    perk: 'everyone',
+    earlyAccess: { since: '2026-12-09' },
+    teaser: 'hidden',
     serverEnforced: true,
   },
 };

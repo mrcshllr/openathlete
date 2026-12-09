@@ -193,6 +193,49 @@ describe('RaceCourseService (PostgreSQL)', () => {
     expect(course!.plan!.movingSeconds).toBeLessThan(2000);
   });
 
+  it('adds the heat of the race to an estimate, and its height beyond that of training', async () => {
+    await service.upload(athlete, raceId, file);
+    await run('2026-05-20T08:00:00Z', [
+      ['GRADE', 9, 1200, 600],
+      ['GRADE', -9, 1200, 1080],
+    ]);
+    const plain = await service.get(athlete, raceId);
+    // Nothing given, no outing normalised: nothing is reckoned
+    expect(plain).toMatchObject({ temperature: null, conditionSeconds: null });
+
+    // 32 °C at the start: 10 % slower, a little less higher up
+    const hot = await service.update(athlete, raceId, { temperature: 32 });
+    const added = hot.conditionSeconds!;
+    expect(added / plain!.plan!.movingSeconds).toBeGreaterThan(0.08);
+    expect(added / plain!.plan!.movingSeconds).toBeLessThan(0.11);
+    expect(hot.plan!.movingSeconds).toBe(plain!.plan!.movingSeconds + added);
+
+    // Training lost a tenth of its time to its own heat: the race adds less
+    const trained = await prisma.eventActivity.findFirstOrThrow({
+      where: { externalId: '2026-05-20T08:00:00Z' },
+    });
+    await prisma.eventActivityNormalization.create({
+      data: {
+        eventActivityId: trained.eventActivityId,
+        factors: {
+          create: [
+            { factor: 'TEMPERATURE', timeSeconds: 300, percent: 0.1 },
+            { factor: 'ALTITUDE', timeSeconds: 0, percent: 0 },
+          ],
+        },
+      },
+    });
+    const used = await service.get(athlete, raceId);
+    expect(used!.conditionSeconds!).toBeLessThan(added / 2);
+
+    // A target time is only spread
+    const target = await service.update(athlete, raceId, {
+      targetSeconds: 3600,
+    });
+    expect(target.conditionSeconds).toBeNull();
+    expect(target.plan!.totalSeconds).toBe(3600);
+  });
+
   it('fades by what the long outings of the athlete show', async () => {
     await service.upload(athlete, raceId, file);
     for (const [day, drift] of [
@@ -288,6 +331,46 @@ describe('RaceCourseService (PostgreSQL)', () => {
     // The summit comes after most of the hour, on a target of 1:00
     expect(content).toMatch(/<name>Summit 0:[3-5]\d<\/name>/);
     await expect(service.gpx(stranger, raceId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('sends the course to the Suunto account of the athlete', async () => {
+    const importRoute = jest.fn().mockResolvedValue(undefined);
+    const sending = new RaceCourseService(prisma, new CaslAbilityFactory(), {
+      importRoute,
+    });
+    await sending.upload(athlete, raceId, file);
+    await sending.update(athlete, raceId, { targetSeconds: 3600 });
+
+    // No account connected: nowhere to send, and the course says so
+    expect((await sending.get(athlete, raceId))!.sendTo).toEqual([]);
+    await expect(sending.sendToSuunto(athlete, raceId)).rejects.toMatchObject({
+      message: 'NO_SUUNTO_ACCOUNT',
+    });
+
+    const account = await prisma.providerAccount.create({
+      data: {
+        provider: 'SUUNTO',
+        accessToken: 'token',
+        athleteId: DELETED_ATHLETE_ID,
+      },
+    });
+    expect((await sending.get(athlete, raceId))!.sendTo).toEqual(['suunto']);
+    await sending.sendToSuunto(athlete, raceId);
+    expect(importRoute).toHaveBeenCalledTimes(1);
+    const [to, gpx] = importRoute.mock.calls[0];
+    expect(to.providerAccountId).toBe(account.providerAccountId);
+    // The file of the download: Suunto reads the type as an aid station
+    expect(gpx).toMatch(
+      /<name>Summit 0:[3-5]\d<\/name><type>Aid_station<\/type>/,
+    );
+
+    importRoute.mockRejectedValueOnce(new Error('404'));
+    await expect(sending.sendToSuunto(athlete, raceId)).rejects.toMatchObject({
+      message: 'SUUNTO_REFUSED',
+    });
+    await expect(sending.sendToSuunto(stranger, raceId)).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });

@@ -3,7 +3,12 @@ import { ConfigService } from '@nestjs/config';
 
 import { NormalizationFactor, SportType } from '@openathlete/database';
 import { InputJsonValue } from '@openathlete/database/generated/client/runtime/library';
-import { ActivityStream, ApiEnvSchemaType } from '@openathlete/shared';
+import {
+  ActivityStream,
+  ApiEnvSchemaType,
+  altitudePenalty,
+  temperaturePenalty,
+} from '@openathlete/shared';
 
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
@@ -33,31 +38,24 @@ type NormFilter = {
   factorAt: (i: number, ctx: FilterContext) => number;
 };
 
-// Temperature filter: simplistic polynomial around 10-12C as optimal
+// Temperature and altitude: the two penalties are in race-conditions.ts of
+// the shared library, which a race plan reads too. Normalization removes a
+// penalty, hence a multiplier above 1 where there is one.
 const temperatureFilter: NormFilter = {
   name: NormalizationFactor.TEMPERATURE,
   factorAt: (i, ctx) => {
     const t = ctx.temp?.[i];
     if (t == null || !Number.isFinite(t)) return 1;
-    // Empirical: penalty grows when far from 12C
-    const delta = t - 12; // deg C
-    const pct = Math.min(0.15, Math.max(0, Math.abs(delta) * 0.005)); // max 15%
-    // Normalization removes penalty => multiplier > 1 when penalty exists
-    return 1 + pct;
+    return 1 + temperaturePenalty(t);
   },
 };
 
-// Altitude filter: crude reduction with altitude assuming aerobic impact
 const altitudeFilter: NormFilter = {
   name: NormalizationFactor.ALTITUDE,
   factorAt: (i, ctx) => {
     const a = ctx.alt?.[i];
     if (a == null || !Number.isFinite(a)) return 1;
-    // 1% per 200m above 300m, capped 12%
-    const excess = Math.max(0, a - 300);
-    const pct = Math.min(0.12, (excess / 200) * 0.01);
-    // Normalization removes penalty => multiplier > 1 when penalty exists
-    return 1 + pct;
+    return 1 + altitudePenalty(a);
   },
 };
 

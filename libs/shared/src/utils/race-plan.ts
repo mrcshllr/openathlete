@@ -9,6 +9,8 @@
  *     (Minetti et al. 2002) scaled to the athlete's speed on the flat;
  *   - pace fades over the hours: the second half of the time in motion is
  *     run slower than the first by the athlete's own fade;
+ *   - heat and altitude beyond those of training slow a stretch
+ *     (race-conditions.ts);
  *   - with a target time the whole plan is scaled to meet it, stops
  *     included. Without one the plan is an estimate, to show as a range.
  *
@@ -72,6 +74,8 @@ export interface CourseStretch {
   to: number;
   /** Slope as a ratio, negative downhill */
   grade: number;
+  /** Metres above sea level, in its middle */
+  altitude: number;
 }
 
 export interface PlanLeg {
@@ -134,6 +138,7 @@ export function courseStretches(profile: CourseProfile): CourseStretch[] {
         from: distance[start],
         to: distance[i],
         grade: (altitude[i] - altitude[start]) / metres,
+        altitude: (altitude[i] + altitude[start]) / 2,
       });
     }
     start = i;
@@ -191,20 +196,25 @@ interface PlanInput {
   fade?: number;
   /** Seconds from start to finish, stops included; none for an estimate */
   targetSeconds?: number | null;
+  /**
+   * Factor on the speed at an altitude of the course, for its heat and
+   * height: see raceConditions
+   */
+  conditions?: (altitude: number) => number;
 }
 
 /** Seconds in motion along the course, the fade spread over `total` */
 function moving(
   stretches: CourseStretch[],
-  speed: (slope: number) => number,
+  speed: (stretch: CourseStretch) => number,
   scale: number,
   fade: number,
   total: number,
 ): number[] {
   let elapsed = 0;
-  return stretches.map(({ from, to, grade }) => {
-    const pace = scale * speed(grade) * fadeAt(fade, elapsed / total);
-    elapsed += (to - from) / pace;
+  return stretches.map((stretch) => {
+    const pace = scale * speed(stretch) * fadeAt(fade, elapsed / total);
+    elapsed += (stretch.to - stretch.from) / pace;
     return elapsed;
   });
 }
@@ -213,12 +223,15 @@ function moving(
 export function planRace({
   profile,
   waypoints,
-  speed,
+  speed: onSlope,
   fade = 0,
   targetSeconds,
+  conditions,
 }: PlanInput): RacePlan | null {
   const stretches = courseStretches(profile);
   if (!stretches.length) return null;
+  const speed = ({ grade, altitude }: CourseStretch) =>
+    onSlope(grade) * (conditions?.(altitude) ?? 1);
   const finish = stretches[stretches.length - 1].to;
   const stops = waypoints
     .filter(({ distance }) => distance > 0 && distance < finish)

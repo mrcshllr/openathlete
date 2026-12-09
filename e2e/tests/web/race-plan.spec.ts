@@ -80,6 +80,26 @@ test('a race takes a GPX course and plans it to a target time', async ({
   expect(plan.legs).toHaveLength(2);
   expect(plan.legs[0].cutoffMargin).toBe(3000 - plan.legs[0].departure);
 
+  // The course lies where the file put it, for the map
+  expect(course.profile.latlng).toHaveLength(course.profile.distance.length);
+  // No watch account on a new athlete: nowhere to send the course
+  expect(course.sendTo).toEqual([]);
+  const sent = await request.post(`${url}/send`, { headers });
+  expect(sent.status()).toBe(409);
+
+  // Heat and a fade of one's own are kept; a target time is only spread
+  const hot = await request.patch(url, {
+    headers,
+    data: { temperature: 28, fade: 0.1 },
+  });
+  expect(hot.status(), await hot.text()).toBe(200);
+  expect(await hot.json()).toMatchObject({
+    temperature: 28,
+    fade: 0.1,
+    conditionSeconds: null,
+    plan: { totalSeconds: 3600 },
+  });
+
   // Another athlete has no way to it
   const other = await createAthlete(request);
   const refused = await request.get(url, {

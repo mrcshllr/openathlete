@@ -1,7 +1,12 @@
 import {
+  BadGatewayException,
   BadRequestException,
+  ConflictException,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
   PayloadTooLargeException,
 } from '@nestjs/common';
 
@@ -13,8 +18,10 @@ import {
   RaceCourseDto,
   RaceReviewDto,
   RaceWaypointDto,
+  TrainingConditions,
   UpdateRaceCourseDto,
   planRace,
+  raceConditions,
   raceReview,
   raceWaypointSchema,
   speedOnSlope,
@@ -24,6 +31,7 @@ import { CaslAbilityFactory } from 'src/modules/auth';
 import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
 import { accessibleBy } from 'src/modules/auth/services/casl-prisma';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
+import type { SuuntoProviderService } from 'src/modules/providers-sync/providers/suunto.provider.service';
 
 import { uncompressActivityStream } from '../helpers/activity-stream';
 import {
@@ -33,6 +41,14 @@ import {
 } from '../helpers/race-course';
 
 export type CourseFile = { buffer: Buffer; size: number };
+
+/**
+ * What imports a course as a route at Suunto. Behind a token, so that this
+ * service does not load the provider, and with it the parsers of activity
+ * files, wherever it is used.
+ */
+export const COURSE_ROUTE_SENDER = Symbol('COURSE_ROUTE_SENDER');
+export type CourseRouteSender = Pick<SuuntoProviderService, 'importRoute'>;
 
 /** A GPX course is text: 20 MB holds any race */
 export const MAX_COURSE_BYTES = 20 * 1024 * 1024;
@@ -63,10 +79,43 @@ const binSlope = (bin: number) => {
 
 @Injectable()
 export class RaceCourseService {
+  private readonly logger = new Logger(RaceCourseService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly abilities: CaslAbilityFactory,
+    @Optional()
+    @Inject(COURSE_ROUTE_SENDER)
+    private readonly suunto?: CourseRouteSender,
   ) {}
+
+  /** The Suunto account of an athlete a route can be sent to, if any */
+  private suuntoAccount(athleteId: number) {
+    return this.prisma.providerAccount.findFirst({
+      where: { athleteId, provider: 'SUUNTO', status: 'active' },
+    });
+  }
+
+  /**
+   * Sends the course to the Suunto account of the race's athlete, as the
+   * file the download gives. In the request, not in a job: it is one call
+   * the user waits for, and its failure is theirs to see.
+   */
+  async sendToSuunto(user: AuthUser, eventId: number): Promise<void> {
+    const race = await this.race(user, eventId, 'update');
+    const { content } = await this.gpx(user, eventId);
+    const account = await this.suuntoAccount(race.athleteId);
+    if (!account || !this.suunto)
+      throw new ConflictException('NO_SUUNTO_ACCOUNT');
+    try {
+      await this.suunto.importRoute(account, content);
+    } catch (error) {
+      this.logger.warn(
+        `Suunto refused the course of event ${eventId}: ${error instanceof Error ? error.message : error}`,
+      );
+      throw new BadGatewayException('SUUNTO_REFUSED');
+    }
+  }
 
   /** The race with its course, when the user may act on it */
   private async race(
@@ -128,6 +177,51 @@ export class RaceCourseService {
       });
   }
 
+  /**
+   * The share of their time the outings behind the speeds lost to
+   * temperature and to altitude, as their normalised speed reckoned it;
+   * null when none of them was normalised.
+   */
+  private async trainingConditions(
+    athleteId: number,
+    before: Date,
+  ): Promise<TrainingConditions | null> {
+    const until = new Date(Math.min(before.getTime(), Date.now()));
+    const [{ seconds, temperature, altitude }] = await this.prisma.$queryRaw<
+      [
+        {
+          seconds: number | null;
+          temperature: number | null;
+          altitude: number | null;
+        },
+      ]
+    >`
+      SELECT sum(a.moving_time)::float8 AS seconds,
+        sum(lost.temperature)::float8 AS temperature,
+        sum(lost.altitude)::float8 AS altitude
+      FROM event_activity_normalization n
+      JOIN event_activity a ON a.event_activity_id = n.event_activity_id
+      JOIN event e ON e.event_id = a.event_id
+      CROSS JOIN LATERAL (
+        SELECT
+          coalesce(sum(f.time_seconds) FILTER (WHERE f.factor::text = 'TEMPERATURE'), 0) AS temperature,
+          coalesce(sum(f.time_seconds) FILTER (WHERE f.factor::text = 'ALTITUDE'), 0) AS altitude
+        FROM event_activity_normalization_factor f
+        WHERE f.event_activity_normalization_id = n.event_activity_normalization_id
+      ) lost
+      WHERE e.athlete_id = ${athleteId}
+        AND e.type = 'ACTIVITY'
+        AND e.start_date >= ${new Date(until.getTime() - SPEED_DAYS * DAY_MS)}
+        AND e.start_date <= ${until}
+        AND a.moving_time > 0
+        AND a.sport::text IN (${Prisma.join(RUNNING_SPORTS)})`;
+    if (!seconds) return null;
+    return {
+      temperature: (temperature ?? 0) / seconds,
+      altitude: (altitude ?? 0) / seconds,
+    };
+  }
+
   /** How much the athlete's pace fades on long outings; null without enough */
   private async ownFade(
     athleteId: number,
@@ -159,27 +253,41 @@ export class RaceCourseService {
       Awaited<ReturnType<RaceCourseService['race']>>['course']
     >,
   ): Promise<RaceCourseDto> {
-    const [own, ownFade] = await Promise.all([
+    const [own, ownFade, training, suunto] = await Promise.all([
       this.ownSpeeds(athleteId, startDate),
       this.ownFade(athleteId, startDate),
+      this.trainingConditions(athleteId, startDate),
+      this.suuntoAccount(athleteId),
     ]);
-    const { distance, altitude } =
+    const { distance, altitude, latlng } =
       course.profile as unknown as StoredCourseProfile;
     const waypoints = raceWaypointSchema
       .array()
       .parse(course.waypoints) as RaceWaypointDto[];
     // Without a speed of the athlete only a target can be planned: the
     // model then gives the shape, and its level does not matter
+    const input = {
+      profile: { distance, altitude },
+      waypoints,
+      speed: speedOnSlope(own, 1),
+      fade: course.fade ?? ownFade ?? 0,
+      targetSeconds: course.targetSeconds,
+    };
+    // Heat once a temperature is given, altitude once training is known
+    const reckoned = course.temperature !== null || training !== null;
+    const conditions = reckoned
+      ? raceConditions({
+          temperature: course.temperature,
+          startAltitude: altitude[0] ?? 0,
+          training,
+        })
+      : undefined;
     const plan =
       own.length || course.targetSeconds
-        ? planRace({
-            profile: { distance, altitude },
-            waypoints,
-            speed: speedOnSlope(own, 1),
-            fade: course.fade ?? ownFade ?? 0,
-            targetSeconds: course.targetSeconds,
-          })
+        ? planRace({ ...input, conditions })
         : null;
+    const plain =
+      plan?.basis === 'estimate' && conditions ? planRace(input) : null;
     // What to take on each leg, from the grams an hour set for the race
     const fueled = plan && {
       ...plan,
@@ -195,13 +303,17 @@ export class RaceCourseService {
       distance: course.distance,
       climb: course.climb,
       descent: course.descent,
-      profile: { distance, altitude },
+      profile: { distance, altitude, latlng },
       waypoints,
       targetSeconds: course.targetSeconds,
       fade: course.fade,
       carbsPerHour: course.carbsPerHour,
+      temperature: course.temperature,
+      conditionSeconds:
+        plan && plain ? plan.movingSeconds - plain.movingSeconds : null,
       ownFade,
       ownSlopes: own.length,
+      sendTo: suunto && this.suunto ? ['suunto'] : [],
       plan: fueled,
     };
   }
@@ -317,7 +429,13 @@ export class RaceCourseService {
   async update(
     user: AuthUser,
     eventId: number,
-    { waypoints, targetSeconds, fade, carbsPerHour }: UpdateRaceCourseDto,
+    {
+      waypoints,
+      targetSeconds,
+      fade,
+      carbsPerHour,
+      temperature,
+    }: UpdateRaceCourseDto,
   ): Promise<RaceCourseDto> {
     const race = await this.race(user, eventId, 'update');
     if (!race.course) throw new NotFoundException('Course not found');
@@ -334,6 +452,7 @@ export class RaceCourseService {
         ...(targetSeconds !== undefined && { targetSeconds }),
         ...(fade !== undefined && { fade }),
         ...(carbsPerHour !== undefined && { carbsPerHour }),
+        ...(temperature !== undefined && { temperature }),
       },
     });
     return this.toDto(race.athleteId, race.startDate, course);

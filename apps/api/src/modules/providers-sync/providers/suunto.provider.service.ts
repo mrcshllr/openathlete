@@ -128,6 +128,9 @@ function retryAfterMs(header: unknown): number {
     : 60 * 60 * 1000;
 }
 
+/** One request the user waits for: a course is a few hundred kB */
+const ROUTE_IMPORT_TIMEOUT_MS = 20_000;
+
 @Injectable()
 export class SuuntoProviderService
   extends BaseProviderService
@@ -202,6 +205,24 @@ export class SuuntoProviderService
     }
 
     return headers;
+  }
+
+  /**
+   * Imports a GPX file as a route of the account: the Suunto app then syncs
+   * it to the watch. A track point's waypoint is one whose `wpt` has the
+   * very coordinates of a track point (Route API description).
+   */
+  async importRoute(account: ProviderAccount, gpx: string): Promise<void> {
+    await this.makeAuthenticatedRequest(account, (accessToken) =>
+      axios.post('https://cloudapi.suunto.com/v2/route/import', gpx, {
+        headers: {
+          ...this.getGuidesApiHeaders(accessToken),
+          'Content-Type': 'application/gpx+xml',
+        },
+        timeout: ROUTE_IMPORT_TIMEOUT_MS,
+        maxBodyLength: Infinity,
+      }),
+    );
   }
 
   /**

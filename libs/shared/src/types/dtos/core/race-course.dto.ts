@@ -45,6 +45,8 @@ export const updateRaceCourseDtoSchema = z.object({
     .max(MAX_CARBS_PER_HOUR)
     .nullable()
     .optional(),
+  /** Temperature expected at the start, in °C; null to leave heat out */
+  temperature: z.number().min(-30).max(50).nullable().optional(),
 });
 export type UpdateRaceCourseDto = z.infer<typeof updateRaceCourseDtoSchema>;
 
@@ -73,6 +75,8 @@ export const raceCourseDtoSchema = z.object({
   profile: z.object({
     distance: z.array(z.number()),
     altitude: z.array(z.number()),
+    /** Where each sample lies, as [latitude, longitude] */
+    latlng: z.array(z.tuple([z.number(), z.number()])),
   }),
   waypoints: z.array(raceWaypointSchema),
   targetSeconds: z.number().nullable(),
@@ -80,10 +84,20 @@ export const raceCourseDtoSchema = z.object({
   fade: z.number().nullable(),
   /** Carbohydrate planned, in grams an hour of motion */
   carbsPerHour: z.number().nullable(),
+  /** Temperature expected at the start, in °C */
+  temperature: z.number().nullable(),
+  /**
+   * Seconds the heat and the altitude of the race add to an estimate, beyond
+   * those of training; null on a target time, which they only spread, and
+   * when neither is reckoned
+   */
+  conditionSeconds: z.number().nullable(),
   /** The athlete's own fade on long outings, null without enough of them */
   ownFade: z.number().nullable(),
   /** Slopes the athlete has run enough for their own speed to be used */
   ownSlopes: z.number(),
+  /** The watch accounts of the athlete the course can be sent to */
+  sendTo: z.array(z.enum(['suunto'])),
   /** Null when nothing can be reckoned: no target and no speed of the athlete */
   plan: z
     .object({

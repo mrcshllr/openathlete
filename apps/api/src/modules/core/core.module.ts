@@ -5,6 +5,7 @@ import { CalendarModule } from '../calendar/calendar.module';
 import { OAuthTokensModule } from '../mcp/auth/oauth-tokens.module';
 import { MessagesModule } from '../messages/messages.module';
 import { ProvidersSyncModule } from '../providers-sync/providers-sync.module';
+import { SuuntoProviderService } from '../providers-sync/providers/suunto.provider.service';
 import { QueueModule } from '../queue';
 import { SubscriptionModule } from '../subscription/subscription.module';
 import { EventController } from './controllers';
@@ -69,7 +70,10 @@ import {
   TrainingMatchProcessor,
   WeatherProcessor,
 } from './services/pipeline/processors';
-import { RaceCourseService } from './services/race-course.service';
+import {
+  COURSE_ROUTE_SENDER,
+  RaceCourseService,
+} from './services/race-course.service';
 import { RecordService } from './services/record.service';
 import { StatisticsService } from './services/statistics.service';
 import { StrengthSessionService } from './services/strength-session.service';
@@ -122,6 +126,11 @@ import { YearReviewService } from './services/year-review.service';
     ActivityDuplicateService,
     ManualFitImportService,
     RaceCourseService,
+    {
+      provide: COURSE_ROUTE_SENDER,
+      useFactory: (suunto: SuuntoProviderService) => suunto,
+      inject: [SuuntoProviderService],
+    },
     WorkoutService,
     EventTemplateService,
     EventTemplateFolderService,

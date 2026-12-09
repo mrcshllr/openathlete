@@ -5,12 +5,13 @@ import {
   useUpdateRaceCourseMutation,
   useUploadRaceCourseMutation,
 } from '@/api/race-course';
+import { useFeature } from '@/hooks/use-feature';
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import { downloadFile } from '@/utils/csv';
 import { getDateLocale } from '@/utils/locales';
-import { Download, Plus, Printer, Trash2, Upload } from 'lucide-react';
+import { Download, Plus, Printer, Send, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
   Area,
@@ -25,16 +26,20 @@ import { toast } from 'sonner';
 import {
   CompetitionEvent,
   ESTIMATE_SPREAD,
+  Feature,
   MAX_CARBS_PER_HOUR,
+  MAX_PLAN_FADE,
   RaceCourseDto,
   RaceWaypointDto,
 } from '@openathlete/shared';
 
+import { Map } from '../map/map';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { ChartContainer } from '../ui/chart';
 import { Input } from '../ui/input';
 import { clockAfter, formatRaceTime, parseRaceTime } from './race-plan-format';
+import { PlanSheet, printPlanSheet } from './race-plan-print';
 
 /** A waypoint as it is typed: every field text until it is saved */
 interface Row {
@@ -46,6 +51,34 @@ interface Row {
 
 /** The profile is drawn from at most this many points */
 const CHART_POINTS = 400;
+/** The course on the map, from at most this many */
+const MAP_POINTS = 2000;
+/** Heat and altitude are named once they change the estimate by a minute */
+const CONDITIONS_MIN_SECONDS = 60;
+
+/** The course on a map, a pin at each waypoint */
+function CourseMap({ course }: { course: RaceCourseDto }) {
+  const { distance, latlng } = course.profile;
+  if (!latlng.length) return null;
+  const step = Math.max(1, Math.ceil(latlng.length / MAP_POINTS));
+  const polyline = latlng.filter(
+    (_, index) => index % step === 0 || index === latlng.length - 1,
+  );
+  // The sample of the course nearest to each waypoint
+  const pins = course.waypoints.map((waypoint) => {
+    const after = distance.findIndex((metres) => metres >= waypoint.distance);
+    return latlng[after === -1 ? latlng.length - 1 : after];
+  });
+  return (
+    <div data-race-plan-map aria-label={m.race_plan_map()} role="img">
+      <Map
+        polyline={polyline}
+        pins={pins}
+        className="h-[240px] w-full rounded-md print:hidden"
+      />
+    </div>
+  );
+}
 
 function Profile({ course }: { course: RaceCourseDto }) {
   const units = useUnits();
@@ -138,6 +171,21 @@ function Plan({
           {m.race_plan_fade({ percent: Math.round(fade * 100) })}
         </p>
       )}
+      {course.conditionSeconds !== null &&
+        Math.abs(course.conditionSeconds) >= CONDITIONS_MIN_SECONDS && (
+          <p
+            className="text-sm text-muted-foreground"
+            data-race-plan-conditions
+          >
+            {course.conditionSeconds > 0
+              ? m.race_plan_conditions_slower({
+                  time: formatRaceTime(course.conditionSeconds),
+                })
+              : m.race_plan_conditions_faster({
+                  time: formatRaceTime(-course.conditionSeconds),
+                })}
+          </p>
+        )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm tabular-nums">
           <thead className="text-muted-foreground">
@@ -227,6 +275,12 @@ function Settings({
   const [carbs, setCarbs] = useState(
     course.carbsPerHour === null ? '' : `${course.carbsPerHour}`,
   );
+  const [temperature, setTemperature] = useState(
+    course.temperature === null ? '' : `${course.temperature}`,
+  );
+  const [fade, setFade] = useState(
+    course.fade === null ? '' : `${Math.round(course.fade * 100)}`,
+  );
   const [rows, setRows] = useState<Row[]>(() =>
     course.waypoints.map((waypoint) => ({
       name: waypoint.name,
@@ -286,8 +340,27 @@ function Settings({
       toast.error(m.race_plan_carbs_invalid({ max: MAX_CARBS_PER_HOUR }));
       return;
     }
+    const degrees = temperature.trim()
+      ? Number(temperature.replace(',', '.'))
+      : null;
+    if (degrees !== null && !(degrees >= -30 && degrees <= 50)) {
+      toast.error(m.race_plan_temperature_invalid());
+      return;
+    }
+    const maxFade = MAX_PLAN_FADE * 100;
+    const fadePercent = fade.trim() ? Number(fade.replace(',', '.')) : null;
+    if (fadePercent !== null && !(fadePercent >= 0 && fadePercent <= maxFade)) {
+      toast.error(m.race_plan_fade_invalid({ max: maxFade }));
+      return;
+    }
     update.mutate(
-      { waypoints, targetSeconds: targetSeconds ?? null, carbsPerHour },
+      {
+        waypoints,
+        targetSeconds: targetSeconds ?? null,
+        carbsPerHour,
+        temperature: degrees,
+        fade: fadePercent === null ? null : fadePercent / 100,
+      },
       {
         onSuccess: () => toast.success(m.race_plan_saved()),
         onError: () => toast.error(m.race_plan_save_failed()),
@@ -322,6 +395,36 @@ function Settings({
         />
         <span className="block text-xs text-muted-foreground">
           {m.race_plan_carbs_hint()}
+        </span>
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">{m.race_plan_temperature()}</span>
+        <Input
+          value={temperature}
+          onChange={(event) => setTemperature(event.target.value)}
+          inputMode="decimal"
+          className="max-w-32"
+          data-race-plan-temperature
+        />
+        <span className="block text-xs text-muted-foreground">
+          {m.race_plan_temperature_hint()}
+        </span>
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">{m.race_plan_fade_field()}</span>
+        <Input
+          value={fade}
+          onChange={(event) => setFade(event.target.value)}
+          inputMode="decimal"
+          className="max-w-32"
+          data-race-plan-fade
+        />
+        <span className="block text-xs text-muted-foreground">
+          {course.ownFade === null
+            ? m.race_plan_fade_hint_none()
+            : m.race_plan_fade_hint({
+                percent: Math.round(course.ownFade * 100),
+              })}
         </span>
       </label>
       <div className="space-y-2">
@@ -416,7 +519,15 @@ function Settings({
  * reckoned from the athlete's own speed on each slope.
  */
 export function RacePlanCard({ event }: { event: CompetitionEvent }) {
+  // Early access: nothing is asked of the API for someone without it
+  const { available } = useFeature(Feature.RACE_PLAN);
+  return available ? <PlanCard event={event} /> : null;
+}
+
+function PlanCard({ event }: { event: CompetitionEvent }) {
   const units = useUnits();
+  const locale = getDateLocale(getLocale());
+  const [sending, setSending] = useState(false);
   const { data: course, isLoading } = useRaceCourseQuery(event.eventId);
   const upload = useUploadRaceCourseMutation(event.eventId);
   const remove = useRemoveRaceCourseMutation(event.eventId);
@@ -428,6 +539,67 @@ export function RacePlanCard({ event }: { event: CompetitionEvent }) {
     upload.mutate(file, {
       onError: () => toast.error(m.race_plan_upload_failed()),
     });
+  };
+
+  const courseLine = (of: RaceCourseDto) =>
+    `${units.formatDist(of.distance)} ${units.distanceLabel} · D+ ${Math.round(
+      units.elevation(of.climb),
+    ).toLocaleString()} ${units.elevationLabel} · D- ${Math.round(
+      units.elevation(of.descent),
+    ).toLocaleString()} ${units.elevationLabel}`;
+
+  /** The plan as a sheet of paper: the table of the card, without the fields */
+  const sheet = (of: RaceCourseDto): PlanSheet | null => {
+    if (!of.plan) return null;
+    const start = new Date(event.startDate);
+    const fueled = of.carbsPerHour !== null;
+    return {
+      title: event.name,
+      summary: courseLine(of),
+      notes:
+        of.plan.basis === 'estimate'
+          ? [
+              m.race_plan_estimate({
+                low: formatRaceTime(
+                  of.plan.totalSeconds * (1 - ESTIMATE_SPREAD),
+                ),
+                high: formatRaceTime(
+                  of.plan.totalSeconds * (1 + ESTIMATE_SPREAD),
+                ),
+              }),
+            ]
+          : [],
+      headers: [
+        m.race_plan_waypoints(),
+        units.distanceLabel,
+        'D+',
+        'D-',
+        m.race_plan_leg(),
+        m.race_plan_arrival(),
+        m.race_plan_elapsed(),
+        m.race_plan_margin(),
+        ...(fueled ? [m.race_plan_carbs_leg()] : []),
+      ],
+      rows: of.plan.legs.map((leg) => [
+        leg.name || m.race_plan_finish(),
+        units.formatDist(leg.distance),
+        `${Math.round(units.elevation(leg.climb))}`,
+        `${Math.round(units.elevation(leg.descent))}`,
+        formatRaceTime(leg.movingSeconds),
+        clockAfter(start, leg.arrival, locale),
+        formatRaceTime(leg.arrival),
+        leg.cutoffMargin === null ? '' : formatRaceTime(leg.cutoffMargin),
+        ...(fueled ? [`${leg.carbs ?? ''}`] : []),
+      ]),
+    };
+  };
+
+  const send = () => {
+    setSending(true);
+    RaceCourseAPI.sendToSuunto(event.eventId)
+      .then(() => toast.success(m.race_plan_send_done()))
+      .catch(() => toast.error(m.race_plan_send_failed()))
+      .finally(() => setSending(false));
   };
 
   return (
@@ -473,13 +645,32 @@ export function RacePlanCard({ event }: { event: CompetitionEvent }) {
               >
                 <Download className="size-4" />
               </Button>
+              {course.sendTo.includes('suunto') && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={sending}
+                  onClick={send}
+                  aria-label={m.race_plan_send_suunto()}
+                  title={m.race_plan_send_suunto()}
+                  data-race-plan-send
+                >
+                  <Send className="size-4" />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
-                onClick={() => window.print()}
+                disabled={!course.plan}
+                onClick={() => {
+                  const page = sheet(course);
+                  if (page) printPlanSheet(page);
+                }}
                 aria-label={m.race_plan_print()}
                 title={m.race_plan_print()}
+                data-race-plan-print
               >
                 <Printer className="size-4" />
               </Button>
@@ -504,16 +695,13 @@ export function RacePlanCard({ event }: { event: CompetitionEvent }) {
         ) : (
           <>
             <p className="text-sm tabular-nums" data-race-plan-course>
-              {units.formatDist(course.distance)} {units.distanceLabel} · D+{' '}
-              {Math.round(units.elevation(course.climb)).toLocaleString()}{' '}
-              {units.elevationLabel} · D-{' '}
-              {Math.round(units.elevation(course.descent)).toLocaleString()}{' '}
-              {units.elevationLabel}
+              {courseLine(course)}
             </p>
             <Profile course={course} />
+            <CourseMap course={course} />
             {/* A new course brings its own waypoints: the fields start over */}
             <Settings
-              key={`${course.distance}-${course.waypoints.length}-${course.targetSeconds}-${course.carbsPerHour}`}
+              key={`${course.distance}-${course.waypoints.length}-${course.targetSeconds}-${course.carbsPerHour}-${course.temperature}-${course.fade}`}
               eventId={event.eventId}
               course={course}
             />

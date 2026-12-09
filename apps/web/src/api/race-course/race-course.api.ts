@@ -32,6 +32,11 @@ export class RaceCourseAPI {
     return res.data;
   }
 
+  /** Imports the course as a route into the athlete's Suunto account */
+  static async sendToSuunto(eventId: number): Promise<void> {
+    await client.post(routes.event.courseSend(eventId));
+  }
+
   /** A GPX track or route as the course of the race */
   static async upload(eventId: number, file: File): Promise<RaceCourseDto> {
     const body = new FormData();

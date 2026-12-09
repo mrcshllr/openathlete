@@ -227,7 +227,8 @@ export function courseToGpx(
             waypoint.arrival === undefined
               ? waypoint.name
               : `${waypoint.name} ${raceTime(waypoint.arrival)}`,
-          )}</name>`,
+            // A type Suunto draws as an aid station; other watches skip it
+          )}</name><type>Aid_station</type>`,
         )}`,
     ),
     `  <trk><name>${escapeXml(name)}</name><trkseg>`,

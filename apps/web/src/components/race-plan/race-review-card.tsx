@@ -1,8 +1,9 @@
 import { useRaceReviewQuery } from '@/api/race-course';
+import { useFeature } from '@/hooks/use-feature';
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
 
-import { RaceReviewDto } from '@openathlete/shared';
+import { Feature, RaceReviewDto } from '@openathlete/shared';
 
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { formatRaceTime } from './race-plan-format';
@@ -21,7 +22,13 @@ const GROUNDS: { key: keyof Third; label: () => string }[] = [
  * third on each kind of ground, and each waypoint against the plan. Figures,
  * without a verdict.
  */
-export function RaceReviewCard({
+export function RaceReviewCard(props: { eventId: number; activityId: number }) {
+  // Part of the race plan: nothing is asked of the API without it
+  const { available } = useFeature(Feature.RACE_PLAN);
+  return available ? <ReviewCard {...props} /> : null;
+}
+
+function ReviewCard({
   eventId,
   activityId,
 }: {

@@ -183,6 +183,8 @@ model RaceCourse {
   fade          Float?
   /// Carbohydrate planned, in grams an hour of motion; null when none is set
   carbsPerHour  Int?     @map("carbs_per_hour")
+  /// Temperature expected at the start, in °C; null to leave heat out
+  temperature   Float?
 
   // relationships
   competition        EventCompetition @relation(fields: [eventCompetitionId], references: [eventCompetitionId], onDelete: Cascade)

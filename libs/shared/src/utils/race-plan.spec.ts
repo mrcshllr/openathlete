@@ -213,4 +213,42 @@ describe('planRace', () => {
       }),
     ).toBeNull();
   });
+
+  it('slows the stretches the conditions weigh on', () => {
+    // 5 km flat at 1000 m, then 5 km flat after a short climb to 2000 m
+    const profile = course([5000, 0], [1000, 1], [5000, 0]);
+    const even = planRace({ profile, waypoints: [], speed: () => 3 })!;
+    const high = planRace({
+      profile,
+      waypoints: [{ name: 'Top', distance: 6000 }],
+      speed: () => 3,
+      conditions: (altitude) => (altitude > 1900 ? 0.9 : 1),
+    })!;
+    // The 5 km up high take a ninth longer, the rest as before
+    expect(high.movingSeconds - even.movingSeconds).toBeCloseTo(
+      5000 / 2.7 - 5000 / 3,
+      -1,
+    );
+  });
+
+  it('spreads a target time by the conditions too', () => {
+    const profile = course([5000, 0], [1000, 1], [5000, 0]);
+    const input = {
+      profile,
+      waypoints: [{ name: 'Top', distance: 6000 }],
+      speed: () => 3,
+      targetSeconds: 4000,
+    };
+    const even = planRace(input)!;
+    const plan = planRace({
+      ...input,
+      conditions: (altitude) => (altitude > 1900 ? 0.9 : 1),
+    })!;
+    expect(plan.totalSeconds).toBe(4000);
+    // The same time in all: more of it up high, less of it before
+    expect(plan.legs[1].movingSeconds).toBeGreaterThan(
+      even.legs[1].movingSeconds,
+    );
+    expect(plan.legs[0].movingSeconds).toBeLessThan(even.legs[0].movingSeconds);
+  });
 });

@@ -58,6 +58,7 @@ export const routes = {
     batch: (batchId: string) => `/event/batch/${encodeURIComponent(batchId)}`,
     course: (eventId: Event['eventId']) => `/event/${eventId}/course`,
     courseGpx: (eventId: Event['eventId']) => `/event/${eventId}/course/gpx`,
+    courseSend: (eventId: Event['eventId']) => `/event/${eventId}/course/send`,
     raceReview: (eventId: Event['eventId']) => `/event/${eventId}/race-review`,
     getMyEvents: '/event',
     season: '/event/season',

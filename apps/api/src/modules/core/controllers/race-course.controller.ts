@@ -10,6 +10,7 @@ import {
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   Put,
   Res,
   UploadedFile,
@@ -27,9 +28,13 @@ import {
 } from '@nestjs/swagger';
 
 import {
+  Feature,
   UpdateRaceCourseDto,
   updateRaceCourseDtoSchema,
 } from '@openathlete/shared';
+
+import { RequireFeature } from 'src/modules/subscription/decorators/require-feature.decorator';
+import { FeatureAccessGuard } from 'src/modules/subscription/guards/feature-access.guard';
 
 import { AuthUser, JwtUser } from '../../auth/decorators/user.decorator';
 import { UserTypeGuard } from '../../auth/guards/user-type.guard';
@@ -41,7 +46,8 @@ import {
 
 @ApiTags('Events')
 @ApiBearerAuth()
-@UseGuards(AuthGuard('jwt'), UserTypeGuard)
+@UseGuards(AuthGuard('jwt'), UserTypeGuard, FeatureAccessGuard)
+@RequireFeature(Feature.RACE_PLAN)
 @Controller('event')
 export class RaceCourseController {
   constructor(private readonly service: RaceCourseService) {}
@@ -106,6 +112,24 @@ export class RaceCourseController {
     res.send(file.content);
   }
 
+  @Post(':eventId/course/send')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: "Send the course of a race to the athlete's Suunto account",
+    description:
+      'Imports the course as a route into the Suunto account connected by the athlete of the race, its waypoints named with the race time the plan gives them. The Suunto app then syncs it to the watch. Sending again adds the route again: Suunto has no way to replace one.',
+  })
+  @ApiResponse({ status: 204, description: 'Sent' })
+  @ApiResponse({ status: 404, description: 'No such race, or no course' })
+  @ApiResponse({ status: 409, description: 'NO_SUUNTO_ACCOUNT' })
+  @ApiResponse({ status: 502, description: 'SUUNTO_REFUSED' })
+  async send(
+    @JwtUser() user: AuthUser,
+    @Param('eventId', ParseIntPipe) eventId: number,
+  ) {
+    await this.service.sendToSuunto(user, eventId);
+  }
+
   @Put(':eventId/course')
   @ApiOperation({
     summary: 'Set the course of a race from a GPX file',
@@ -137,7 +161,7 @@ export class RaceCourseController {
   @ApiOperation({
     summary: 'Change the waypoints, target time or fade of a course',
     description:
-      "Waypoints replace the whole list. `targetSeconds` null makes the plan an estimate again; `fade` null goes back to the athlete's own.",
+      "Waypoints replace the whole list. `targetSeconds` null makes the plan an estimate again; `fade` null goes back to the athlete's own; `temperature` (°C at the start) null leaves heat out of the plan.",
   })
   @ApiResponse({ status: 200, description: 'The course with its plan' })
   @ApiResponse({
