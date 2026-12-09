@@ -28,6 +28,7 @@ import {
   EstimatedLoadStat,
 } from '../numeric-stats';
 import { canPlay } from '../player/can-play';
+import { RacePlanCard } from '../race-plan/race-plan-card';
 import { SelectEvent } from '../select-event';
 import { StrengthSessionView } from '../strength/strength-session-view';
 import { isStrengthSport } from '../strength/strength-sports';
@@ -108,6 +109,9 @@ export function TrainingCompetitionDetails({ event }: P) {
         )}
         {event.type === EVENT_TYPE.COMPETITION && (
           <RaceWeekSleepCard event={event} />
+        )}
+        {event.type === EVENT_TYPE.COMPETITION && event.athleteId !== null && (
+          <RacePlanCard event={event} />
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Card>
