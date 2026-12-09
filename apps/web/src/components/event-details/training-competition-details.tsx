@@ -38,6 +38,7 @@ import {
   activityLinkCandidates,
   isSameLocalDay,
 } from './activity-link-candidates';
+import { RaceWeekSleepCard } from './race-week-sleep-card';
 
 interface P {
   event: CompetitionEvent | TrainingEvent;
@@ -104,6 +105,9 @@ export function TrainingCompetitionDetails({ event }: P) {
               {m.player_launch()}
             </Link>
           </Button>
+        )}
+        {event.type === EVENT_TYPE.COMPETITION && (
+          <RaceWeekSleepCard event={event} />
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Card>
