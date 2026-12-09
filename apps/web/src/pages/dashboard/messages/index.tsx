@@ -116,37 +116,6 @@ export function MessagesPage() {
   const deleteThreadMutation = deleteMessageThreadMutation;
   const isStreaming = false;
 
-  // Auto-create a first thread when the user has none at all. Checked on
-  // every thread, not the filtered list: an empty "Unread" view used to
-  // create a new conversation on each refresh.
-  useEffect(() => {
-    if (
-      currentUser &&
-      allThreads &&
-      allThreads.length === 0 &&
-      !isLoading &&
-      !createMessageThreadMutation.isPending
-    ) {
-      // The API requires the creator to be a participant
-      createMessageThreadMutation.mutate(
-        {
-          title: m.chatbot_new_conversation(),
-          participantUserIds: [currentUser.userId],
-        },
-        {
-          onSuccess: (newThread) => {
-            posthog?.capture(AnalyticsEvent.messages_thread_created, {
-              trigger: 'auto_empty_state',
-              participant_count: 0,
-            });
-            setActiveMessageThreadId(newThread.messageThreadId);
-          },
-        },
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allThreads, isLoading, currentUser]);
-
   useEffect(() => {
     if (!isMobile && threads && threads.length > 0 && !activeId) {
       setActiveId((threads[0] as MessageThread).messageThreadId);
@@ -178,6 +147,9 @@ export function MessagesPage() {
   const handleNewConversation = useCallback(() => {
     setNewThreadDialogOpen(true);
   }, [setNewThreadDialogOpen]);
+
+  // Nothing to list yet, whatever the filter: offer to start one
+  const noThreads = !isLoading && allThreads?.length === 0;
 
   const pageTitle = m.messages();
   const conversationTitle = activeId
@@ -241,8 +213,9 @@ export function MessagesPage() {
   const handleDeleteConversation = useCallback(
     (threadId: number, e: React.MouseEvent) => {
       e.stopPropagation();
-      // Deleting the last conversation is allowed: the page then starts an
-      // empty one, so a message sent to nobody can still be removed
+      // The last conversation goes too: the page then offers to start one
+      // rather than starting an empty one by itself, which came back after
+      // each deletion
       deleteThreadMutation.mutate(threadId, {
         onSuccess: () => {
           posthog?.capture(AnalyticsEvent.messages_thread_deleted);
@@ -304,6 +277,9 @@ export function MessagesPage() {
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
               {m.messages_no_unread()}
             </p>
+          )}
+          {noThreads && (
+            <NoConversation onStart={handleNewConversation} className="py-10" />
           )}
           <div className="divide-y divide-border/60">
             {threads?.map((thread: AgentThread | MessageThread) => {
@@ -445,6 +421,12 @@ export function MessagesPage() {
                 {m.messages_no_unread()}
               </p>
             )}
+            {noThreads && (
+              <NoConversation
+                onStart={handleNewConversation}
+                className="py-6"
+              />
+            )}
             {threads?.map((thread: AgentThread | MessageThread) => {
               const threadId = (thread as MessageThread).messageThreadId;
               const threadTitle = thread.title;
@@ -558,6 +540,32 @@ export function MessagesPage() {
         onConfirm={handleCreateMessageThread}
         isLoading={createMessageThreadMutation.isPending}
       />
+    </div>
+  );
+}
+
+/** No conversation at all yet: says so and starts the first one. */
+function NoConversation({
+  onStart,
+  className,
+}: {
+  onStart: () => void;
+  className?: string;
+}) {
+  return (
+    <div
+      data-messages-empty
+      className={cn(
+        'flex flex-col items-center gap-3 px-4 text-center text-sm text-muted-foreground',
+        className,
+      )}
+    >
+      <MessageCircle className="size-10 opacity-20" />
+      <p>{m.chatbot_select_or_create()}</p>
+      <Button size="sm" onClick={onStart}>
+        <Plus className="size-4" />
+        {m.chatbot_new_conversation()}
+      </Button>
     </div>
   );
 }

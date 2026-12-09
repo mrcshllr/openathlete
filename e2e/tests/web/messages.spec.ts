@@ -6,9 +6,9 @@ import { API_URL } from '../../support/env';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-// The page starts a first conversation for a user who has none; an empty
-// "Unread" view must not count as none
-test('the unread filter creates no conversation', async ({ page, request }) => {
+// A user without conversations is offered to start one: the page used to
+// start an empty one by itself, which came back after each deletion
+test('the page starts no conversation by itself', async ({ page, request }) => {
   const athlete = await createAthlete(request);
   await signIn(page, athlete);
   const threads = async () => {
@@ -19,19 +19,22 @@ test('the unread filter creates no conversation', async ({ page, request }) => {
   };
 
   await page.goto('/dashboard/messages');
-  await expect(page.getByText('1 conversation')).toBeVisible();
+  await expect(page.getByText('0 conversations')).toBeVisible();
+  const empty = page.locator('[data-messages-empty]');
+  await expect(empty).toBeVisible();
 
   await page.getByRole('button', { name: 'Unread' }).click();
   await expect(page.getByText('No unread conversations')).toBeVisible();
-  await page.waitForLoadState('networkidle');
-
   await page.getByRole('button', { name: 'All' }).click();
-  await expect(page.getByText('1 conversation')).toBeVisible();
-  expect(await threads()).toBe(1);
+  await page.waitForLoadState('networkidle');
+  expect(await threads()).toBe(0);
+
+  await empty.getByRole('button', { name: 'New conversation' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-// A user alone on the instance writes in the conversation the page started
-// for them, with nobody else in it: they must be able to delete it (#134)
+// A user alone on the instance writes in a conversation with nobody else in
+// it: they must be able to delete it, and it must stay gone (#134)
 test('the last conversation can be deleted', async ({ page, request }) => {
   const athlete = await createAthlete(request);
   const headers = apiHeaders(undefined, athlete.accessToken);
@@ -43,8 +46,14 @@ test('the last conversation can be deleted', async ({ page, request }) => {
     return (await response.json()) as { messageThreadId: number }[];
   };
 
-  await page.goto('/dashboard/messages');
-  await expect(page.getByText('1 conversation')).toBeVisible();
+  const me = (await (
+    await request.get(`${API_URL}/user/me`, { headers })
+  ).json()) as { userId: number };
+  const created = await request.post(`${API_URL}/messages/threads`, {
+    headers,
+    data: { title: 'Notes', participantUserIds: [me.userId] },
+  });
+  expect(created.ok()).toBe(true);
   const [first] = await threads();
   const sent = await request.post(`${API_URL}/messages/messages`, {
     headers,
@@ -52,14 +61,13 @@ test('the last conversation can be deleted', async ({ page, request }) => {
   });
   expect(sent.ok()).toBe(true);
 
-  await page.reload();
+  await page.goto('/dashboard/messages');
   await expect(page.getByText('Into the void')).toBeVisible();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
 
-  // The page starts a new, empty conversation in its place
   await expect(page.getByText('Into the void')).toHaveCount(0);
-  await expect(page.getByText('1 conversation')).toBeVisible();
-  await expect
-    .poll(async () => (await threads()).map((t) => t.messageThreadId))
-    .not.toContain(first.messageThreadId);
+  await expect(page.locator('[data-messages-empty]')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('0 conversations')).toBeVisible();
+  expect(await threads()).toHaveLength(0);
 });
