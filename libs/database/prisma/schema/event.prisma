@@ -210,6 +210,10 @@ model EventActivity {
   kilojoules             Float?
   /// Rate of Perceived Exertion (0.0-1.0 scale)
   rpe                    Float?
+  /// Carbohydrate taken during the outing, in grams an hour, as the athlete noted it
+  carbsPerHour           Int?               @map("carbs_per_hour")
+  /// Whether the stomach gave trouble during the outing; null when not noted
+  stomachTrouble         Boolean?           @map("stomach_trouble")
   /// External ID from the provider (for deduplication and webhook matching)
   externalId             String             @map("external_id")
   /// Sport type

@@ -13,6 +13,7 @@ export const statisticsKeys = {
   checkAthletes: 'StatisticsAPI.checkAthletes',
   durability: 'StatisticsAPI.durability',
   longRuns: 'StatisticsAPI.longRuns',
+  fueling: 'StatisticsAPI.fueling',
   intensity: 'StatisticsAPI.intensity',
   trends: 'StatisticsAPI.trends',
   labTeaser: 'StatisticsAPI.labTeaser',

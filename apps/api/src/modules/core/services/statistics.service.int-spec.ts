@@ -492,6 +492,46 @@ describe('StatisticsService (PostgreSQL)', () => {
     expect(weeks[1].steep).toBe(0);
   });
 
+  it('lists the fueling noted on long outings, and counts the long ones', async () => {
+    const noted = await activity('noted', '2026-03-10T08:00:00Z');
+    const troubled = await activity('troubled', '2026-03-12T08:00:00Z');
+    const silent = await activity('silent', '2026-03-14T08:00:00Z');
+    const short = await activity('short', '2026-03-16T08:00:00Z');
+    const fuel = (eventId: number, data: object) =>
+      prisma.eventActivity.update({ where: { eventId }, data });
+    await fuel(noted.eventId, {
+      movingTime: 7200,
+      carbsPerHour: 70,
+      stomachTrouble: false,
+    });
+    await fuel(troubled.eventId, { movingTime: 5400, stomachTrouble: true });
+    await fuel(silent.eventId, { movingTime: 9000 });
+    // Under 90 minutes: its note is kept, and stays out of the log
+    await fuel(short.eventId, { movingTime: 3000, carbsPerHour: 40 });
+
+    const { outings, long } = await service.getFueling(athlete, period);
+
+    expect(long).toBe(3);
+    expect(outings).toEqual([
+      {
+        eventId: troubled.eventId,
+        name: 'troubled',
+        date: '2026-03-12',
+        movingTime: 5400,
+        carbsPerHour: null,
+        stomachTrouble: true,
+      },
+      {
+        eventId: noted.eventId,
+        name: 'noted',
+        date: '2026-03-10',
+        movingTime: 7200,
+        carbsPerHour: 70,
+        stomachTrouble: false,
+      },
+    ]);
+  });
+
   it('wants several activities before showing a slope', async () => {
     const session = await activity('once', '2026-03-10T08:00:00Z');
     await profile(session.eventId, 'GRADE', 10, 600, 700);
@@ -722,5 +762,8 @@ describe('StatisticsService (PostgreSQL)', () => {
     await expect(
       service.getFilters(stranger, DELETED_ATHLETE_ID),
     ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.getFueling(stranger, period)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 });

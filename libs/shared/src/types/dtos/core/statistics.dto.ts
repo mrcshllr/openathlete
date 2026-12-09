@@ -237,6 +237,26 @@ export const statisticsLongRunsSchema = z.object({
 });
 export type StatisticsLongRunsDto = z.infer<typeof statisticsLongRunsSchema>;
 
+export const statisticsFuelingSchema = z.object({
+  /** Long outings with a fueling note, latest first */
+  outings: z.array(
+    z.object({
+      eventId: z.number(),
+      name: z.string(),
+      /** YYYY-MM-DD */
+      date: z.string(),
+      /** Seconds in motion */
+      movingTime: z.number(),
+      /** Grams of carbohydrate an hour, null when only the stomach was noted */
+      carbsPerHour: z.number().nullable(),
+      stomachTrouble: z.boolean().nullable(),
+    }),
+  ),
+  /** Long outings of the period, noted or not */
+  long: z.number(),
+});
+export type StatisticsFuelingDto = z.infer<typeof statisticsFuelingSchema>;
+
 const quantilesSchema = z.object({
   /** Middle half of the activities, and their median */
   low: z.number(),

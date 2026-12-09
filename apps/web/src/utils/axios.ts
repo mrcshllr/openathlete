@@ -261,6 +261,7 @@ export const routes = {
     checkAthletes: '/statistics/check/athletes',
     durability: '/statistics/durability',
     longRuns: '/statistics/long-runs',
+    fueling: '/statistics/fueling',
     intensity: '/statistics/intensity',
     trends: '/statistics/trends',
     load: '/statistics/load',

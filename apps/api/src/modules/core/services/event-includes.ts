@@ -77,6 +77,8 @@ export const EVENT_INCLUDES = {
       averageGapSpeed: true,
       averageNormalizedSpeed: true,
       rpe: true,
+      carbsPerHour: true,
+      stomachTrouble: true,
       externalId: true,
       sport: true,
       provider: true,

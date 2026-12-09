@@ -111,6 +111,16 @@ export const useStatisticsLongRunsQuery = (
     queryKey: [statisticsKeys.longRuns, ...paramsKey(params)],
   });
 
+export const useStatisticsFuelingQuery = (
+  params: StatisticsSectionParams,
+  enabled: boolean,
+) =>
+  useQuery({
+    ...sectionOptions(enabled),
+    queryFn: () => StatisticsAPI.getFueling(params),
+    queryKey: [statisticsKeys.fueling, ...paramsKey(params)],
+  });
+
 export const useStatisticsTerrainQuery = (
   params: StatisticsSectionParams & { sport: SPORT_TYPE },
   enabled: boolean,

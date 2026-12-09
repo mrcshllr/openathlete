@@ -13,6 +13,7 @@ import {
   SportType,
 } from '@openathlete/database';
 import {
+  FUELING_MIN_SECONDS,
   GetStatisticsOverviewQueryDto,
   GetStatisticsSectionQueryDto,
   GetStatisticsTrendsQueryDto,
@@ -25,6 +26,7 @@ import {
   StatisticsDurabilityDto,
   StatisticsEfficiencyDto,
   StatisticsFiltersDto,
+  StatisticsFuelingDto,
   StatisticsIntensityDto,
   StatisticsLoadDto,
   StatisticsLongRunsDto,
@@ -63,6 +65,8 @@ const STEADY_LOW_SHARE = 0.8;
 /** The lowest increase over the month's longest run the study links to injury */
 const LONG_RUN_RATIO = 1.1;
 const LONG_RUNS_SHOWN = 5;
+/** Long outings with a fueling note listed, the latest ones */
+const FUELING_SHOWN = 12;
 
 /** Lower bounds of the zones an account starts with */
 const DEFAULT_HR_ZONE_MINS = [0, 132, 143, 153, 164];
@@ -393,6 +397,35 @@ export class StatisticsService {
         longest,
       })),
     };
+  }
+
+  /**
+   * What the athlete noted of their fueling on the long outings of the
+   * period: a log, read without a verdict.
+   */
+  async getFueling(
+    user: AuthUser,
+    { athleteId, from, to, sport, group }: GetStatisticsSectionQueryDto,
+  ): Promise<StatisticsFuelingDto> {
+    const timeZone = await this.readableTimeZone(user, athleteId);
+    const scope = Prisma.sql`
+      ${this.activitiesOf(athleteId, from, to, sport, group)}
+      AND a.moving_time >= ${FUELING_MIN_SECONDS}`;
+    const [outings, [{ long }]] = await Promise.all([
+      this.prisma.$queryRaw<StatisticsFuelingDto['outings']>`
+        SELECT e.event_id AS "eventId", e.name,
+          ${this.bucketOf('day', timeZone)} AS date,
+          a.moving_time AS "movingTime",
+          a.carbs_per_hour AS "carbsPerHour",
+          a.stomach_trouble AS "stomachTrouble"
+        ${scope}
+          AND (a.carbs_per_hour IS NOT NULL OR a.stomach_trouble IS NOT NULL)
+        ORDER BY e.start_date DESC
+        LIMIT ${FUELING_SHOWN}`,
+      this.prisma.$queryRaw<[{ long: number }]>`
+        SELECT count(*)::int AS long ${scope}`,
+    ]);
+    return { outings, long };
   }
 
   /** Medians across activities of one kind of profile bin */

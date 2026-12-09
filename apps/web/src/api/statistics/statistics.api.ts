@@ -9,6 +9,7 @@ import {
   StatisticsDurabilityDto,
   StatisticsEfficiencyDto,
   StatisticsFiltersDto,
+  StatisticsFuelingDto,
   StatisticsIntensityDto,
   StatisticsLoadDto,
   StatisticsLongRunsDto,
@@ -78,6 +79,13 @@ export class StatisticsAPI {
     params: StatisticsSectionParams,
   ): Promise<StatisticsLongRunsDto> {
     const res = await client.get(routes.statistics.longRuns, { params });
+    return res.data;
+  }
+
+  static async getFueling(
+    params: StatisticsSectionParams,
+  ): Promise<StatisticsFuelingDto> {
+    const res = await client.get(routes.statistics.fueling, { params });
     return res.data;
   }
 

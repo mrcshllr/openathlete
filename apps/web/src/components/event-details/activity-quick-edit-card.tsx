@@ -6,7 +6,13 @@ import {
 import { athleteAiTaskUsable, useAiAccessQuery } from '@/api/ai-settings';
 import { useUpdateEventMutation } from '@/api/event';
 import { AiSetupDialog } from '@/components/ai-settings';
-import { FormProvider, RHFRpe, RHFTextarea } from '@/components/hook-form';
+import {
+  FormProvider,
+  RHFCheckbox,
+  RHFRpe,
+  RHFTextarea,
+} from '@/components/hook-form';
+import { RHFNumberWithUnit } from '@/components/hook-form/rhf-number-with-unit';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,13 +24,27 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
-import { ActivityEvent, AiTask } from '@openathlete/shared';
+import {
+  ActivityEvent,
+  AiTask,
+  FUELING_MIN_SECONDS,
+  MAX_CARBS_PER_HOUR,
+} from '@openathlete/shared';
 
 import { ActivityAiNotes } from './activity-ai-notes';
+import { fuelingNote } from './activity-fueling';
 
 const quickEditSchema = z.object({
   description: z.string().optional(),
   rpe: z.number().min(0).max(1).optional().nullable(),
+  carbsPerHour: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_CARBS_PER_HOUR)
+    .optional()
+    .nullable(),
+  stomachTrouble: z.boolean().optional(),
 });
 
 type QuickEditFormValues = z.infer<typeof quickEditSchema>;
@@ -93,8 +113,12 @@ export function ActivityQuickEditCard({
     defaultValues: {
       description: event.description ?? '',
       rpe: event.rpe ?? undefined,
+      carbsPerHour: event.carbsPerHour ?? undefined,
+      stomachTrouble: event.stomachTrouble ?? false,
     },
   });
+  // Fueling is worth a note on long outings only
+  const asksFueling = event.movingTime >= FUELING_MIN_SECONDS;
 
   const onSubmit = (values: QuickEditFormValues) => {
     updateEventMutation.mutate({
@@ -103,6 +127,7 @@ export function ActivityQuickEditCard({
         type: event.type,
         description: values.description,
         rpe: values.rpe,
+        ...(asksFueling && fuelingNote(values)),
       },
     });
   };
@@ -217,6 +242,24 @@ export function ActivityQuickEditCard({
                 className="min-h-[70px]"
               />
               <RHFRpe name="rpe" label={m.rpe()} />
+              {asksFueling && (
+                <div className="space-y-2" data-activity-fueling>
+                  <RHFNumberWithUnit
+                    name="carbsPerHour"
+                    label={m.activity_fueling_carbs()}
+                    unit={m.activity_fueling_unit()}
+                    min={0}
+                    max={MAX_CARBS_PER_HOUR}
+                  />
+                  <RHFCheckbox
+                    name="stomachTrouble"
+                    label={m.activity_fueling_stomach()}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {m.activity_fueling_hint()}
+                  </p>
+                </div>
+              )}
               <div className="flex justify-end mt-auto">
                 <Button
                   type="submit"

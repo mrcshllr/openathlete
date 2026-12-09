@@ -1,6 +1,14 @@
-import { useStatisticsDurabilityQuery } from '@/api/statistics';
+import {
+  useStatisticsDurabilityQuery,
+  useStatisticsFuelingQuery,
+} from '@/api/statistics';
 import { m } from '@/paraglide/messages';
+import { getLocale } from '@/paraglide/runtime';
+import { activityPath } from '@/routes/paths';
+import { getDateFnsLocale } from '@/utils/locales';
+import { format, parseISO } from 'date-fns';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Area,
   CartesianGrid,
@@ -12,11 +20,16 @@ import {
   YAxis,
 } from 'recharts';
 
-import { SPORT_TYPE, StatisticsDurabilityDto } from '@openathlete/shared';
+import {
+  SPORT_TYPE,
+  StatisticsDurabilityDto,
+  formatDuration,
+} from '@openathlete/shared';
 
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { ChartContainer } from '../ui/chart';
 import { SkeletonChart } from '../ui/skeleton';
+import { fuelingSummary } from './fueling-data';
 import { MetricInfo } from './metric-info';
 import { QuickRead, QuickReadLine } from './quick-read';
 import { StatSection } from './stat-section';
@@ -186,10 +199,80 @@ function DurabilityData({
   return <Durability data={data} />;
 }
 
+/** What the athlete noted of their fueling on long outings: a log, no verdict */
+function Fueling({
+  athleteId,
+  period,
+  sport,
+  visible,
+}: P & { visible: boolean }) {
+  const locale = getDateFnsLocale(getLocale());
+  const { data } = useStatisticsFuelingQuery(
+    {
+      athleteId,
+      sport,
+      from: period?.start ?? new Date(0),
+      to: period?.end ?? new Date(0),
+    },
+    visible && !!period,
+  );
+  // Nothing to say of a period without a long outing
+  if (!data?.long) return null;
+  const summary = fuelingSummary(data);
+  return (
+    <Card className="gap-0 py-0" data-fueling>
+      <CardContent className="space-y-2 p-4">
+        <p className="text-sm font-medium">{m.statistics_fueling_title()}</p>
+        <p className="text-sm text-muted-foreground">
+          {summary.median === null
+            ? m.statistics_fueling_empty({ long: data.long })
+            : m.statistics_fueling_read({
+                noted: summary.noted,
+                long: data.long,
+                median: summary.median,
+                troubled: summary.troubled,
+              })}
+        </p>
+        {data.outings.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {data.outings.map((outing) => (
+              <li key={outing.eventId}>
+                <Link
+                  to={activityPath(outing.eventId)}
+                  className="flex min-h-11 items-center justify-between gap-2 hover:underline md:min-h-0"
+                >
+                  <span>
+                    {format(parseISO(outing.date), 'PP', { locale })} ·{' '}
+                    {formatDuration(outing.movingTime)}
+                  </span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {[
+                      outing.carbsPerHour !== null &&
+                        `${outing.carbsPerHour} ${m.activity_fueling_unit()}`,
+                      outing.stomachTrouble && m.statistics_fueling_trouble(),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function EnduranceSection(props: P) {
   return (
     <StatSection plain id="endurance" title={m.statistics_capacity_endurance()}>
-      {(visible) => <DurabilityData {...props} visible={visible} />}
+      {(visible) => (
+        <div className="space-y-4">
+          <DurabilityData {...props} visible={visible} />
+          <Fueling {...props} visible={visible} />
+        </div>
+      )}
     </StatSection>
   );
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MAX_CARBS_PER_HOUR } from '../../../utils/fueling';
 import { COMPETITION_PRIORITY, EVENT_TYPE, SPORT_TYPE } from '../../misc';
 import { createWorkoutStepDtoSchema } from './workout.dto';
 
@@ -50,6 +51,16 @@ const activityEventUpdateSchema = baseEventUpdateSchema.extend({
   /** One of the athlete's equipment, null to detach it */
   equipmentId: z.number().int().positive().optional().nullable(),
   isRace: z.boolean().optional(),
+  /** Carbohydrate taken during the outing, in grams an hour */
+  carbsPerHour: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_CARBS_PER_HOUR)
+    .optional()
+    .nullable(),
+  /** Whether the stomach gave trouble; null when not noted */
+  stomachTrouble: z.boolean().optional().nullable(),
 });
 
 export const updateEventDtoSchema = z.union([
