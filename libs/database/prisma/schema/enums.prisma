@@ -565,6 +565,9 @@ enum ActivityProfileKind {
   /// SPEED and POWER of a run, on its about flat stretches only
   FLAT_SPEED
   FLAT_POWER
+  /// Mean heart rate of a run on its climbs, by class of slope and slice
+  /// of vertical speed
+  CLIMB_RATE
 
   @@map("activity_profile_kind")
 }

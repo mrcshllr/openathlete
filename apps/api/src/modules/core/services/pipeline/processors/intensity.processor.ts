@@ -20,7 +20,8 @@ import { ActivityPipelineContext, ActivityProcessor } from '../types';
 // for the training check
 // 11: slopes steeper than 25 % are filed too
 // 12: main's 6, virtual rides in the shared cycling analysis
-export const INTENSITY_VERSION = 12;
+// 13: heart rate on climbs, by slope and vertical speed
+export const INTENSITY_VERSION = 13;
 
 /** Reads the recording once, so statistics never have to. */
 @Injectable()

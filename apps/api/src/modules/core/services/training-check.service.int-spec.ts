@@ -85,7 +85,7 @@ describe('TrainingCheckService (PostgreSQL)', () => {
     }: {
       sport?: 'TRAIL_RUNNING' | 'RUNNING' | 'CYCLING';
       bands?: {
-        kind: 'FLAT_POWER' | 'FLAT_SPEED';
+        kind: 'FLAT_POWER' | 'FLAT_SPEED' | 'CLIMB_RATE';
         bin: number;
         value: number;
       }[];
@@ -293,6 +293,31 @@ describe('TrainingCheckService (PostgreSQL)', () => {
     });
     // 10.5 to 11 km/h
     expect(fitness.reference).toBeCloseTo(10.75 / 3.6, 9);
+  });
+
+  it('reads the heart rate on climbs of runs with hardly any flat ground', async () => {
+    // The same vertical speed on the same slope, four beats lower lately
+    for (const day of [2, 9, 16, 23]) {
+      await run(lately(day), {
+        bands: [{ kind: 'CLIMB_RATE', bin: 214, value: 148 }],
+      });
+      await run(before(day), {
+        bands: [{ kind: 'CLIMB_RATE', bin: 214, value: 152 }],
+      });
+    }
+    const { fitness } = await service.getCheck(
+      athlete,
+      DELETED_ATHLETE_ID,
+      NOW,
+    );
+    expect(fitness).toMatchObject({
+      status: 'BETTER',
+      basis: 'SPEED',
+      counts: [4, 4],
+      // No flat output to name
+      reference: null,
+    });
+    expect(fitness.current! - fitness.previous!).toBeCloseTo(-4, 6);
   });
 
   it('reads less drift on long, steady, flat runs as lasting longer', async () => {

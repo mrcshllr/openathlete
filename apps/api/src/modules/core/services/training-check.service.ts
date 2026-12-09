@@ -50,7 +50,7 @@ const MAX_ATHLETES = 100;
 interface BandRow {
   activityId: number;
   current: boolean;
-  kind: 'FLAT_POWER' | 'FLAT_SPEED';
+  kind: 'FLAT_POWER' | 'FLAT_SPEED' | 'CLIMB_RATE';
   band: number;
   seconds: number;
   heartrate: number;
@@ -98,7 +98,7 @@ export class TrainingCheckService {
         FROM activity_profile_bin p
         JOIN event_activity a ON a.event_activity_id = p.event_activity_id
         ${runs}
-          AND p.kind IN ('FLAT_POWER', 'FLAT_SPEED')
+          AND p.kind IN ('FLAT_POWER', 'FLAT_SPEED', 'CLIMB_RATE')
           AND p.seconds >= ${MIN_BAND_SECONDS}`,
       // Long, steady and flat: on a mountain run, the drift mostly shows
       // the climb coming before the descent
@@ -225,7 +225,7 @@ export class TrainingCheckService {
         FROM activity_profile_bin p
         JOIN event_activity a ON a.event_activity_id = p.event_activity_id
         ${runs} ${running}
-          AND p.kind IN ('FLAT_POWER', 'FLAT_SPEED')
+          AND p.kind IN ('FLAT_POWER', 'FLAT_SPEED', 'CLIMB_RATE')
           AND p.seconds >= ${MIN_BAND_SECONDS}`,
       this.prisma.$queryRaw<{ date: Date; value: number }[]>`
         SELECT e.start_date AS date, a.decoupling_percent::float8 AS value
@@ -269,9 +269,7 @@ export class TrainingCheckService {
     ]);
 
     const basis = basisOf(bands);
-    const { scores, referenceBand } = cardiacSeries(
-      bands.filter((row) => row.kind === basis),
-    );
+    const { scores, referenceBand } = cardiacSeries(scored(bands, basis));
     const dates = new Map(bands.map((row) => [row.activityId, row.date]));
 
     const of = (type: string) => metrics.filter((row) => row.type === type);
@@ -425,7 +423,7 @@ export class TrainingCheckService {
 function fitnessOf(bands: BandRow[]): TrainingCheckDto['fitness'] {
   const basis = basisOf(bands);
   const { current, previous, referenceBand } = cardiacScores(
-    bands.filter((row) => row.kind === basis),
+    scored(bands, basis),
   );
   return {
     ...compareWindows(current, previous, { higherIsBetter: false }),
@@ -434,8 +432,20 @@ function fitnessOf(bands: BandRow[]): TrainingCheckDto['fitness'] {
   };
 }
 
+/**
+ * The bands the score reads: the flat ones of the basis, and the climbs,
+ * which count by vertical speed whatever the basis is.
+ */
+function scored<Row extends BandRow>(bands: Row[], basis: FlatKind) {
+  return bands
+    .filter((row) => row.kind === basis || row.kind === 'CLIMB_RATE')
+    .map((row) => ({ ...row, climb: row.kind === 'CLIMB_RATE' }));
+}
+
+type FlatKind = 'FLAT_POWER' | 'FLAT_SPEED';
+
 /** Running power when nearly every run has it, else grade-adjusted speed */
-function basisOf(bands: BandRow[]): BandRow['kind'] {
+function basisOf(bands: BandRow[]): FlatKind {
   const runsWith = (kind: BandRow['kind']) =>
     new Set(
       bands.filter((row) => row.kind === kind).map((row) => row.activityId),
@@ -447,7 +457,7 @@ function basisOf(bands: BandRow[]): BandRow['kind'] {
 }
 
 /** The middle of a band, in watts or metres a second */
-function referenceOf(basis: BandRow['kind'], band: number | null) {
+function referenceOf(basis: FlatKind, band: number | null) {
   return band === null
     ? null
     : (band + 0.5) * (basis === 'FLAT_POWER' ? POWER_BAND_W : SPEED_BAND_MS);

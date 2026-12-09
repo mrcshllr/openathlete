@@ -114,6 +114,96 @@ function flatStretches(stream: ActivityStream): boolean[] | null {
   return flat;
 }
 
+/** Climbs the training check reads: steep enough to be a climb, not a scramble */
+const CLIMB_MIN_GRADE = 0.1;
+const CLIMB_MAX_GRADE = 0.35;
+/** Classes of slope of five percent, slices of vertical speed of 50 m/h */
+const CLIMB_CLASS_PERCENT = 5;
+const CLIMB_SLICE_MH = 50;
+const CLIMB_SLICES = 100;
+
+/** The band of a climb: its class of slope, then its slice of vertical speed */
+export function climbBand(grade: number, verticalSpeed: number): number {
+  // In tenths of a percent: 0.15 - 0.1 is not quite 0.05 in floating point
+  const tenths = Math.round((grade - CLIMB_MIN_GRADE) * 1000);
+  const slope = Math.min(
+    Math.floor(tenths / (CLIMB_CLASS_PERCENT * 10)),
+    Math.round(
+      ((CLIMB_MAX_GRADE - CLIMB_MIN_GRADE) * 100) / CLIMB_CLASS_PERCENT,
+    ) - 1,
+  );
+  const slice = Math.min(
+    Math.floor(verticalSpeed / CLIMB_SLICE_MH),
+    CLIMB_SLICES - 1,
+  );
+  return slope * CLIMB_SLICES + slice;
+}
+
+/**
+ * Mean heart rate on the climbs of a run, by slope and vertical speed: on a
+ * climb of 10 to 35 %, vertical speed is the output, as speed is on the
+ * flat. Stretches of about 50 m on smoothed altitude, as for the slopes.
+ */
+function climbBins(stream: ActivityStream): ProfileBin[] {
+  const { time, distance, altitude, heartrate } = stream;
+  if (
+    !time?.length ||
+    !distance?.length ||
+    !altitude?.length ||
+    !heartrate?.length
+  ) {
+    return [];
+  }
+  const n = Math.min(
+    time.length,
+    distance.length,
+    altitude.length,
+    heartrate.length,
+  );
+  const smooth = smoothAltitude(altitude.slice(0, n), distance.slice(0, n));
+  const bins = new Map<number, { seconds: number; beats: number }>();
+  let start = 0;
+  for (let i = 1; i < n; i++) {
+    const metres = distance[i] - distance[start];
+    if (metres < GRADE_SEGMENT_M) continue;
+    const seconds = time[i] - time[start];
+    const grade = (smooth[i] - smooth[start]) / metres;
+    if (
+      time[start] - time[0] >= HEART_RATE_WARMUP_S &&
+      seconds > 0 &&
+      metres / seconds >= MIN_MOVING_SPEED &&
+      grade >= CLIMB_MIN_GRADE &&
+      grade <= CLIMB_MAX_GRADE
+    ) {
+      let beats = 0;
+      let measured = 0;
+      for (let j = start; j < i; j++) {
+        const step = time[j + 1] - time[j];
+        if (!(step > 0) || !(heartrate[j] > 0)) continue;
+        beats += heartrate[j] * step;
+        measured += step;
+      }
+      if (measured > 0) {
+        const key = climbBand(
+          grade,
+          ((smooth[i] - smooth[start]) / seconds) * 3600,
+        );
+        const bin = bins.get(key) ?? { seconds: 0, beats: 0 };
+        bin.seconds += measured;
+        bin.beats += beats;
+        bins.set(key, bin);
+      }
+    }
+    start = i;
+  }
+  return [...bins].map(([bin, { seconds, beats }]) => ({
+    kind: 'CLIMB_RATE',
+    bin,
+    seconds,
+    value: beats / seconds,
+  }));
+}
+
 /** Mean heart rate at each output: speed adjusted for slope, or power */
 function outputBins(
   stream: ActivityStream,
@@ -231,6 +321,7 @@ export function activityProfile(
           flat,
         )
       : []),
+    ...(running ? climbBins(stream) : []),
     ...(riding
       ? outputBins(stream, 'POWER', watts!, (power) =>
           Math.floor(power / POWER_BAND_W),

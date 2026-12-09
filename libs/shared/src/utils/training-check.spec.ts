@@ -133,6 +133,51 @@ describe('cardiacScores', () => {
     expect(scores).toEqual({ current: [], previous: [], referenceBand: null });
   });
 
+  it('adds climbs to the score, band by band and apart from flat ones', () => {
+    const climb = (
+      activityId: number,
+      current: boolean,
+      heartrate: number,
+    ): CardiacBand => ({
+      activityId,
+      current,
+      band: 20,
+      seconds: 900,
+      heartrate,
+      climb: true,
+    });
+    // The same band number on flat ground, at another heart rate: were the
+    // two mixed, the usual heart rate would lie between them
+    const scores = cardiacScores([
+      band(1, true, 20, 130),
+      band(2, true, 20, 130),
+      band(3, false, 20, 130),
+      band(4, false, 20, 130),
+      climb(5, true, 150),
+      climb(6, true, 150),
+      climb(7, false, 160),
+      climb(8, false, 160),
+    ]);
+    expect(scores.current).toEqual([0, 0, -5, -5]);
+    expect(scores.previous).toEqual([0, 0, 5, 5]);
+    expect(scores.referenceBand).toBe(20);
+  });
+
+  it('scores runs of climbing alone', () => {
+    const rows = [1, 2, 3, 4].map((activityId) => ({
+      activityId,
+      current: activityId <= 2,
+      band: 108,
+      seconds: 900,
+      heartrate: activityId <= 2 ? 148 : 152,
+      climb: true,
+    }));
+    const scores = cardiacScores(rows);
+    expect(scores.current).toEqual([-2, -2]);
+    expect(scores.referenceBand).toBeNull();
+    expect(cardiacSeries(rows).scores.size).toBe(4);
+  });
+
   it('scores each run against the usual heart rate at its outputs', () => {
     const scores = cardiacScores([
       band(1, true, 30, 142),

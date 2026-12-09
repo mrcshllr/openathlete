@@ -1,6 +1,11 @@
 import { ActivityStream, SPORT_TYPE } from '@openathlete/shared';
 
-import { ProfileBin, activityProfile, gradeBin } from './activity-profile';
+import {
+  ProfileBin,
+  activityProfile,
+  climbBand,
+  gradeBin,
+} from './activity-profile';
 
 /** One sample every 5 s at `speed` m/s on a steady grade */
 function steady(minutes: number, speed: number, grade = 0): ActivityStream {
@@ -126,6 +131,40 @@ describe('activityProfile', () => {
     expect(of('FLAT_POWER')[0].value).toBeCloseTo(150, 0);
     // Running power stays out of the whole-outing power bands of a bike
     expect(of('POWER')).toEqual([]);
+  });
+
+  it('reads heart rate on a climb by slope and vertical speed', () => {
+    // 1.5 m/s at 20 %: 1080 m/h on the third class of slope
+    const stream = steady(30, 1.5, 0.2);
+    stream.heartrate = stream.time!.map(() => 150);
+    const climbs = activityProfile(stream, SPORT_TYPE.TRAIL_RUNNING).filter(
+      ({ kind }) => kind === 'CLIMB_RATE',
+    );
+    const bin = dominant(climbs);
+    expect(bin.bin).toBe(climbBand(0.2, 1080));
+    expect(bin.value).toBeCloseTo(150);
+    // The warm-up of the heart rate stays out
+    const seconds = climbs.reduce((sum, { seconds }) => sum + seconds, 0);
+    expect(seconds).toBeLessThanOrEqual(25 * 60);
+    expect(seconds).toBeGreaterThan(20 * 60);
+  });
+
+  it('keeps flat ground, gentle slopes and descents out of the climbs', () => {
+    for (const grade of [0, 0.05, -0.2]) {
+      const stream = steady(30, 2, grade);
+      stream.heartrate = stream.time!.map(() => 150);
+      const climbs = activityProfile(stream, SPORT_TYPE.TRAIL_RUNNING).filter(
+        ({ kind }) => kind === 'CLIMB_RATE',
+      );
+      expect(climbs).toEqual([]);
+    }
+  });
+
+  it('sorts climbs by class of slope, then by vertical speed', () => {
+    expect(climbBand(0.1, 0)).toBe(0);
+    expect(climbBand(0.12, 420)).toBe(8);
+    expect(climbBand(0.15, 420)).toBe(108);
+    expect(climbBand(0.35, 420)).toBe(408);
   });
 
   it('takes a run without altitude as flat all along', () => {

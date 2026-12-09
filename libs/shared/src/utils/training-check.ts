@@ -195,6 +195,18 @@ export interface CardiacBand {
   seconds: number;
   /** Mean heart rate of the run in the band */
   heartrate: number;
+  /**
+   * A band of climbing: a class of slope and a slice of vertical speed.
+   * It is compared within itself like a flat band, and adds to the same
+   * score: on a runner of the mountains, flat stretches alone left most
+   * six-week comparisons open.
+   */
+  climb?: boolean;
+}
+
+/** One key for a band, flat ones and climbs apart */
+function bandKey(row: Pick<CardiacBand, 'band' | 'climb'>): number {
+  return row.climb ? -(row.band + 1) : row.band;
 }
 
 /** The band below which 90 % of the time was spent; bands start at zero */
@@ -226,11 +238,12 @@ export function cardiacScores(bands: CardiacBand[]): {
   /** The band with the most time, to name the output the answer is about */
   referenceBand: number | null;
 } {
-  const floor = briskBand(bands) * FLOOR_SHARE;
+  // Walking pace is a matter of flat ground: a climb is work at any speed
+  const floor = briskBand(bands.filter((row) => !row.climb)) * FLOOR_SHARE;
   const byBand = new Map<number, CardiacBand[]>();
   for (const row of bands) {
-    if (row.band < floor) continue;
-    byBand.set(row.band, [...(byBand.get(row.band) ?? []), row]);
+    if (!row.climb && row.band < floor) continue;
+    byBand.set(bandKey(row), [...(byBand.get(bandKey(row)) ?? []), row]);
   }
   const usual = new Map<number, number>();
   let referenceBand: number | null = null;
@@ -240,7 +253,8 @@ export function cardiacScores(bands: CardiacBand[]): {
     if (now < MIN_BAND_RUNS || rows.length - now < MIN_BAND_RUNS) continue;
     usual.set(band, median(rows.map((row) => row.heartrate)));
     const seconds = rows.reduce((sum, row) => sum + row.seconds, 0);
-    if (seconds > most) {
+    // The output named is one of flat ground
+    if (band >= 0 && seconds > most) {
       most = seconds;
       referenceBand = band;
     }
@@ -251,7 +265,7 @@ export function cardiacScores(bands: CardiacBand[]): {
     { current: boolean; seconds: number; beats: number }
   >();
   for (const row of bands) {
-    const reference = usual.get(row.band);
+    const reference = usual.get(bandKey(row));
     if (reference === undefined) continue;
     const run = runs.get(row.activityId) ?? {
       current: row.current,
@@ -360,11 +374,11 @@ export function cardiacSeries(bands: Omit<CardiacBand, 'current'>[]): {
   scores: Map<number, number>;
   referenceBand: number | null;
 } {
-  const floor = briskBand(bands) * FLOOR_SHARE;
+  const floor = briskBand(bands.filter((row) => !row.climb)) * FLOOR_SHARE;
   const byBand = new Map<number, Omit<CardiacBand, 'current'>[]>();
   for (const row of bands) {
-    if (row.band < floor) continue;
-    byBand.set(row.band, [...(byBand.get(row.band) ?? []), row]);
+    if (!row.climb && row.band < floor) continue;
+    byBand.set(bandKey(row), [...(byBand.get(bandKey(row)) ?? []), row]);
   }
   const usual = new Map<number, number>();
   let referenceBand: number | null = null;
@@ -373,14 +387,15 @@ export function cardiacSeries(bands: Omit<CardiacBand, 'current'>[]): {
     if (rows.length < MIN_SERIES_RUNS) continue;
     usual.set(band, median(rows.map((row) => row.heartrate)));
     const seconds = rows.reduce((sum, row) => sum + row.seconds, 0);
-    if (seconds > most) {
+    // The output named is one of flat ground
+    if (band >= 0 && seconds > most) {
       most = seconds;
       referenceBand = band;
     }
   }
   const runs = new Map<number, { seconds: number; beats: number }>();
   for (const row of bands) {
-    const reference = usual.get(row.band);
+    const reference = usual.get(bandKey(row));
     if (reference === undefined) continue;
     const run = runs.get(row.activityId) ?? { seconds: 0, beats: 0 };
     run.seconds += row.seconds;
