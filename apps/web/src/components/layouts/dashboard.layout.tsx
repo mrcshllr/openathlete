@@ -1,4 +1,5 @@
 import { AthleteTabs } from '@/components/coach-nav/athlete-tabs';
+import { GarminPersonalSyncObserver } from '@/components/garmin-personal-sync-observer';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { FinderProvider } from '@/contexts/finder';
 import { SpaceConsumer, SpaceProvider } from '@/contexts/space';
@@ -29,6 +30,7 @@ import { TemplateLibrarySidebar } from '../calendar/template-library-sidebar';
 import { calendarCollisionDetection } from '../calendar/utils/link-drop';
 import { ChatBubble, ChatWindow } from '../chatbot';
 import { CoachTrialDialog } from '../coach/coach-trial';
+import { PendingCompetitionImport } from '../competition-import/pending-competition-import';
 import {
   DraggableData,
   DraggableType,
@@ -198,6 +200,7 @@ function LayoutContent({ children }: P) {
         )}
       </SpaceConsumer>
       <PlanImportHandler />
+      <PendingCompetitionImport />
       <DragOverlay dropAnimation={null} style={{ cursor: 'grabbing' }}>
         {getDragOverlayContent()}
       </DragOverlay>
@@ -218,6 +221,7 @@ export function DashboardLayout({ children }: P) {
               <YearReviewProvider>
                 <FeaturePaywallProvider>
                   <AccentThemeSync />
+                  <GarminPersonalSyncObserver />
                   <AppleHealthSync />
                   <LayoutContent>{children}</LayoutContent>
                   <SupportLetter />

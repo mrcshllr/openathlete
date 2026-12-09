@@ -69,6 +69,11 @@ import { CalendarWebSocketService } from 'src/modules/calendar/services/calendar
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
 import {
+  OWN_SESSION,
+  copiedFrom,
+  resolveTargetsOrRefuse,
+} from '../helpers/athlete-targets';
+import {
   PlanRange,
   currentPlanWeek,
   daysBetweenDateKeys,
@@ -78,7 +83,6 @@ import {
   weekStartOfDateKey,
   weekdayOfDateKey,
 } from '../helpers/plan-dates';
-import { remapZonesForAthlete } from '../helpers/workout-zones';
 import { SOURCE_INCLUDE } from './event-copy';
 import { EventService } from './event.service';
 
@@ -424,7 +428,7 @@ export class TrainingPlanLibraryService {
     }
     const athlete = await this.prisma.athlete.findUniqueOrThrow({
       where: { athleteId: target.athleteId },
-      select: { user: { select: { timeZone: true } } },
+      select: { userId: true, user: { select: { timeZone: true } } },
     });
     const timeZone = validTimeZone(athlete.user.timeZone);
     const { range, sessions, anchor } = await this.layOut(
@@ -435,21 +439,33 @@ export class TrainingPlanLibraryService {
     );
     const athleteId = target.athleteId;
 
-    // Zone ids of another athlete become this one's; read before writing
-    const workouts = await Promise.all(
-      sessions.map(async ({ session }) => {
-        const steps = session.workout?.steps;
-        if (!steps?.length || session.kind === 'NOTE') return null;
-        const parsed = createWorkoutSchema.safeParse({ steps });
-        if (!parsed.success) return null;
-        return remapZonesForAthlete(
-          this.prisma,
-          athleteId,
-          session.sport,
-          parsed.data.steps,
-        );
-      }),
+    // Each workout takes the athlete's own zones and thresholds, as a
+    // template does: on their own calendar the plan is theirs and resolves
+    // once a threshold is entered; sent to another athlete, a missing one
+    // refuses the whole plan before anything is written
+    const placed = sessions.map(({ session }) => {
+      const steps = session.workout?.steps;
+      if (!steps?.length || session.kind === 'NOTE') return null;
+      const parsed = createWorkoutSchema.safeParse({ steps });
+      return parsed.success ? { session, steps: parsed.data.steps } : null;
+    });
+    const origin =
+      athlete.userId === createdById ? OWN_SESSION : copiedFrom(null);
+    const placements = placed.flatMap((entry) =>
+      entry
+        ? [
+            {
+              athleteId,
+              sport: entry.session.sport,
+              steps: entry.steps,
+              origin,
+            },
+          ]
+        : [],
     );
+    const resolved = await resolveTargetsOrRefuse(this.prisma, placements);
+    let next = 0;
+    const workouts = placed.map((entry) => (entry ? resolved[next++] : null));
 
     const conflicts =
       options.conflictMode === TRAINING_PLAN_CONFLICT_MODE.REPLACE

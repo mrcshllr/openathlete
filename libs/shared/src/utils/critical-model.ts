@@ -1,6 +1,7 @@
 import type { BestRecordDto } from '../types/dtos/core/records.dto';
 import { RECORD_TYPE } from '../types/misc/core/record-type.enum';
 import { SPORT_TYPE } from '../types/misc/core/sport-type.enum';
+import { supportsCyclingAnalysis } from './cycling-analysis';
 import {
   type CriticalModel,
   criticalPowerEfforts,
@@ -11,12 +12,6 @@ import {
 } from './performance-model';
 
 const RUNNING = new Set([SPORT_TYPE.RUNNING, SPORT_TYPE.TRAIL_RUNNING]);
-const CYCLING = new Set([
-  SPORT_TYPE.CYCLING,
-  SPORT_TYPE.GRAVEL_RIDE,
-  SPORT_TYPE.MOUNTAIN_BIKE_RIDE,
-]);
-
 export interface CriticalFit extends CriticalModel {
   kind: 'speed' | 'power';
   /** The bests it was read from: metres for speed, seconds for power */
@@ -52,7 +47,7 @@ export function criticalFit(
       })),
     };
   }
-  if (!CYCLING.has(sport)) return null;
+  if (!supportsCyclingAnalysis(sport, 'criticalPower')) return null;
   const efforts = records.flatMap((record) =>
     record.type === RECORD_TYPE.POWER && record.duration
       ? [{ duration: record.duration, value: record.value }]

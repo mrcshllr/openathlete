@@ -6,6 +6,7 @@ export * from './date';
 export * from './metric-unit.map';
 export * from './ftp-model';
 export * from './performance-model';
+export * from './cycling-analysis';
 export * from './running-economy';
 export * from './training-check';
 export * from './metric-calculation.map';
@@ -46,10 +47,19 @@ export {
 } from './workout.mappers';
 export { formatTarget } from './workout.formatters';
 export {
+  zoneForTarget,
+  zoneAppliesTo,
+  zoneNameKey,
+  zoneReferenceOf,
+  withZoneReferences,
+  lacksPercentageMetric,
+  stepsLackPercentageMetric,
+} from './workout-targets';
+export type { ZoneCandidate } from './workout-targets';
+export {
   getCompatibleMetrics,
   isMetricCompatibleWithTarget,
   targetMetricMap,
-  defaultMetricForTarget,
 } from './target-metric.map';
 export { getTargetIntensity, DEFAULT_METRIC_VALUES } from './target-intensity';
 export * from './activity-decoupling';

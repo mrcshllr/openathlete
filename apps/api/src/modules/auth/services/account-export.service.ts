@@ -99,6 +99,49 @@ export class AccountExportService {
     write('templates', await this.templates(userId));
     write('trainingPlanLibrary', await this.trainingPlanLibrary(userId));
     write('messages', await this.messages(userId));
+    // World: the Sparks, the items owned, the routes ridden in full, the
+    // segment times, the days ridden and the week's goals reached
+    write('world', {
+      wallet: await this.prisma.worldWallet.findUnique({
+        where: { userId },
+        select: {
+          sparks: true,
+          lifetime: true,
+          nickname: true,
+          createdAt: true,
+        },
+      }),
+      items: await this.prisma.worldPurchase.findMany({
+        where: { userId },
+        select: { itemId: true, price: true, createdAt: true },
+        orderBy: { worldPurchaseId: 'asc' },
+      }),
+      badges: await this.prisma.worldBadge.findMany({
+        where: { userId },
+        select: { routeId: true, earnedAt: true },
+        orderBy: { worldBadgeId: 'asc' },
+      }),
+      efforts: await this.prisma.worldEffort.findMany({
+        where: { userId },
+        select: {
+          segmentId: true,
+          timeMs: true,
+          avgPowerW: true,
+          createdAt: true,
+        },
+        orderBy: { worldEffortId: 'asc' },
+      }),
+      days: await this.prisma.worldRideDay.findMany({
+        where: { userId },
+        select: { day: true, ridingS: true, distanceM: true, ascentM: true },
+        orderBy: { day: 'asc' },
+      }),
+      goals: await this.prisma.worldGoal.findMany({
+        where: { userId },
+        select: { goalId: true, sparks: true, reachedAt: true },
+        orderBy: { worldGoalId: 'asc' },
+      }),
+    });
     // Messages the user wrote to send later
     write(
       'scheduledMessages',
@@ -256,6 +299,7 @@ export class AccountExportService {
         garminPersonalConnection: {
           select: {
             activities: true,
+            metrics: true,
             automatic: true,
             status: true,
             lastSyncedAt: true,

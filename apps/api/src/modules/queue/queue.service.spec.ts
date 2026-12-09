@@ -118,3 +118,23 @@ describe('addTrainingPlanApplyJob', () => {
     expect(add.mock.calls[0][1]).toMatchObject({ results: [], failures: [] });
   });
 });
+
+describe('training load recalculation progress', () => {
+  it.each(['waiting', 'delayed', 'active'] as const)(
+    'follows a %s run or follow-up',
+    async (state) => {
+      for (const id of [BASE, NEXT]) {
+        const { service, queue } = setup({ [id]: state });
+        expect(await service.isTrainingLoadRecalculationPending(9)).toBe(true);
+        expect(queue.add).not.toHaveBeenCalled();
+      }
+    },
+  );
+  it('finishes only when both runs have completed or are absent', async () => {
+    const { service } = setup({ [BASE]: 'completed', [NEXT]: 'failed' });
+    expect(await service.isTrainingLoadRecalculationPending(9)).toBe(false);
+    expect(await setup({}).service.isTrainingLoadRecalculationPending(9)).toBe(
+      false,
+    );
+  });
+});

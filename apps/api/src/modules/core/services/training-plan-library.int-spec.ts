@@ -720,6 +720,25 @@ describe('training plan library (PostgreSQL)', () => {
 
   it('lets a coach apply their plan to an athlete, and nobody else', async () => {
     const template = await newTemplate(coach);
+    // The intervals target % of a running FTP the athlete has not entered:
+    // sent to another athlete, the plan is refused and nothing is written
+    await expect(
+      apply(
+        template.trainingPlanTemplateId,
+        { targets: [{ athleteId: DELETED_ATHLETE_ID, date: `${Y}-03-04` }] },
+        coach,
+      ),
+    ).rejects.toMatchObject({ status: 422 });
+    expect(await prisma.trainingPlan.count()).toBe(0);
+    await prisma.athleteMetric.create({
+      data: {
+        athleteId: DELETED_ATHLETE_ID,
+        type: 'FTP_RUNNING',
+        date: new Date(`${Y}-01-01`),
+        value: 300,
+      },
+    });
+
     const result = await apply(
       template.trainingPlanTemplateId,
       { targets: [{ athleteId: DELETED_ATHLETE_ID, date: `${Y}-03-04` }] },

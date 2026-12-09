@@ -1,5 +1,6 @@
 export * from './activity-import.dto';
 export * from './event-search.dto';
+export * from './competition-details.dto';
 export * from './create-event.dto';
 export * from './update-event.dto';
 export * from './duplicate-event.dto';
@@ -51,3 +52,4 @@ export * from './club-session.dto';
 export * from './garmin-data.dto';
 export * from './questionnaire.dto';
 export * from './race-course.dto';
+export * from './missing-targets.dto';
