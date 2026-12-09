@@ -189,6 +189,8 @@
   "race_plan_arrival": "Passage",
   "race_plan_elapsed": "Temps de course",
   "race_plan_margin": "Marge",
+  "race_plan_download": "Télécharger pour la montre (GPX) : le parcours, chaque point nommé avec son temps de course prévu",
+  "race_plan_download_failed": "Le fichier n’a pas pu être créé",
   "race_plan_carbs": "Glucides (g/h)",
   "race_plan_carbs_hint": "Grammes par heure en mouvement ; le plan les répartit par tronçon. Laisser vide pour ne rien prévoir. Ce qui vous convient se trouve à l’entraînement, pas ici.",
   "race_plan_carbs_invalid": "Les glucides demandent un nombre de grammes par heure, jusqu’à {max}.",

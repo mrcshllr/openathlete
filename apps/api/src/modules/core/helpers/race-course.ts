@@ -176,3 +176,64 @@ export function courseFromGpx(buffer: Buffer): ParsedCourse {
     waypoints: waypoints.slice(0, MAX_COURSE_WAYPOINTS),
   };
 }
+
+const escapeXml = (text: string) =>
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+/** 8100 s as "2:15" */
+const raceTime = (seconds: number) => {
+  const minutes = Math.round(seconds / 60);
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+};
+
+/**
+ * The course as a GPX file to follow on a watch: its track, and each
+ * waypoint of the plan named with the race time planned there ("Summit
+ * 2:15"), since watches show a waypoint's name and take no times of their
+ * own.
+ */
+export function courseToGpx(
+  name: string,
+  profile: StoredCourseProfile,
+  waypoints: { name: string; distance: number; arrival?: number }[],
+): string {
+  // The sample of the course nearest to a distance
+  const at = (metres: number) => {
+    let low = 0;
+    let high = profile.distance.length - 1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (profile.distance[middle] < metres) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  const point = (tag: string, index: number, inner: string) =>
+    `<${tag} lat="${profile.latlng[index][0].toFixed(7)}" lon="${profile.latlng[index][1].toFixed(7)}"><ele>${profile.altitude[index].toFixed(1)}</ele>${inner}</${tag}>`;
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<gpx version="1.1" creator="OpenAthlete" xmlns="http://www.topografix.com/GPX/1/1">',
+    `  <metadata><name>${escapeXml(name)}</name></metadata>`,
+    ...waypoints.map(
+      (waypoint) =>
+        `  ${point(
+          'wpt',
+          at(waypoint.distance),
+          `<name>${escapeXml(
+            waypoint.arrival === undefined
+              ? waypoint.name
+              : `${waypoint.name} ${raceTime(waypoint.arrival)}`,
+          )}</name>`,
+        )}`,
+    ),
+    `  <trk><name>${escapeXml(name)}</name><trkseg>`,
+    ...profile.latlng.map((_, index) => `    ${point('trkpt', index, '')}`),
+    '  </trkseg></trk>',
+    '</gpx>',
+    '',
+  ].join('\n');
+}

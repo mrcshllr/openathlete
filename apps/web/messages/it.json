@@ -191,6 +191,8 @@
   "race_plan_arrival": "Passaggio",
   "race_plan_elapsed": "Tempo di gara",
   "race_plan_margin": "Margine",
+  "race_plan_download": "Scarica per l’orologio (GPX): il percorso, ogni punto con il tempo di gara previsto nel nome",
+  "race_plan_download_failed": "Impossibile creare il file",
   "race_plan_carbs": "Carboidrati (g/h)",
   "race_plan_carbs_hint": "Grammi all’ora in movimento; il piano li ripartisce per tratto. Lascia vuoto per non pianificarne. Ciò che ti si addice si trova in allenamento, non qui.",
   "race_plan_carbs_invalid": "I carboidrati richiedono un numero di grammi all’ora, fino a {max}.",

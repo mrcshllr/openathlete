@@ -191,6 +191,8 @@
   "race_plan_arrival": "Llegada",
   "race_plan_elapsed": "Tiempo de carrera",
   "race_plan_margin": "Margen",
+  "race_plan_download": "Descargar para el reloj (GPX): el recorrido, cada punto con su tiempo de carrera previsto en el nombre",
+  "race_plan_download_failed": "No se pudo crear el archivo",
   "race_plan_carbs": "Carbohidratos (g/h)",
   "race_plan_carbs_hint": "Gramos por hora en movimiento; el plan los reparte por tramo. Déjalo vacío para no planificar. Lo que te sienta bien se descubre entrenando, no aquí.",
   "race_plan_carbs_invalid": "Los carbohidratos necesitan un número de gramos por hora, hasta {max}.",

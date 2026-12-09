@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { courseFromGpx } from './race-course';
+import { courseFromGpx, courseToGpx } from './race-course';
 
 /** A track going north: 0.001° of latitude is about 111 m */
 const gpx = ({
@@ -96,5 +96,26 @@ describe('courseFromGpx', () => {
     expect(() => courseFromGpx(Buffer.from('not a gpx'))).toThrow(
       new BadRequestException('GPX_INVALID'),
     );
+  });
+});
+
+describe('courseToGpx', () => {
+  it('writes a file that reads back as the same course, with the plan in its waypoints', () => {
+    const course = courseFromGpx(gpx({ points: hill }));
+    const file = courseToGpx('Hill & dale', course.profile, [
+      { name: 'Summit <hut>', distance: 2224, arrival: 8100 },
+      { name: 'Spring', distance: 3300 },
+    ]);
+
+    expect(file).toContain('<name>Hill &amp; dale</name>');
+    expect(file).toContain('<name>Summit &lt;hut&gt; 2:15</name>');
+    const again = courseFromGpx(Buffer.from(file));
+    expect(again.distance).toBeCloseTo(course.distance, -1);
+    expect(Math.abs(again.climb - course.climb)).toBeLessThan(10);
+    expect(again.waypoints.map(({ name }) => name)).toEqual([
+      'Summit <hut> 2:15',
+      'Spring',
+    ]);
+    expect(again.waypoints[0].distance).toBeCloseTo(2225, -2);
   });
 });

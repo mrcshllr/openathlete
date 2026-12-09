@@ -1,3 +1,4 @@
+import { Response } from 'express';
 import { ZodValidationPipe } from 'nestjs-zod';
 
 import {
@@ -10,6 +11,7 @@ import {
   ParseIntPipe,
   Patch,
   Put,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -72,6 +74,36 @@ export class RaceCourseController {
     @Param('eventId', ParseIntPipe) eventId: number,
   ) {
     return this.service.review(user, eventId);
+  }
+
+  @Get(':eventId/course/gpx')
+  @ApiOperation({
+    summary: 'The course of a race as a GPX file',
+    description:
+      'The track of the course and its waypoints, each named with the race time the plan gives it, to follow on a watch.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'The GPX file',
+    content: {
+      'application/gpx+xml': { schema: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiResponse({ status: 404, description: 'No such race, or no course' })
+  async gpx(
+    @JwtUser() user: AuthUser,
+    @Param('eventId', ParseIntPipe) eventId: number,
+    @Res() res: Response,
+  ) {
+    const file = await this.service.gpx(user, eventId);
+    res.setHeader('Content-Type', 'application/gpx+xml; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${encodeURIComponent(file.fileName)}"`,
+    );
+    // Private data: never from a shared cache
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(file.content);
   }
 
   @Put(':eventId/course')

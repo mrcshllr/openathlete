@@ -1,4 +1,5 @@
 import {
+  RaceCourseAPI,
   useRaceCourseQuery,
   useRemoveRaceCourseMutation,
   useUpdateRaceCourseMutation,
@@ -7,8 +8,9 @@ import {
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
+import { downloadFile } from '@/utils/csv';
 import { getDateLocale } from '@/utils/locales';
-import { Plus, Printer, Trash2, Upload } from 'lucide-react';
+import { Download, Plus, Printer, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
   Area,
@@ -456,6 +458,21 @@ export function RacePlanCard({ event }: { event: CompetitionEvent }) {
           </Button>
           {course && (
             <>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() =>
+                  RaceCourseAPI.gpx(event.eventId)
+                    .then((file) => downloadFile(`${event.name}.gpx`, file))
+                    .catch(() => toast.error(m.race_plan_download_failed()))
+                }
+                aria-label={m.race_plan_download()}
+                title={m.race_plan_download()}
+                data-race-plan-download
+              >
+                <Download className="size-4" />
+              </Button>
               <Button
                 type="button"
                 variant="outline"

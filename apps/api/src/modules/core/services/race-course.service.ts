@@ -26,7 +26,11 @@ import { accessibleBy } from 'src/modules/auth/services/casl-prisma';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
 import { uncompressActivityStream } from '../helpers/activity-stream';
-import { StoredCourseProfile, courseFromGpx } from '../helpers/race-course';
+import {
+  StoredCourseProfile,
+  courseFromGpx,
+  courseToGpx,
+} from '../helpers/race-course';
 
 export type CourseFile = { buffer: Buffer; size: number };
 
@@ -237,6 +241,49 @@ export class RaceCourseService {
         courseDistance: course.distance,
       },
     );
+  }
+
+  /**
+   * The course as a GPX file for a watch, its waypoints named with the race
+   * time the plan gives them.
+   */
+  async gpx(
+    user: AuthUser,
+    eventId: number,
+  ): Promise<{ fileName: string; content: string }> {
+    const ability = await this.abilities.getFor({ user });
+    const event = await this.prisma.event.findFirst({
+      where: {
+        AND: [
+          { eventId, type: 'COMPETITION' },
+          accessibleBy(ability, 'read').Event,
+        ],
+      },
+      select: { name: true },
+    });
+    const race = await this.race(user, eventId, 'read');
+    if (!event || !race.course) throw new NotFoundException('Course not found');
+    const { plan, waypoints } = await this.toDto(
+      race.athleteId,
+      race.startDate,
+      race.course,
+    );
+    const arrivals = new Map(
+      plan?.legs.map((leg) => [`${leg.name}@${leg.distance}`, leg.arrival]),
+    );
+    return {
+      // A name any file system takes
+      fileName: `${event.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'course'}.gpx`,
+      content: courseToGpx(
+        event.name,
+        race.course.profile as unknown as StoredCourseProfile,
+        waypoints.map((waypoint) => ({
+          name: waypoint.name,
+          distance: waypoint.distance,
+          arrival: arrivals.get(`${waypoint.name}@${waypoint.distance}`),
+        })),
+      ),
+    };
   }
 
   /** Sets the course of a race from a GPX file, in place of the one before */

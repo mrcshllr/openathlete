@@ -24,6 +24,14 @@ export class RaceCourseAPI {
     return res.data || null;
   }
 
+  /** The course with the plan in its waypoints, as a GPX file for a watch */
+  static async gpx(eventId: number): Promise<Blob> {
+    const res = await client.get(routes.event.courseGpx(eventId), {
+      responseType: 'blob',
+    });
+    return res.data;
+  }
+
   /** A GPX track or route as the course of the race */
   static async upload(eventId: number, file: File): Promise<RaceCourseDto> {
     const body = new FormData();

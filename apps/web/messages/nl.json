@@ -191,6 +191,8 @@
   "race_plan_arrival": "Aankomst",
   "race_plan_elapsed": "Wedstrijdtijd",
   "race_plan_margin": "Marge",
+  "race_plan_download": "Downloaden voor het horloge (GPX): het parcours, elk punt met zijn geplande wedstrijdtijd in de naam",
+  "race_plan_download_failed": "Het bestand kon niet worden gemaakt",
   "race_plan_carbs": "Koolhydraten (g/u)",
   "race_plan_carbs_hint": "Gram per uur in beweging; het plan verdeelt ze over de delen. Laat leeg om niets te plannen. Wat bij je past, blijkt in training, niet hier.",
   "race_plan_carbs_invalid": "De koolhydraten vragen een aantal gram per uur, hoogstens {max}.",

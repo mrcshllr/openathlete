@@ -277,6 +277,21 @@ describe('RaceCourseService (PostgreSQL)', () => {
     );
   });
 
+  it('gives the course back as a file, the plan in its waypoints', async () => {
+    await service.upload(athlete, raceId, file);
+    await service.update(athlete, raceId, { targetSeconds: 3600 });
+
+    const { fileName, content } = await service.gpx(athlete, raceId);
+
+    expect(fileName).toBe('Hill-race.gpx');
+    expect(content).toContain('<trkseg>');
+    // The summit comes after most of the hour, on a target of 1:00
+    expect(content).toMatch(/<name>Summit 0:[3-5]\d<\/name>/);
+    await expect(service.gpx(stranger, raceId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
   it('goes with its race', async () => {
     await service.upload(athlete, raceId, file);
     await service.remove(athlete, raceId);
