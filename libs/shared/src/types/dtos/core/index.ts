@@ -50,3 +50,4 @@ export * from './training-plan.dto';
 export * from './club-session.dto';
 export * from './garmin-data.dto';
 export * from './questionnaire.dto';
+export * from './race-course.dto';

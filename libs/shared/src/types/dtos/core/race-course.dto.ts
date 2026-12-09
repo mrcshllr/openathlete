@@ -1,0 +1,83 @@
+import { z } from 'zod';
+
+/** A course longer than this is not one race */
+export const MAX_COURSE_METRES = 500_000;
+export const MAX_COURSE_WAYPOINTS = 60;
+/** The pace fades by at most this from the first half to the second */
+export const MAX_PLAN_FADE = 0.5;
+
+export const raceWaypointSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  /** Metres from the start */
+  distance: z.number().min(0).max(MAX_COURSE_METRES),
+  /** Seconds spent there */
+  stopSeconds: z.number().int().min(0).max(86_400).default(0),
+  /** Seconds after the start by which one must have left */
+  cutoffSeconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(30 * 86_400)
+    .nullable()
+    .default(null),
+});
+export type RaceWaypointDto = z.infer<typeof raceWaypointSchema>;
+
+export const updateRaceCourseDtoSchema = z.object({
+  waypoints: z.array(raceWaypointSchema).max(MAX_COURSE_WAYPOINTS).optional(),
+  /** Seconds from start to finish, stops included; null for an estimate */
+  targetSeconds: z
+    .number()
+    .int()
+    .min(60)
+    .max(30 * 86_400)
+    .nullable()
+    .optional(),
+  /** Second half slower than the first by this share; null for the athlete's own */
+  fade: z.number().min(0).max(MAX_PLAN_FADE).nullable().optional(),
+});
+export type UpdateRaceCourseDto = z.infer<typeof updateRaceCourseDtoSchema>;
+
+const planLegSchema = z.object({
+  /** The waypoint reached; empty for the finish */
+  name: z.string(),
+  distance: z.number(),
+  climb: z.number(),
+  descent: z.number(),
+  movingSeconds: z.number(),
+  /** Seconds after the start */
+  arrival: z.number(),
+  departure: z.number(),
+  /** Seconds left on the cut-off when leaving; null without one */
+  cutoffMargin: z.number().nullable(),
+});
+
+export const raceCourseDtoSchema = z.object({
+  /** Metres */
+  distance: z.number(),
+  climb: z.number(),
+  descent: z.number(),
+  /** One sample every 25 m: metres from the start, metres above sea level */
+  profile: z.object({
+    distance: z.array(z.number()),
+    altitude: z.array(z.number()),
+  }),
+  waypoints: z.array(raceWaypointSchema),
+  targetSeconds: z.number().nullable(),
+  /** The fade set for this race, null when the athlete's own is used */
+  fade: z.number().nullable(),
+  /** The athlete's own fade on long outings, null without enough of them */
+  ownFade: z.number().nullable(),
+  /** Slopes the athlete has run enough for their own speed to be used */
+  ownSlopes: z.number(),
+  /** Null when nothing can be reckoned: no target and no speed of the athlete */
+  plan: z
+    .object({
+      legs: z.array(planLegSchema),
+      movingSeconds: z.number(),
+      totalSeconds: z.number(),
+      basis: z.enum(['target', 'estimate']),
+    })
+    .nullable(),
+});
+export type RaceCourseDto = z.infer<typeof raceCourseDtoSchema>;

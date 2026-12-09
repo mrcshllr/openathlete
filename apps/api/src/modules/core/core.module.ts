@@ -21,6 +21,7 @@ import { ExerciseController } from './controllers/exercise.controller';
 import { InjuryController } from './controllers/injury.controller';
 import { ManualFitImportController } from './controllers/manual-fit-import.controller';
 import { MetricController } from './controllers/metric.controller';
+import { RaceCourseController } from './controllers/race-course.controller';
 import { RecordController } from './controllers/record.controller';
 import { StatisticsController } from './controllers/statistics.controller';
 import { TrainingLoadController } from './controllers/training-load.controller';
@@ -68,6 +69,7 @@ import {
   TrainingMatchProcessor,
   WeatherProcessor,
 } from './services/pipeline/processors';
+import { RaceCourseService } from './services/race-course.service';
 import { RecordService } from './services/record.service';
 import { StatisticsService } from './services/statistics.service';
 import { StrengthSessionService } from './services/strength-session.service';
@@ -110,6 +112,7 @@ import { YearReviewService } from './services/year-review.service';
     CycleController,
     TrainingPlanController,
     ManualFitImportController,
+    RaceCourseController,
   ],
   providers: [
     LabTeaserService,
@@ -118,6 +121,7 @@ import { YearReviewService } from './services/year-review.service';
     EventService,
     ActivityDuplicateService,
     ManualFitImportService,
+    RaceCourseService,
     WorkoutService,
     EventTemplateService,
     EventTemplateFolderService,

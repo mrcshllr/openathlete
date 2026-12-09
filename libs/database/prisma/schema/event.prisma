@@ -144,8 +144,41 @@ model EventCompetition {
   eventId           Int            @unique @map("event_id")
   relatedActivity   EventActivity? @relation(fields: [relatedActivityId], references: [eventActivityId])
   relatedActivityId Int?           @unique @map("related_activity_id")
+  course            RaceCourse?
 
   @@map("event_competition")
+}
+
+/// The course of a race, from a GPX file, with the waypoints and the target
+/// time its pacing plan is reckoned from. Gone with its race.
+model RaceCourse {
+  // primary key
+  raceCourseId Int @id @default(autoincrement()) @map("race_course_id")
+
+  // fields
+  /// Length in metres
+  distance      Float
+  /// Metres climbed and descended, on smoothed altitude
+  climb         Float
+  descent       Float
+  /// `{ distance, altitude, latlng }`: one sample every 25 m along the course
+  profile       Json
+  /// `[{ name, distance, stopSeconds, cutoffSeconds }]`, by distance
+  waypoints     Json     @default("[]")
+  /// Seconds from start to finish the plan is scaled to; null for an estimate
+  targetSeconds Int?     @map("target_seconds")
+  /// Share by which the second half is run slower; null for the athlete's own
+  fade          Float?
+
+  // relationships
+  competition        EventCompetition @relation(fields: [eventCompetitionId], references: [eventCompetitionId], onDelete: Cascade)
+  eventCompetitionId Int              @unique @map("event_competition_id")
+
+  // timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("race_course")
 }
 
 /// Note event.

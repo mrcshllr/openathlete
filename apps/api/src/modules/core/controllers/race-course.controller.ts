@@ -1,0 +1,121 @@
+import { ZodValidationPipe } from 'nestjs-zod';
+
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Put,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import {
+  UpdateRaceCourseDto,
+  updateRaceCourseDtoSchema,
+} from '@openathlete/shared';
+
+import { AuthUser, JwtUser } from '../../auth/decorators/user.decorator';
+import { UserTypeGuard } from '../../auth/guards/user-type.guard';
+import {
+  CourseFile,
+  MAX_COURSE_BYTES,
+  RaceCourseService,
+} from '../services/race-course.service';
+
+@ApiTags('Events')
+@ApiBearerAuth()
+@UseGuards(AuthGuard('jwt'), UserTypeGuard)
+@Controller('event')
+export class RaceCourseController {
+  constructor(private readonly service: RaceCourseService) {}
+
+  @Get(':eventId/course')
+  @ApiOperation({
+    summary: 'Course and pacing plan of a race',
+    description:
+      "The course of a race (profile sampled every 25 m, climb, descent, waypoints) and its pacing plan: arrival at each waypoint and margin on each cut-off, from the athlete's own speed on each slope over the 12 weeks before, their fade on long outings, and the target time when one is set. Without a target the plan is an estimate. Null while the race has no course.",
+  })
+  @ApiResponse({ status: 200, description: 'The course, or null' })
+  @ApiResponse({ status: 404, description: 'No such race for this user' })
+  get(
+    @JwtUser() user: AuthUser,
+    @Param('eventId', ParseIntPipe) eventId: number,
+  ) {
+    return this.service.get(user, eventId);
+  }
+
+  @Put(':eventId/course')
+  @ApiOperation({
+    summary: 'Set the course of a race from a GPX file',
+    description:
+      'Multipart `file`: a GPX track or route with altitude, up to 20 MB and 500 km. It replaces the course the race had; the waypoints become those the file names along the track, the target time is kept.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiResponse({ status: 200, description: 'The course with its plan' })
+  @ApiResponse({
+    status: 400,
+    description: 'GPX_INVALID or GPX_NO_ALTITUDE',
+  })
+  @ApiResponse({ status: 404, description: 'No such race for this user' })
+  @ApiResponse({ status: 413, description: 'GPX_LIMIT: too large or too long' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_COURSE_BYTES, files: 1, fields: 0, parts: 1 },
+    }),
+  )
+  upload(
+    @JwtUser() user: AuthUser,
+    @Param('eventId', ParseIntPipe) eventId: number,
+    @UploadedFile() file: CourseFile | undefined,
+  ) {
+    return this.service.upload(user, eventId, file);
+  }
+
+  @Patch(':eventId/course')
+  @ApiOperation({
+    summary: 'Change the waypoints, target time or fade of a course',
+    description:
+      "Waypoints replace the whole list. `targetSeconds` null makes the plan an estimate again; `fade` null goes back to the athlete's own.",
+  })
+  @ApiResponse({ status: 200, description: 'The course with its plan' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid body, or WAYPOINT_OFF_COURSE',
+  })
+  @ApiResponse({ status: 404, description: 'No such race, or no course' })
+  update(
+    @JwtUser() user: AuthUser,
+    @Param('eventId', ParseIntPipe) eventId: number,
+    @Body(new ZodValidationPipe(updateRaceCourseDtoSchema))
+    body: UpdateRaceCourseDto,
+  ) {
+    return this.service.update(user, eventId, body);
+  }
+
+  @Delete(':eventId/course')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Remove the course of a race' })
+  @ApiResponse({ status: 204, description: 'Removed, or there was none' })
+  @ApiResponse({ status: 404, description: 'No such race for this user' })
+  remove(
+    @JwtUser() user: AuthUser,
+    @Param('eventId', ParseIntPipe) eventId: number,
+  ) {
+    return this.service.remove(user, eventId);
+  }
+}
