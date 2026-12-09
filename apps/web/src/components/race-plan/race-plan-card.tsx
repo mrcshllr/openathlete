@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import {
   CompetitionEvent,
   ESTIMATE_SPREAD,
+  MAX_CARBS_PER_HOUR,
   RaceCourseDto,
   RaceWaypointDto,
 } from '@openathlete/shared';
@@ -119,6 +120,7 @@ function Plan({
   }
   const { legs, totalSeconds, basis } = course.plan;
   const fade = course.fade ?? course.ownFade;
+  const fueled = course.carbsPerHour !== null;
   return (
     <div className="space-y-2" data-race-plan={basis}>
       {basis === 'estimate' && (
@@ -158,6 +160,11 @@ function Plan({
               <th className="py-1 text-right font-normal">
                 {m.race_plan_margin()}
               </th>
+              {fueled && (
+                <th className="py-1 text-right font-normal">
+                  {m.race_plan_carbs_leg()}
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -193,6 +200,7 @@ function Plan({
                     ? ''
                     : formatRaceTime(leg.cutoffMargin)}
                 </td>
+                {fueled && <td className="py-1 text-right">{leg.carbs}</td>}
               </tr>
             ))}
           </tbody>
@@ -213,6 +221,9 @@ function Settings({
   const update = useUpdateRaceCourseMutation(eventId);
   const [target, setTarget] = useState(
     course.targetSeconds ? formatRaceTime(course.targetSeconds) : '',
+  );
+  const [carbs, setCarbs] = useState(
+    course.carbsPerHour === null ? '' : `${course.carbsPerHour}`,
   );
   const [rows, setRows] = useState<Row[]>(() =>
     course.waypoints.map((waypoint) => ({
@@ -265,8 +276,16 @@ function Settings({
       toast.error(m.race_plan_target_invalid());
       return;
     }
+    const carbsPerHour = carbs.trim() ? Math.round(Number(carbs)) : null;
+    if (
+      carbsPerHour !== null &&
+      !(carbsPerHour >= 0 && carbsPerHour <= MAX_CARBS_PER_HOUR)
+    ) {
+      toast.error(m.race_plan_carbs_invalid({ max: MAX_CARBS_PER_HOUR }));
+      return;
+    }
     update.mutate(
-      { waypoints, targetSeconds: targetSeconds ?? null },
+      { waypoints, targetSeconds: targetSeconds ?? null, carbsPerHour },
       {
         onSuccess: () => toast.success(m.race_plan_saved()),
         onError: () => toast.error(m.race_plan_save_failed()),
@@ -288,6 +307,19 @@ function Settings({
         />
         <span className="block text-xs text-muted-foreground">
           {m.race_plan_target_hint()}
+        </span>
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">{m.race_plan_carbs()}</span>
+        <Input
+          value={carbs}
+          onChange={(event) => setCarbs(event.target.value)}
+          inputMode="numeric"
+          className="max-w-32"
+          data-race-plan-carbs
+        />
+        <span className="block text-xs text-muted-foreground">
+          {m.race_plan_carbs_hint()}
         </span>
       </label>
       <div className="space-y-2">
@@ -464,7 +496,7 @@ export function RacePlanCard({ event }: { event: CompetitionEvent }) {
             <Profile course={course} />
             {/* A new course brings its own waypoints: the fields start over */}
             <Settings
-              key={`${course.distance}-${course.waypoints.length}-${course.targetSeconds}`}
+              key={`${course.distance}-${course.waypoints.length}-${course.targetSeconds}-${course.carbsPerHour}`}
               eventId={event.eventId}
               course={course}
             />

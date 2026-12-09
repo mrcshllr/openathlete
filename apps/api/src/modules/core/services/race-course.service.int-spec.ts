@@ -162,6 +162,14 @@ describe('RaceCourseService (PostgreSQL)', () => {
     expect(summit.departure).toBe(summit.arrival + 120);
     expect(summit.cutoffMargin).toBe(3000 - summit.departure);
     expect(finish.arrival).toBe(3600);
+    expect(summit.carbs).toBeNull();
+
+    // 60 g an hour of motion, shared out by the time of each leg
+    const fueled = await service.update(athlete, raceId, { carbsPerHour: 60 });
+    const carbs = fueled.plan!.legs.map((leg) => leg.carbs!);
+    expect(carbs[0]).toBe(Math.round(summit.movingSeconds / 60));
+    expect(carbs[0] + carbs[1]).toBeGreaterThanOrEqual(57);
+    expect(carbs[0] + carbs[1]).toBeLessThanOrEqual(59);
   });
 
   it('estimates from the speeds the athlete held on each slope', async () => {

@@ -169,6 +169,8 @@ model RaceCourse {
   targetSeconds Int?     @map("target_seconds")
   /// Share by which the second half is run slower; null for the athlete's own
   fade          Float?
+  /// Carbohydrate planned, in grams an hour of motion; null when none is set
+  carbsPerHour  Int?     @map("carbs_per_hour")
 
   // relationships
   competition        EventCompetition @relation(fields: [eventCompetitionId], references: [eventCompetitionId], onDelete: Cascade)

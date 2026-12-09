@@ -176,6 +176,17 @@ export class RaceCourseService {
             targetSeconds: course.targetSeconds,
           })
         : null;
+    // What to take on each leg, from the grams an hour set for the race
+    const fueled = plan && {
+      ...plan,
+      legs: plan.legs.map((leg) => ({
+        ...leg,
+        carbs:
+          course.carbsPerHour === null
+            ? null
+            : Math.round((leg.movingSeconds / 3600) * course.carbsPerHour),
+      })),
+    };
     return {
       distance: course.distance,
       climb: course.climb,
@@ -184,9 +195,10 @@ export class RaceCourseService {
       waypoints,
       targetSeconds: course.targetSeconds,
       fade: course.fade,
+      carbsPerHour: course.carbsPerHour,
       ownFade,
       ownSlopes: own.length,
-      plan,
+      plan: fueled,
     };
   }
 
@@ -258,7 +270,7 @@ export class RaceCourseService {
   async update(
     user: AuthUser,
     eventId: number,
-    { waypoints, targetSeconds, fade }: UpdateRaceCourseDto,
+    { waypoints, targetSeconds, fade, carbsPerHour }: UpdateRaceCourseDto,
   ): Promise<RaceCourseDto> {
     const race = await this.race(user, eventId, 'update');
     if (!race.course) throw new NotFoundException('Course not found');
@@ -274,6 +286,7 @@ export class RaceCourseService {
         }),
         ...(targetSeconds !== undefined && { targetSeconds }),
         ...(fade !== undefined && { fade }),
+        ...(carbsPerHour !== undefined && { carbsPerHour }),
       },
     });
     return this.toDto(race.athleteId, race.startDate, course);

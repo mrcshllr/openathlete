@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { MAX_CARBS_PER_HOUR } from '../../../utils/fueling';
+
 /** A course longer than this is not one race */
 export const MAX_COURSE_METRES = 500_000;
 export const MAX_COURSE_WAYPOINTS = 60;
@@ -35,6 +37,14 @@ export const updateRaceCourseDtoSchema = z.object({
     .optional(),
   /** Second half slower than the first by this share; null for the athlete's own */
   fade: z.number().min(0).max(MAX_PLAN_FADE).nullable().optional(),
+  /** Carbohydrate planned, in grams an hour of motion; null for none */
+  carbsPerHour: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_CARBS_PER_HOUR)
+    .nullable()
+    .optional(),
 });
 export type UpdateRaceCourseDto = z.infer<typeof updateRaceCourseDtoSchema>;
 
@@ -50,6 +60,8 @@ const planLegSchema = z.object({
   departure: z.number(),
   /** Seconds left on the cut-off when leaving; null without one */
   cutoffMargin: z.number().nullable(),
+  /** Grams of carbohydrate to take on this leg; null when none is planned */
+  carbs: z.number().nullable(),
 });
 
 export const raceCourseDtoSchema = z.object({
@@ -66,6 +78,8 @@ export const raceCourseDtoSchema = z.object({
   targetSeconds: z.number().nullable(),
   /** The fade set for this race, null when the athlete's own is used */
   fade: z.number().nullable(),
+  /** Carbohydrate planned, in grams an hour of motion */
+  carbsPerHour: z.number().nullable(),
   /** The athlete's own fade on long outings, null without enough of them */
   ownFade: z.number().nullable(),
   /** Slopes the athlete has run enough for their own speed to be used */
