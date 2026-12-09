@@ -151,6 +151,7 @@
   "statistics_terrain_descent_gentle": "Flauwere hellingen",
   "statistics_terrain_read_descent": "Daling: {amount} per week in de laatste {weeks} weken, waarvan {share}% op hellingen van {percent}% en steiler.",
   "statistics_terrain_read_descent_limit": "Dalen belast de benen meer dan de meters laten zien: helling, tempo en lengte tellen mee. Dit zijn jouw weken, geen doel.",
+  "statistics_terrain_read_race": "Je volgende wedstrijd, {name}, daalt {amount} in één keer, waarvan {share}% op hellingen van {percent}% en steiler.",
   "activity_fueling_carbs": "Opgenomen koolhydraten",
   "activity_fueling_unit": "g/u",
   "activity_fueling_stomach": "Maagklachten",

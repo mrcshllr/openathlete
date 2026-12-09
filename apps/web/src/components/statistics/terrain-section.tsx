@@ -3,7 +3,14 @@ import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import { getDateFnsLocale } from '@/utils/locales';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ReferenceLine,
+  XAxis,
+  YAxis,
+} from 'recharts';
 
 import {
   SPORT_TYPE,
@@ -76,7 +83,13 @@ function SlopeCard({
 }
 
 /** Metres descended each week, steep ground apart: shown, not judged */
-function DescentCard({ rows }: { rows: DescentWeek[] }) {
+function DescentCard({
+  rows,
+  race,
+}: {
+  rows: DescentWeek[];
+  race: StatisticsTerrainDto['race'];
+}) {
   const units = useUnits();
   const locale = getDateFnsLocale(getLocale());
   const data = rows.map(({ week, steep, gentle }) => ({
@@ -143,6 +156,19 @@ function DescentCard({ rows }: { rows: DescentWeek[] }) {
               fill="var(--color-steep)"
               radius={[2, 2, 0, 0]}
             />
+            {/* What the weeks are read against: the race in one go */}
+            {race && (
+              <ReferenceLine
+                y={units.elevation(race.descended)}
+                stroke="var(--muted-foreground)"
+                strokeDasharray="4 4"
+                label={{
+                  value: race.name,
+                  position: 'insideTopRight',
+                  fontSize: 11,
+                }}
+              />
+            )}
           </BarChart>
         </ChartContainer>
       </CardContent>
@@ -191,6 +217,18 @@ function Terrain({
         { kind: 'limit', text: m.statistics_terrain_read_descent_limit() },
       ]
     : [];
+  const race = data.race ?? null;
+  if (race && race.descended > 0) {
+    descentLines.unshift({
+      kind: 'observation',
+      text: m.statistics_terrain_read_race({
+        name: race.name,
+        amount: `${Math.round(units.elevation(race.descended)).toLocaleString()} ${units.elevationLabel}`,
+        share: Math.round((race.steep / race.descended) * 100),
+        percent: STEEP_DESCENT_PERCENT,
+      }),
+    });
+  }
   return (
     <div className="space-y-4">
       <QuickRead
@@ -247,7 +285,7 @@ function Terrain({
           }
         />
       </div>
-      {weeks.length > 1 && <DescentCard rows={weeks} />}
+      {weeks.length > 1 && <DescentCard rows={weeks} race={race} />}
       <Card className="gap-0 py-0">
         <CardHeader className="p-4 pb-2">
           <CardTitle className="text-sm font-medium">

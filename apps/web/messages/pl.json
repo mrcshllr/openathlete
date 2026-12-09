@@ -151,6 +151,7 @@
   "statistics_terrain_descent_gentle": "Łagodniejsze nachylenie",
   "statistics_terrain_read_descent": "Zbieg: {amount} tygodniowo w ostatnich {weeks} tygodniach, z czego {share}% na nachyleniu {percent}% i więcej.",
   "statistics_terrain_read_descent_limit": "Zbieg obciąża nogi bardziej, niż pokazują metry: liczą się też nachylenie, tempo i długość. To Twoje tygodnie, nie cel.",
+  "statistics_terrain_read_race": "Twój najbliższy start, {name}, ma {amount} zbiegu za jednym razem, z czego {share}% na nachyleniu {percent}% i więcej.",
   "activity_fueling_carbs": "Przyjęte węglowodany",
   "activity_fueling_unit": "g/h",
   "activity_fueling_stomach": "Problemy żołądkowe",

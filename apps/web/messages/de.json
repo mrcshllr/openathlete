@@ -151,6 +151,7 @@
   "statistics_terrain_descent_gentle": "Flacheres Gefälle",
   "statistics_terrain_read_descent": "Abstieg: {amount} pro Woche in den letzten {weeks} Wochen, davon {share} % in Gefälle ab {percent} %.",
   "statistics_terrain_read_descent_limit": "Bergab belastet die Beine stärker, als die Höhenmeter zeigen: Gefälle, Tempo und Länge zählen mit. Das sind deine Wochen, kein Zielwert.",
+  "statistics_terrain_read_race": "Dein nächstes Rennen, {name}, hat {amount} Abstieg am Stück, davon {share} % in Gefälle ab {percent} %.",
   "activity_fueling_carbs": "Aufgenommene Kohlenhydrate",
   "activity_fueling_unit": "g/h",
   "activity_fueling_stomach": "Magenbeschwerden",

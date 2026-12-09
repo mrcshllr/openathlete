@@ -151,6 +151,7 @@
   "statistics_terrain_descent_gentle": "Pendientes más suaves",
   "statistics_terrain_read_descent": "Descenso: {amount} por semana en las últimas {weeks} semanas, el {share} % en pendientes del {percent} % o más.",
   "statistics_terrain_read_descent_limit": "Bajar carga las piernas más de lo que dicen los metros: también cuentan la pendiente, la velocidad y la duración. Son tus semanas, no un objetivo.",
+  "statistics_terrain_read_race": "Tu próxima carrera, {name}, baja {amount} de una vez, el {share} % en pendientes del {percent} % o más.",
   "activity_fueling_carbs": "Carbohidratos tomados",
   "activity_fueling_unit": "g/h",
   "activity_fueling_stomach": "Molestias de estómago",

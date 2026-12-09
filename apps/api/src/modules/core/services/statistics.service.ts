@@ -13,6 +13,7 @@ import {
   SportType,
 } from '@openathlete/database';
 import {
+  CourseProfile,
   FUELING_MIN_SECONDS,
   GetStatisticsOverviewQueryDto,
   GetStatisticsSectionQueryDto,
@@ -36,6 +37,7 @@ import {
   StatisticsTotalsDto,
   StatisticsTrendsDto,
   StatisticsVolumeDto,
+  courseStretches,
   runEfficiencySports,
   statisticsGranularity,
 } from '@openathlete/shared';
@@ -507,7 +509,47 @@ export class StatisticsService {
         GROUP BY 1
         ORDER BY 1`,
     ]);
-    return { bins, classes, weeks };
+    return {
+      bins,
+      classes,
+      weeks,
+      race: await this.nextRaceDescent(athleteId, timeZone),
+    };
+  }
+
+  /** The descent of the next race that has a course, an A race first */
+  private async nextRaceDescent(
+    athleteId: number,
+    timeZone: string,
+  ): Promise<StatisticsTerrainDto['race']> {
+    const [race] = await this.prisma.$queryRaw<
+      { name: string; date: string; profile: CourseProfile }[]
+    >`
+      SELECT e.name, ${this.bucketOf('day', timeZone)} AS date, c.profile
+      FROM event e
+      JOIN event_competition r ON r.event_id = e.event_id
+      JOIN race_course c ON c.event_competition_id = r.event_competition_id
+      WHERE e.athlete_id = ${athleteId}
+        AND e.type = 'COMPETITION'
+        AND e.start_date >= ${new Date()}
+      ORDER BY (r.priority = 'A') DESC NULLS LAST, e.start_date
+      LIMIT 1`;
+    if (!race) return null;
+    let descended = 0;
+    let steep = 0;
+    for (const { from, to, grade } of courseStretches(race.profile)) {
+      if (grade >= 0) continue;
+      const metres = -grade * (to - from);
+      descended += metres;
+      // The same line as for activities, whose slopes are whole percents
+      if (Math.round(grade * 100) <= -STEEP_DESCENT_PERCENT) steep += metres;
+    }
+    return {
+      name: race.name,
+      date: race.date,
+      descended: Math.round(descended),
+      steep: Math.round(steep),
+    };
   }
 
   /** Heart rate at each speed or power: lower at the same output is fitter. */

@@ -492,6 +492,71 @@ describe('StatisticsService (PostgreSQL)', () => {
     expect(weeks[1].steep).toBe(0);
   });
 
+  it('reads the descent of the next race with a course, an A race first', async () => {
+    const course = (slope: number) => {
+      // 1 km down at the slope, sampled every 25 m
+      const distance = Array.from({ length: 41 }, (_, i) => i * 25);
+      return {
+        distance,
+        altitude: distance.map((metres) => 2000 - metres * slope),
+      };
+    };
+    const race = async (
+      name: string,
+      daysAhead: number,
+      priority: 'A' | 'B' | null,
+      slope: number | null,
+    ) => {
+      const startDate = new Date(Date.now() + daysAhead * 86_400_000);
+      await prisma.event.create({
+        data: {
+          name,
+          type: 'COMPETITION',
+          startDate,
+          endDate: startDate,
+          athleteId: DELETED_ATHLETE_ID,
+          competition: {
+            create: {
+              sport: 'TRAIL_RUNNING',
+              priority,
+              ...(slope !== null && {
+                course: {
+                  create: {
+                    distance: 1000,
+                    climb: 0,
+                    descent: 1000 * slope,
+                    profile: course(slope),
+                  },
+                },
+              }),
+            },
+          },
+        },
+      });
+    };
+    const terrain = () =>
+      service.getTerrain(athlete, {
+        ...period,
+        sport: 'TRAIL_RUNNING' as SPORT_TYPE,
+      });
+
+    expect((await terrain()).race).toBeNull();
+    await race('sooner, without a course', 5, 'A', null);
+    await race('past', -5, 'A', 0.3);
+    await race('tune-up', 10, 'B', 0.1);
+    expect((await terrain()).race).toMatchObject({
+      name: 'tune-up',
+      descended: 100,
+      steep: 0,
+    });
+    await race('goal', 40, 'A', 0.2);
+    expect((await terrain()).race).toMatchObject({
+      name: 'goal',
+      descended: 200,
+      steep: 200,
+    });
+  });
+
   it('lists the fueling noted on long outings, and counts the long ones', async () => {
     const noted = await activity('noted', '2026-03-10T08:00:00Z');
     const troubled = await activity('troubled', '2026-03-12T08:00:00Z');

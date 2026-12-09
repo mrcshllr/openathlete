@@ -149,6 +149,7 @@
   "statistics_terrain_descent_gentle": "Pentes plus douces",
   "statistics_terrain_read_descent": "Descente : {amount} par semaine sur les {weeks} dernières semaines, dont {share} % sur des pentes de {percent} % et plus.",
   "statistics_terrain_read_descent_limit": "La descente charge les jambes au-delà de ses mètres : la pente, la vitesse et la durée comptent aussi. Ce sont vos semaines, pas un objectif.",
+  "statistics_terrain_read_race": "Votre prochaine course, {name}, descend {amount} d’une traite, dont {share} % sur des pentes de {percent} % et plus.",
   "activity_fueling_carbs": "Glucides consommés",
   "activity_fueling_unit": "g/h",
   "activity_fueling_stomach": "Troubles digestifs",

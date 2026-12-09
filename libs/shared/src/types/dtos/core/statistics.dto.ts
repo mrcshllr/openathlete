@@ -292,6 +292,19 @@ export const statisticsTerrainSchema = z.object({
       steep: z.number(),
     }),
   ),
+  /**
+   * The descent of the athlete's next race with a course, an A race first:
+   * what the weeks are read against. Null without one.
+   */
+  race: z
+    .object({
+      name: z.string(),
+      /** YYYY-MM-DD */
+      date: z.string(),
+      descended: z.number(),
+      steep: z.number(),
+    })
+    .nullable(),
 });
 /**
  * From this slope a descent counts as steep. Our own line, not a study's:

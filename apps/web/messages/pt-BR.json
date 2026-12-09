@@ -151,6 +151,7 @@
   "statistics_terrain_descent_gentle": "Inclinações mais suaves",
   "statistics_terrain_read_descent": "Descida: {amount} por semana nas últimas {weeks} semanas, {share}% em inclinações de {percent}% ou mais.",
   "statistics_terrain_read_descent_limit": "Descer carrega as pernas mais do que os metros mostram: a inclinação, a velocidade e a duração também contam. São as suas semanas, não uma meta.",
+  "statistics_terrain_read_race": "Sua próxima prova, {name}, desce {amount} de uma vez, {share}% em inclinações de {percent}% ou mais.",
   "activity_fueling_carbs": "Carboidratos ingeridos",
   "activity_fueling_unit": "g/h",
   "activity_fueling_stomach": "Desconforto no estômago",

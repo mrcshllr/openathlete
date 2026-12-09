@@ -27,7 +27,7 @@ function build(lab: boolean) {
   const statistics = {
     getTerrain: jest
       .fn()
-      .mockResolvedValue({ bins: [], classes: [], weeks: [] }),
+      .mockResolvedValue({ bins: [], classes: [], weeks: [], race: null }),
     getCardiacCost: jest.fn().mockResolvedValue({ unit: 'speed', bins: [] }),
     getDurability: jest.fn().mockResolvedValue({ series: [], outings: [] }),
     getTrends: jest

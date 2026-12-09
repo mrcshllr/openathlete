@@ -280,7 +280,7 @@ export class StatisticsController {
       query,
       lab,
       () => this.statisticsService.getTerrain(user, query),
-      () => ({ bins: [], classes: [], weeks: [] }),
+      () => ({ bins: [], classes: [], weeks: [], race: null }),
     );
   }
 

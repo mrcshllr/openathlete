@@ -151,6 +151,7 @@
   "statistics_terrain_descent_gentle": "Pendenze più dolci",
   "statistics_terrain_read_descent": "Discesa: {amount} a settimana nelle ultime {weeks} settimane, di cui il {share}% su pendenze del {percent}% e oltre.",
   "statistics_terrain_read_descent_limit": "La discesa carica le gambe più di quanto dicano i metri: contano anche pendenza, velocità e durata. Sono le tue settimane, non un obiettivo.",
+  "statistics_terrain_read_race": "La tua prossima gara, {name}, scende di {amount} in una volta, di cui il {share}% su pendenze del {percent}% e oltre.",
   "activity_fueling_carbs": "Carboidrati assunti",
   "activity_fueling_unit": "g/h",
   "activity_fueling_stomach": "Disturbi di stomaco",
