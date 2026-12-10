@@ -25,8 +25,8 @@ import {
   EFFICIENCY_WINDOW,
   EfficiencyKind,
   efficiencyPoints,
-  trendChange,
 } from './efficiency-data';
+import { EFFICIENCY_WHAT, efficiencyRead } from './efficiency-read';
 import { ExportButton } from './export-button';
 import { MetricInfo } from './metric-info';
 import { QuickRead, QuickReadLine } from './quick-read';
@@ -86,28 +86,10 @@ function EfficiencyChart({
     minimumFractionDigits: kind.digits,
     maximumFractionDigits: kind.digits,
   });
-  const percent = new Intl.NumberFormat(locale, {
-    style: 'percent',
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-  });
   const format = (value: number) => number.format(value);
   const unit = kind.unit();
-  const change = trendChange(points);
   const lines: QuickReadLine[] = [
-    ...(change
-      ? [
-          {
-            kind: 'observation' as const,
-            text: m.statistics_efficiency_read({
-              change: percent.format(change.change),
-              from: format(change.from),
-              to: format(change.to),
-              unit,
-            }),
-          },
-        ]
-      : []),
+    ...efficiencyRead(points, kind.id, { locale, format, unit }),
     {
       kind: 'limit',
       text: m.statistics_efficiency_read_limit({ count: EFFICIENCY_WINDOW }),
@@ -132,6 +114,9 @@ function EfficiencyChart({
   };
   return (
     <div className="space-y-3">
+      <p className="text-sm text-muted-foreground" data-efficiency-what>
+        {EFFICIENCY_WHAT[kind.id]()}
+      </p>
       <QuickRead lines={lines} />
       <ChartContainer
         config={{ value: { label: labels.value, color: COLOR } }}

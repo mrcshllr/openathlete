@@ -77,7 +77,7 @@ describe('EfficiencyCard', () => {
       ),
     );
 
-  it('offers the figures the runs have, and reads the trend', () => {
+  it('offers the figures the runs have, and says what the chosen one is', () => {
     response.data = { runs: [run(1, 1.6, 3), run(21, 1.68)], hasWeight: true };
     render();
     const tabs = [...container.querySelectorAll('[role="tab"]')].map(
@@ -88,10 +88,41 @@ describe('EfficiencyCard', () => {
       'statistics_efficiency_factor_pace',
       'statistics_decoupling',
     ]);
-    expect(container.textContent).toContain('statistics_efficiency_read +5%');
+    expect(container.querySelector('[data-efficiency-what]')?.textContent).toBe(
+      'statistics_efficiency_what_factor',
+    );
+    // Two runs: too few to read a trend, and the card says so
+    expect(container.textContent).toContain(
+      'statistics_efficiency_trend_open 2 8',
+    );
     expect(container.textContent).toContain(
       'statistics_efficiency_read_limit 28',
     );
+  });
+
+  it('reads a rise that stands out as a positive development', () => {
+    response.data = {
+      runs: Array.from({ length: 10 }, (_, index) =>
+        run(1 + index * 4, 1.5 + 0.02 * index + (index % 2 ? 0.01 : -0.01)),
+      ),
+      hasWeight: true,
+    };
+    render();
+    expect(container.textContent).toMatch(
+      /statistics_efficiency_trend_factor_up 1[0-3](\.\d)?% 1\.5\d 1\.6\d/,
+    );
+  });
+
+  it('reads a move within the spread of the runs as no clear change', () => {
+    response.data = {
+      runs: Array.from({ length: 10 }, (_, index) =>
+        run(1 + index * 4, 1.5 + 0.005 * index + (index % 2 ? 0.2 : -0.2)),
+      ),
+      hasWeight: true,
+    };
+    render();
+    expect(container.textContent).toContain('statistics_efficiency_trend_same');
+    expect(container.textContent).not.toContain('_trend_factor_');
   });
 
   it('asks for a weight where power could give running effectiveness', () => {
