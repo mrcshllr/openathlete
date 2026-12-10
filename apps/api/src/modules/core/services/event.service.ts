@@ -32,6 +32,7 @@ import {
   DuplicateWorkoutDto,
   EVENT_TYPE,
   EventSearchResult,
+  MarkSessionDoneDto,
   ReorderWorkoutStepsDto,
   SPORT_TYPE,
   SeasonEvent,
@@ -356,7 +357,7 @@ export class EventService {
         type: true,
         name: true,
         startDate: true,
-        training: goals,
+        training: { select: { ...goals.select, doneAt: true } },
         competition: { select: { ...goals.select, priority: true } },
         activity: { select: { sport: true, movingTime: true, distance: true } },
       },
@@ -375,7 +376,7 @@ export class EventService {
         plannedMeters: planned?.goalDistance ?? null,
         doneSeconds: event.activity?.movingTime ?? null,
         doneMeters: event.activity?.distance ?? null,
-        done: Boolean(planned?.relatedActivityId),
+        done: Boolean(planned?.relatedActivityId || event.training?.doneAt),
         priority: (event.competition?.priority ??
           null) as SeasonEvent['priority'],
       };
@@ -657,13 +658,21 @@ export class EventService {
           }
         : {};
 
+    // The athletes the rules let the user read. Templates have no athlete, so
+    // this keeps the same events, but lets PostgreSQL use the athlete index:
+    // with only the rules' OR, it scanned the whole table (0.3 s a call)
+    const athleteIds = [
+      ...(user.athlete ? [user.athlete.athleteId] : []),
+      ...(user.coachAthletes ?? []).map(({ athleteId }) => athleteId),
+    ];
+
     return this.prisma.event.findMany({
       where: {
         AND: [
           accessibleBy(ability, 'read').Event,
-          {
-            athleteId: { not: null },
-          },
+          { athleteId: { in: athleteIds } },
+          // Implied by every case of the range: bounds the index scan
+          startDate && endDate ? { startDate: { lte: endDate } } : {},
           dateFilter,
         ],
       },
@@ -1804,6 +1813,59 @@ export class EventService {
     ]);
   }
 
+  /**
+   * Marks a training done without a recording (gym, forgotten watch): it
+   * counts as done, with what the athlete reports and no activity data.
+   * Marking it again replaces the report.
+   */
+  async markSessionDone(
+    user: AuthUser,
+    eventId: Event['eventId'],
+    dto: MarkSessionDoneDto,
+  ): Promise<void> {
+    await this.findTrainingToUpdate(user, eventId);
+    await this.prisma.eventTraining.update({
+      where: { eventId },
+      data: {
+        doneAt: new Date(),
+        doneDuration: dto.duration ?? null,
+        doneRpe: dto.rpe ?? null,
+        doneNote: dto.note || null,
+      },
+    });
+  }
+
+  /** Undoes markSessionDone; a linked activity is left as it is */
+  async unmarkSessionDone(
+    user: AuthUser,
+    eventId: Event['eventId'],
+  ): Promise<void> {
+    await this.findTrainingToUpdate(user, eventId);
+    await this.prisma.eventTraining.update({
+      where: { eventId },
+      data: {
+        doneAt: null,
+        doneDuration: null,
+        doneRpe: null,
+        doneNote: null,
+      },
+    });
+  }
+
+  private async findTrainingToUpdate(user: AuthUser, eventId: number) {
+    const ability = await this.abilities.getFor({ user });
+    const event = await this.prisma.event.findFirst({
+      where: {
+        AND: [{ eventId }, accessibleBy(ability, 'update').Event],
+      },
+    });
+    if (!event) throw new NotFoundException('Event not found');
+    if (event.type !== EventType.TRAINING) {
+      throw new BadRequestException('eventId must refer to a training');
+    }
+    return event;
+  }
+
   async unsetRelatedActivity(
     user: AuthUser,
     eventId: Event['eventId'],
@@ -1872,6 +1934,11 @@ export class EventService {
     if (type === 'TRAINING') {
       delete subEntityData.workout;
       delete subEntityData.estimatedLoad;
+      // A copy is still to do
+      delete subEntityData.doneAt;
+      delete subEntityData.doneDuration;
+      delete subEntityData.doneRpe;
+      delete subEntityData.doneNote;
     }
 
     return this.prisma.event.create({
