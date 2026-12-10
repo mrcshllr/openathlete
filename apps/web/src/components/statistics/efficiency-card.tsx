@@ -26,7 +26,11 @@ import {
   EfficiencyKind,
   efficiencyPoints,
 } from './efficiency-data';
-import { EFFICIENCY_WHAT, efficiencyRead } from './efficiency-read';
+import {
+  EFFICIENCY_WHAT,
+  efficiencyRead,
+  readOverRuns,
+} from './efficiency-read';
 import { ExportButton } from './export-button';
 import { MetricInfo } from './metric-info';
 import { QuickRead, QuickReadLine } from './quick-read';
@@ -67,16 +71,36 @@ const KINDS: {
 
 const COLOR = 'var(--chart-2)';
 
+/** A period longer than this overlaps the same one a year before */
+const YEAR_MS = 366 * 24 * 60 * 60 * 1000;
+
+/** The same period a year before; none for a period of more than a year */
+function yearBefore(period: Period | null): Period | null {
+  if (!period || period.end.getTime() - period.start.getTime() > YEAR_MS) {
+    return null;
+  }
+  const back = (date: Date) => {
+    const shifted = new Date(date);
+    shifted.setFullYear(shifted.getFullYear() - 1);
+    return shifted;
+  };
+  return { start: back(period.start), end: back(period.end) };
+}
+
 function EfficiencyChart({
   athleteId,
   data,
+  before,
   kind,
 }: {
   athleteId: number;
   data: StatisticsEfficiencyDto;
+  /** The same period a year before, once loaded and when it is compared */
+  before?: StatisticsEfficiencyDto;
   kind: (typeof KINDS)[number];
 }) {
   const points = efficiencyPoints(data, kind.id);
+  const overRuns = readOverRuns(kind.id);
   const locale = getLocale();
   const day = new Intl.DateTimeFormat(getDateLocale(locale), {
     day: 'numeric',
@@ -89,11 +113,22 @@ function EfficiencyChart({
   const format = (value: number) => number.format(value);
   const unit = kind.unit();
   const lines: QuickReadLine[] = [
-    ...efficiencyRead(points, kind.id, { locale, format, unit }),
-    {
-      kind: 'limit',
-      text: m.statistics_efficiency_read_limit({ count: EFFICIENCY_WINDOW }),
-    },
+    ...efficiencyRead(points, kind.id, {
+      locale,
+      format,
+      unit,
+      yearBefore: before && efficiencyPoints(before, kind.id),
+    }),
+    ...(overRuns
+      ? [
+          {
+            kind: 'limit' as const,
+            text: m.statistics_efficiency_read_limit({
+              count: EFFICIENCY_WINDOW,
+            }),
+          },
+        ]
+      : []),
     // Running effectiveness needs a weight: say so where power is there
     ...(!data.hasWeight && data.runs.some((run) => run.powerFactor !== null)
       ? [{ kind: 'limit' as const, text: m.statistics_efficiency_no_weight() }]
@@ -177,24 +212,29 @@ function EfficiencyChart({
             fillOpacity={0.25}
             isAnimationActive={false}
           />
-          <Line
-            dataKey="average"
-            type="linear"
-            stroke={COLOR}
-            strokeWidth={2}
-            dot={false}
-            connectNulls
-            isAnimationActive={false}
-          />
-          <Line
-            dataKey="trend"
-            type="linear"
-            stroke="var(--muted-foreground)"
-            strokeDasharray="5 4"
-            strokeWidth={1.5}
-            dot={false}
-            isAnimationActive={false}
-          />
+          {/* Decoupling is read run by run: no line over the runs */}
+          {overRuns && (
+            <Line
+              dataKey="average"
+              type="linear"
+              stroke={COLOR}
+              strokeWidth={2}
+              dot={false}
+              connectNulls
+              isAnimationActive={false}
+            />
+          )}
+          {overRuns && (
+            <Line
+              dataKey="trend"
+              type="linear"
+              stroke="var(--muted-foreground)"
+              strokeDasharray="5 4"
+              strokeWidth={1.5}
+              dot={false}
+              isAnimationActive={false}
+            />
+          )}
         </ComposedChart>
       </ChartContainer>
       <div className="flex justify-end">
@@ -248,6 +288,18 @@ export function EfficiencyCard({
     },
     visible && !!period,
   );
+  // The same period a year before takes the season out of a comparison
+  const previous = yearBefore(period);
+  const { data: before } = useStatisticsEfficiencyQuery(
+    {
+      athleteId,
+      sport: sport ?? undefined,
+      group: group ?? undefined,
+      from: previous?.start ?? new Date(0),
+      to: previous?.end ?? new Date(0),
+    },
+    visible && !!previous,
+  );
   if (!data) return <SkeletonChart className="h-[400px] rounded-xl" />;
   // Kinds without a single run stay out: no power meter, no power figures
   const kinds = KINDS.filter((kind) =>
@@ -272,7 +324,12 @@ export function EfficiencyCard({
               onChange={setChosen}
               items={kinds.map(({ id, label }) => ({ id, label }))}
             />
-            <EfficiencyChart athleteId={athleteId} data={data} kind={kind} />
+            <EfficiencyChart
+              athleteId={athleteId}
+              data={data}
+              before={previous ? before : undefined}
+              kind={kind}
+            />
           </>
         ) : (
           <p className="p-6 text-center text-sm text-muted-foreground">

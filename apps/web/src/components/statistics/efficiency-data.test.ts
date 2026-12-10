@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   EFFICIENCY_WINDOW,
-  TREND_MIN_RUNS,
+  STATUS_RECENT_RUNS,
+  YEAR_MIN_RUNS,
   efficiencyPoints,
-  trendRead,
+  efficiencyStatus,
+  yearChange,
 } from './efficiency-data';
 
 const run = (
@@ -77,62 +79,76 @@ describe('efficiencyPoints', () => {
   });
 });
 
-describe('trendRead', () => {
-  /** A run every 5 days from a start, on a line plus a wobble */
-  const series = (count: number, start: number, step: number, wobble = 0) =>
-    efficiencyPoints(
-      data(
-        Array.from({ length: count }, (_, index) =>
-          run(1 + index * 5, {
-            factor: start + step * index + (index % 2 ? wobble : -wobble),
-          }),
-        ),
-      ),
-      'factor',
-    );
+/** Steady runs a day apart with these efficiency factors */
+const runsOf = (factors: number[]) =>
+  efficiencyPoints(
+    data(factors.map((factor, index) => run(1 + index, { factor }))),
+    'factor',
+  );
+/** Values spread evenly around a middle */
+const around = (middle: number, spread: number, count: number) =>
+  Array.from(
+    { length: count },
+    (_, index) => middle + spread * ((index % 5) - 2),
+  );
 
-  it('calls a rise or a fall that stands out of the spread of the runs', () => {
-    expect(trendRead(series(10, 1.5, 0.02, 0.01))).toMatchObject({
-      status: 'UP',
-      runs: 10,
+describe('efficiencyStatus', () => {
+  it('reads the latest runs within the range of the earlier ones', () => {
+    const status = efficiencyStatus(runsOf(around(1.5, 0.05, 30)))!;
+    expect(status.state).toBe('WITHIN');
+    expect(status.low).toBeCloseTo(1.4, 9);
+    expect(status.high).toBeCloseTo(1.6, 9);
+    expect(status.value).toBeCloseTo(1.5, 1);
+  });
+
+  it('reads them above or below it when their median leaves it', () => {
+    const earlier = around(1.5, 0.05, 20);
+    const high = Array.from({ length: STATUS_RECENT_RUNS }, () => 1.75);
+    expect(efficiencyStatus(runsOf([...earlier, ...high]))?.state).toBe(
+      'ABOVE',
+    );
+    const low = Array.from({ length: STATUS_RECENT_RUNS }, () => 1.3);
+    expect(efficiencyStatus(runsOf([...earlier, ...low]))?.state).toBe('BELOW');
+    // A few high runs among the latest do not move the median out
+    const mixed = [1.75, 1.75, 1.75, 1.5, 1.5, 1.5, 1.5, 1.5];
+    expect(efficiencyStatus(runsOf([...earlier, ...mixed]))?.state).toBe(
+      'WITHIN',
+    );
+  });
+
+  it('needs enough earlier runs to make a range', () => {
+    expect(efficiencyStatus(runsOf(around(1.5, 0.05, 20)))).toBeNull();
+  });
+});
+
+describe('yearChange', () => {
+  it('calls a difference that stands out of the spread of both periods', () => {
+    const before = runsOf(around(1.5, 0.02, 12));
+    const up = yearChange(runsOf(around(1.6, 0.02, 12)), before);
+    expect(up).toMatchObject({ status: 'UP', runs: [12, 12] });
+    expect(up.now - up.before).toBeCloseTo(0.1, 9);
+    expect(yearChange(runsOf(around(1.4, 0.02, 12)), before).status).toBe(
+      'DOWN',
+    );
+  });
+
+  it('reads the same difference as no clear change when the runs differ more', () => {
+    const change = yearChange(
+      runsOf(around(1.6, 0.2, 12)),
+      runsOf(around(1.5, 0.2, 12)),
+    );
+    expect(change.status).toBe('SAME');
+    expect(change.detectable).toBeGreaterThan(0.1);
+  });
+
+  it('stays open while either period has too few steady runs', () => {
+    const few = runsOf(around(1.5, 0.02, YEAR_MIN_RUNS - 1));
+    const enough = runsOf(around(1.5, 0.02, 12));
+    expect(yearChange(few, enough)).toMatchObject({
+      status: 'OPEN',
+      runs: [YEAR_MIN_RUNS - 1, 12],
     });
-    expect(trendRead(series(10, 1.7, -0.02, 0.01))?.status).toBe('DOWN');
-  });
-
-  it('reads the same move as no clear change when the runs differ more', () => {
-    const read = trendRead(series(10, 1.5, 0.02, 0.2))!;
-    expect(read.status).toBe('SAME');
-    // The line still moved: by less than could be told apart
-    expect(read.to - read.from).toBeGreaterThan(0.1);
-    expect(read.detectable).toBeGreaterThan(read.to - read.from);
-  });
-
-  it('stays open on few runs or a short span', () => {
-    expect(trendRead(series(TREND_MIN_RUNS - 1, 1.5, 0.05))?.status).toBe(
-      'OPEN',
-    );
-    const days = efficiencyPoints(
-      data(
-        Array.from({ length: 12 }, (_, index) =>
-          run(1 + index, { factor: 1.5 + 0.05 * index }),
-        ),
-      ),
-      'factor',
-    );
-    expect(trendRead(days)?.status).toBe('OPEN');
-    expect(trendRead(series(1, 1.5, 0))).toBeNull();
-  });
-
-  it('leaves runs that were not steady out', () => {
-    const points = efficiencyPoints(
-      data([
-        ...Array.from({ length: 10 }, (_, index) =>
-          run(1 + index * 5, { factor: 1.5 }),
-        ),
-        run(60, { factor: 3, steady: false }),
-      ]),
-      'factor',
-    );
-    expect(trendRead(points)).toMatchObject({ status: 'SAME', runs: 10 });
+    expect(yearChange(enough, few).status).toBe('OPEN');
+    expect(yearChange(enough, []).status).toBe('OPEN');
   });
 });

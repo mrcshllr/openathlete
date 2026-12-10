@@ -7,9 +7,15 @@ import { SPORT_TYPE } from '@openathlete/shared';
 
 import { EfficiencyCard } from './efficiency-card';
 
-const response = vi.hoisted(() => ({ data: undefined as unknown }));
+const response = vi.hoisted(() => ({
+  data: undefined as unknown,
+  // The same period a year before
+  before: undefined as unknown,
+}));
 vi.mock('@/api/statistics', () => ({
-  useStatisticsEfficiencyQuery: () => ({ data: response.data }),
+  useStatisticsEfficiencyQuery: ({ from }: { from: Date }) => ({
+    data: from.getFullYear() < 2026 ? response.before : response.data,
+  }),
 }));
 // The chart needs a laid out page: only what surrounds it is tested here
 vi.mock('../ui/chart', () => ({
@@ -70,7 +76,12 @@ describe('EfficiencyCard', () => {
       root.render(
         <EfficiencyCard
           athleteId={1}
-          period={{ start: new Date(), end: new Date() } as never}
+          period={
+            {
+              start: new Date(Date.UTC(2026, 8, 1)),
+              end: new Date(Date.UTC(2026, 11, 1)),
+            } as never
+          }
           sport={SPORT_TYPE.RUNNING}
           visible
         />,
@@ -79,6 +90,7 @@ describe('EfficiencyCard', () => {
 
   it('offers the figures the runs have, and says what the chosen one is', () => {
     response.data = { runs: [run(1, 1.6, 3), run(21, 1.68)], hasWeight: true };
+    response.before = { runs: [], hasWeight: true };
     render();
     const tabs = [...container.querySelectorAll('[role="tab"]')].map(
       (tab) => tab.textContent,
@@ -91,38 +103,60 @@ describe('EfficiencyCard', () => {
     expect(container.querySelector('[data-efficiency-what]')?.textContent).toBe(
       'statistics_efficiency_what_factor',
     );
-    // Two runs: too few to read a trend, and the card says so
+    // Two runs: no range to stand in, and none to compare with last year
+    expect(container.textContent).not.toContain('statistics_efficiency_status');
     expect(container.textContent).toContain(
-      'statistics_efficiency_trend_open 2 8',
+      'statistics_efficiency_year_open 2 0 8',
     );
     expect(container.textContent).toContain(
       'statistics_efficiency_read_limit 28',
     );
   });
 
-  it('reads a rise that stands out as a positive development', () => {
-    response.data = {
-      runs: Array.from({ length: 10 }, (_, index) =>
-        run(1 + index * 4, 1.5 + 0.02 * index + (index % 2 ? 0.01 : -0.01)),
-      ),
-      hasWeight: true,
-    };
+  /** Steady runs every other day, their factors around a middle */
+  const runs = (middle: number, count: number, spread = 0.02) => ({
+    runs: Array.from({ length: count }, (_, index) =>
+      run(1 + index * 2, middle + spread * ((index % 5) - 2), 4),
+    ),
+    hasWeight: true,
+  });
+
+  it('says where the latest runs stand, and reads the year as progress', () => {
+    response.data = runs(1.6, 30);
+    response.before = runs(1.5, 12);
     render();
     expect(container.textContent).toMatch(
-      /statistics_efficiency_trend_factor_up 1[0-3](\.\d)?% 1\.5\d 1\.6\d/,
+      /statistics_efficiency_status_within 8 1\.6\d 1\.5\d 1\.6\d/,
+    );
+    expect(container.textContent).toMatch(
+      /statistics_efficiency_year_better 1\.60 1\.50 \S+ [67]([.,]\d)?\s?%/,
     );
   });
 
-  it('reads a move within the spread of the runs as no clear change', () => {
-    response.data = {
-      runs: Array.from({ length: 10 }, (_, index) =>
-        run(1 + index * 4, 1.5 + 0.005 * index + (index % 2 ? 0.2 : -0.2)),
-      ),
-      hasWeight: true,
-    };
+  it('reads a difference within the spread of the runs as no clear change', () => {
+    response.data = runs(1.52, 12, 0.2);
+    response.before = runs(1.5, 12, 0.2);
     render();
-    expect(container.textContent).toContain('statistics_efficiency_trend_same');
-    expect(container.textContent).not.toContain('_trend_factor_');
+    expect(container.textContent).toContain('statistics_efficiency_year_same');
+    expect(container.textContent).not.toContain('_year_better');
+  });
+
+  it('shows decoupling run by run, without a reading over the runs', () => {
+    response.data = runs(1.6, 30);
+    response.before = runs(1.5, 12);
+    render();
+    const tab = [...container.querySelectorAll('[role="tab"]')].find(
+      (item) => item.textContent === 'statistics_decoupling',
+    ) as HTMLElement;
+    act(() => tab.click());
+    expect(container.textContent).toContain(
+      'statistics_efficiency_decoupling_limit',
+    );
+    expect(container.textContent).not.toContain('statistics_efficiency_status');
+    expect(container.textContent).not.toContain('statistics_efficiency_year');
+    expect(container.textContent).not.toContain(
+      'statistics_efficiency_read_limit',
+    );
   });
 
   it('asks for a weight where power could give running effectiveness', () => {

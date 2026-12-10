@@ -88,71 +88,135 @@ export function efficiencyPoints(
 }
 
 /**
- * What the trend of a period is read as. Measured on 113 weeks of one
- * athlete's steady runs, over every window of 6 weeks to a year:
- *   - a change of 1 % or more, the reading without a threshold, is there in
- *     92 to 100 % of the windows, and in 89 to 99 % of them once the runs
- *     are shuffled over the dates: it says nothing;
- *   - a slope of 2.5 standard errors or more is called in 0 to 25 % of the
- *     windows, and in 1 to 6 % of the shuffled ones, the false alarms;
- *     adjacent windows never went from better to worse.
- * The spread between steady runs is wide (14 to 32 % of the mean on that
- * athlete, 22 points of decoupling), so most periods read as no clear
- * change: that is what the data allows.
+ * How the figures are read. Studies carry the reading of one of them over
+ * time, pace per heartbeat: an index of heart rate and speed from every
+ * continuous run followed the change in peak treadmill speed over 28 weeks
+ * (Vesterinen et al. 2014, r = 0.43 to 0.61), and a change counts once it
+ * stands out of the error of the measure (Buchheit 2014). Running power on
+ * hilly ground differs between devices (Berzosa et al. 2024) and decoupling
+ * was studied on long, even efforts (Smyth et al. 2022), with heat and
+ * fluid loss moving it (Hunter & Muniz-Pumares 2025): those are shown, not
+ * read as progress.
+ *
+ * Measured on 819 runs of one trail runner over five years, 318 of them
+ * steady, over every window of 3 to 12 months:
+ *   - where the latest runs stand: the median of the last 8 steady runs
+ *     against the range 8 in 10 of the earlier ones lie in. Outside it in
+ *     3 to 19 % of the windows (pace per heartbeat), and in 1 to 3.5 % once
+ *     the runs are shuffled. Against the middle half instead: 13 to 21 %
+ *     of the shuffled windows, too many;
+ *   - against the same period a year before, which takes the season out:
+ *     a difference of 2.5 standard errors is called in 2 to 6 % of the
+ *     windows and in 1.4 to 1.9 % of the shuffled ones, and tells 9 to
+ *     18 % apart. The trend line within a period needed 17 to 42 %.
+ *
+ * Sources:
+ *   Vesterinen V et al. Heart rate-running speed index may be an efficient
+ *   method of monitoring endurance training adaptation. J Strength Cond Res
+ *   2014;28(4):902-908. https://doi.org/10.1519/JSC.0000000000000349
+ *   Buchheit M. Monitoring training status with HR measures: do all roads
+ *   lead to Rome? Front Physiol 2014;5:73.
+ *   https://doi.org/10.3389/fphys.2014.00073
+ *   Smyth B et al. Decoupling of internal and external workload during a
+ *   marathon. Sports Med 2022;52(9):2283-2295.
+ *   https://doi.org/10.1007/s40279-022-01680-5
+ *   Berzosa C et al. Assessing trail running biomechanics. Sensors
+ *   2024;24(11):3570. https://doi.org/10.3390/s24113570
  */
-export const TREND_MIN_RUNS = 8;
-/** A trend over less than four weeks is the order of a few runs */
-const TREND_MIN_DAYS = 28;
-const TREND_MIN_T = 2.5;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type TrendStatus = 'UP' | 'DOWN' | 'SAME' | 'OPEN';
+/** The latest steady runs, read against the ones before */
+export const STATUS_RECENT_RUNS = 8;
+/** Fewer earlier runs do not make a range */
+const STATUS_MIN_EARLIER = 16;
+/** A comparison of two periods needs this many steady runs in each */
+export const YEAR_MIN_RUNS = 8;
+const YEAR_MIN_T = 2.5;
 
-export interface TrendRead {
-  status: TrendStatus;
-  /** Steady runs the trend rests on */
-  runs: number;
-  /** The trend line at the first steady run and at the last */
-  from: number;
-  to: number;
-  /** The least the line had to move to be called, in the figure's unit */
+const steadyValues = (points: EfficiencyPoint[]) =>
+  points.flatMap((point) => (point.value === null ? [] : [point.value]));
+
+/** A quantile of sorted values, between two of them where it falls there */
+function quantile(sorted: number[], share: number) {
+  const at = (sorted.length - 1) * share;
+  const low = Math.floor(at);
+  const high = Math.ceil(at);
+  return sorted[low] + (sorted[high] - sorted[low]) * (at - low);
+}
+
+export interface EfficiencyStatus {
+  state: 'BELOW' | 'WITHIN' | 'ABOVE';
+  /** Median of the latest steady runs */
+  value: number;
+  /** The range 8 in 10 of the earlier steady runs lie in */
+  low: number;
+  high: number;
+}
+
+/** Where the latest steady runs stand in the athlete's own usual range */
+export function efficiencyStatus(
+  points: EfficiencyPoint[],
+): EfficiencyStatus | null {
+  const values = steadyValues(points);
+  if (values.length < STATUS_RECENT_RUNS + STATUS_MIN_EARLIER) return null;
+  const earlier = values.slice(0, -STATUS_RECENT_RUNS).sort((a, b) => a - b);
+  const recent = values.slice(-STATUS_RECENT_RUNS).sort((a, b) => a - b);
+  const value = quantile(recent, 0.5);
+  const low = quantile(earlier, 0.1);
+  const high = quantile(earlier, 0.9);
+  return {
+    state: value < low ? 'BELOW' : value > high ? 'ABOVE' : 'WITHIN',
+    value,
+    low,
+    high,
+  };
+}
+
+export interface YearChange {
+  status: 'UP' | 'DOWN' | 'SAME' | 'OPEN';
+  /** Steady runs in the period and in the same one a year before */
+  runs: [number, number];
+  /** Their means; zero while open */
+  now: number;
+  before: number;
+  /** The least difference that could be told apart, in the figure's unit */
   detectable: number;
 }
 
-/** The trend of the steady runs, called only beyond their own spread */
-export function trendRead(points: EfficiencyPoint[]): TrendRead | null {
-  const steady = points.filter(
-    (point): point is EfficiencyPoint & { value: number; trend: number } =>
-      point.value !== null && point.trend !== null,
-  );
-  const n = steady.length;
-  if (n < 2) return null;
-  const from = steady[0].trend;
-  const to = steady[n - 1].trend;
-  const span = steady[n - 1].x - steady[0].x;
-  const open = { status: 'OPEN' as const, runs: n, from, to, detectable: 0 };
-  if (n < TREND_MIN_RUNS || span < TREND_MIN_DAYS * DAY_MS) return open;
-  const meanX = steady.reduce((sum, point) => sum + point.x, 0) / n;
-  const sxx = steady.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0);
-  const residuals = steady.reduce(
-    (sum, point) => sum + (point.value - point.trend) ** 2,
-    0,
-  );
-  if (!(sxx > 0)) return open;
-  // Standard error of the slope, over the span: that of the change
-  const error = Math.sqrt(residuals / (n - 2) / sxx) * span;
-  const detectable = TREND_MIN_T * error;
-  const change = to - from;
+/**
+ * The steady runs of a period against those of the same period a year
+ * before: a difference is called once it stands out of the spread of both.
+ */
+export function yearChange(
+  points: EfficiencyPoint[],
+  yearBefore: EfficiencyPoint[],
+): YearChange {
+  const a = steadyValues(points);
+  const b = steadyValues(yearBefore);
+  const runs: [number, number] = [a.length, b.length];
+  if (a.length < YEAR_MIN_RUNS || b.length < YEAR_MIN_RUNS) {
+    return { status: 'OPEN', runs, now: 0, before: 0, detectable: 0 };
+  }
+  const mean = (values: number[]) =>
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+  const variance = (values: number[], around: number) =>
+    values.reduce((sum, value) => sum + (value - around) ** 2, 0) /
+    (values.length - 1);
+  const now = mean(a);
+  const before = mean(b);
+  const detectable =
+    YEAR_MIN_T *
+    Math.sqrt(variance(a, now) / a.length + variance(b, before) / b.length);
+  const difference = now - before;
   return {
     status:
-      Math.abs(change) < detectable || change === 0
+      difference === 0 || Math.abs(difference) < detectable
         ? 'SAME'
-        : change > 0
+        : difference > 0
           ? 'UP'
           : 'DOWN',
-    runs: n,
-    from,
-    to,
+    runs,
+    now,
+    before,
     detectable,
   };
 }
