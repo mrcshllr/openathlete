@@ -51,6 +51,7 @@ import {
 } from 'src/events';
 import { CaslAbilityFactory } from 'src/modules/auth';
 import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
+import { readableAthleteIds } from 'src/modules/auth/services/casl-ability.factory';
 import { accessibleBy } from 'src/modules/auth/services/casl-prisma';
 import { CalendarWebSocketService } from 'src/modules/calendar/services/calendar-websocket.service';
 import { MessageThreadService } from 'src/modules/messages/services/message-thread.service';
@@ -155,6 +156,7 @@ export class EventService {
             | 'recordsVersion'
             | 'gapVersion'
             | 'intensityVersion'
+            | 'loadBucketingVersion'
             | 'intensitySeconds'
             | 'efficiencyFactor'
             | 'decouplingPercent'
@@ -253,9 +255,7 @@ export class EventService {
       where: {
         AND: [
           accessibleBy(ability, 'read').Event,
-          {
-            athleteId: { not: null },
-          },
+          { athleteId: { in: readableAthleteIds(user) } },
           {
             type: EVENT_TYPE.COMPETITION,
           },
@@ -285,6 +285,7 @@ export class EventService {
       where: {
         AND: [
           accessibleBy(ability, 'read').Event,
+          { athleteId: { in: readableAthleteIds(user) } },
           { type: EVENT_TYPE.ACTIVITY },
           { name: { contains: text, mode: 'insensitive' } },
         ],
@@ -658,19 +659,11 @@ export class EventService {
           }
         : {};
 
-    // The athletes the rules let the user read. Templates have no athlete, so
-    // this keeps the same events, but lets PostgreSQL use the athlete index:
-    // with only the rules' OR, it scanned the whole table (0.3 s a call)
-    const athleteIds = [
-      ...(user.athlete ? [user.athlete.athleteId] : []),
-      ...(user.coachAthletes ?? []).map(({ athleteId }) => athleteId),
-    ];
-
     return this.prisma.event.findMany({
       where: {
         AND: [
           accessibleBy(ability, 'read').Event,
-          { athleteId: { in: athleteIds } },
+          { athleteId: { in: readableAthleteIds(user) } },
           // Implied by every case of the range: bounds the index scan
           startDate && endDate ? { startDate: { lte: endDate } } : {},
           dateFilter,
@@ -2116,6 +2109,7 @@ export class EventService {
         | 'recordsVersion'
         | 'gapVersion'
         | 'intensityVersion'
+        | 'loadBucketingVersion'
         | 'intensitySeconds'
         | 'efficiencyFactor'
         | 'decouplingPercent'

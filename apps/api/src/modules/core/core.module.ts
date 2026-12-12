@@ -4,6 +4,7 @@ import { AuthModule } from '../auth';
 import { CalendarModule } from '../calendar/calendar.module';
 import { OAuthTokensModule } from '../mcp/auth/oauth-tokens.module';
 import { MessagesModule } from '../messages/messages.module';
+import { MonitoringModule } from '../monitoring/monitoring.module';
 import { ProvidersSyncModule } from '../providers-sync/providers-sync.module';
 import { SuuntoProviderService } from '../providers-sync/providers/suunto.provider.service';
 import { QueueModule } from '../queue';
@@ -22,6 +23,7 @@ import { ExerciseController } from './controllers/exercise.controller';
 import { InjuryController } from './controllers/injury.controller';
 import { ManualFitImportController } from './controllers/manual-fit-import.controller';
 import { MetricController } from './controllers/metric.controller';
+import { MonitoringViewController } from './controllers/monitoring-view.controller';
 import { RaceCourseController } from './controllers/race-course.controller';
 import { RecordController } from './controllers/record.controller';
 import { StatisticsController } from './controllers/statistics.controller';
@@ -45,6 +47,7 @@ import { AthleteCalendarExportService } from './services/athlete-calendar-export
 import { AthleteSettingsService } from './services/athlete-settings.service';
 import { AthleteService } from './services/athlete.service';
 import { CalendarFeedService } from './services/calendar-feed.service';
+import { CoachGettingStartedService } from './services/coach-getting-started.service';
 import { CoachNoteService } from './services/coach-note.service';
 import { CoachService } from './services/coach.service';
 import { CustomExerciseService } from './services/custom-exercise.service';
@@ -61,6 +64,7 @@ import { ManualActivityService } from './services/manual-activity.service';
 import { ManualFitImportService } from './services/manual-fit-import.service';
 import { MetricThresholdService } from './services/metric-threshold.service';
 import { MetricService } from './services/metric.service';
+import { MonitoringViewService } from './services/monitoring-view.service';
 import { ActivityPipelineService } from './services/pipeline/activity-pipeline.service';
 import {
   EquipmentProcessor,
@@ -95,8 +99,10 @@ import { YearReviewService } from './services/year-review.service';
     forwardRef(() => QueueModule),
     forwardRef(() => ProvidersSyncModule),
     forwardRef(() => SubscriptionModule),
+    MonitoringModule,
   ],
   controllers: [
+    MonitoringViewController,
     ExerciseController,
     ActivityDuplicatesController,
     ActivityFeedbackController,
@@ -138,6 +144,7 @@ import { YearReviewService } from './services/year-review.service';
     AthleteService,
     AthleteSettingsService,
     CoachService,
+    CoachGettingStartedService,
     DemoAthleteService,
     AthleteCalendarExportService,
     StatisticsService,
@@ -150,6 +157,7 @@ import { YearReviewService } from './services/year-review.service';
     MetricService,
     TrainingZoneService,
     TrainingLoadService,
+    MonitoringViewService,
     TrainingPlanService,
     TrainingPlanLibraryService,
     CycleService,

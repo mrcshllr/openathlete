@@ -105,6 +105,11 @@ export interface ApplyOptions {
   anchor: PLAN_ANCHOR;
   weekStartsOn: number;
   conflictMode: TrainingPlanConflictMode;
+  /**
+   * A generic plan, not another athlete's sessions: a missing threshold
+   * resolves once entered and never refuses the plan, whoever applies it
+   */
+  generic?: boolean;
 }
 
 interface DatedSession {
@@ -450,7 +455,9 @@ export class TrainingPlanLibraryService {
       return parsed.success ? { session, steps: parsed.data.steps } : null;
     });
     const origin =
-      athlete.userId === createdById ? OWN_SESSION : copiedFrom(null);
+      options.generic || athlete.userId === createdById
+        ? OWN_SESSION
+        : copiedFrom(null);
     const placements = placed.flatMap((entry) =>
       entry
         ? [
@@ -645,8 +652,9 @@ export class TrainingPlanLibraryService {
     user: AuthUser,
     planData: SEOPlanData,
     startDate: string,
+    /** Whose calendar: checked by the caller when it is not the user's own */
+    athleteId: number | undefined = user.athlete?.athleteId,
   ) {
-    const athleteId = user.athlete?.athleteId;
     if (!athleteId) throw new BadRequestException('Athlete ID is required');
     const website = this.fromWebsitePlan(planData);
     return this.applyToAthlete(
@@ -656,6 +664,7 @@ export class TrainingPlanLibraryService {
         anchor: PLAN_ANCHOR.START,
         weekStartsOn: weekdayOfDateKey(startDate),
         conflictMode: TRAINING_PLAN_CONFLICT_MODE.KEEP,
+        generic: true,
       },
       user.userId,
     );

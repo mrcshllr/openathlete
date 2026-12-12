@@ -94,6 +94,29 @@ describe('TrainingPlanService.importSeoPlan', () => {
       user,
       plan(2),
       '2026-12-07',
+      ATHLETE,
+    );
+  });
+
+  it("places it on a coached athlete's calendar when the caller names them", async () => {
+    const prisma = fakePrisma();
+    const library = fakeLibrary();
+    const service = new TrainingPlanService(
+      prisma as unknown as PrismaService,
+      library as unknown as TrainingPlanLibraryService,
+    );
+    const coach = { userId: 4 } as AuthUser;
+
+    await service.importSeoPlan(coach, plan(2), '2026-12-07', ATHLETE + 1);
+
+    expect(prisma.athlete.findUniqueOrThrow).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { athleteId: ATHLETE + 1 } }),
+    );
+    expect(library.applyWebsitePlan).toHaveBeenCalledWith(
+      coach,
+      plan(2),
+      '2026-12-07',
+      ATHLETE + 1,
     );
   });
 

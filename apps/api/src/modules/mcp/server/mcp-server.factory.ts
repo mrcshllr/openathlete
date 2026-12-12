@@ -1,6 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+import { ApiEnvSchemaType } from '@openathlete/shared';
 
 import { CaslAbilityFactory } from 'src/modules/auth';
 import { CoachNoteService } from 'src/modules/core/services/coach-note.service';
@@ -25,6 +28,7 @@ import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 import { McpPrincipal } from '../auth/mcp-auth.service';
 import { ToolContext } from './context';
 import { registerPrompts, serverInstructions } from './prompts';
+import { registerActivityWriteTools } from './tools/activity-write.tools';
 import { registerAthleteWriteTools } from './tools/athlete-write.tools';
 import { registerAthleteTools } from './tools/athlete.tools';
 import { registerCalendarReadTools } from './tools/calendar-read.tools';
@@ -71,6 +75,7 @@ export class McpServerFactory {
     comments: EventCommentService,
     threads: MessageThreadService,
     messages: MessageService,
+    config: ConfigService<ApiEnvSchemaType, true>,
   ) {
     this.deps = {
       prisma,
@@ -92,6 +97,7 @@ export class McpServerFactory {
       comments,
       threads,
       messages,
+      config,
     };
   }
 
@@ -121,6 +127,10 @@ export class McpServerFactory {
       registerCoachTools(server, ctx, this.deps);
     }
     if (ctx.can('write')) {
+      // Deleting recorded activities stays out of the health-free profile:
+      // while the ChatGPT plugin is in OpenAI's review, a destructive tool
+      // appearing or vanishing there would change its tool list mid-review
+      if (!ctx.healthFree) registerActivityWriteTools(server, ctx, this.deps);
       registerCalendarWriteTools(server, ctx, this.deps);
       registerAthleteWriteTools(server, ctx, this.deps);
       registerPlanWriteTools(server, ctx, this.deps);

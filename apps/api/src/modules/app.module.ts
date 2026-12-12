@@ -33,7 +33,9 @@ import { CoreModule } from './core';
 import { InstanceModule } from './instance/instance.module';
 import { McpModule } from './mcp/mcp.module';
 import { MessagesModule } from './messages/messages.module';
+import { MigrationHelpModule } from './migration-help/migration-help.module';
 import { MigrationModule } from './migration/migration.module';
+import { MonitoringModule } from './monitoring/monitoring.module';
 import { NotificationModule } from './notification';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProvidersSyncModule } from './providers-sync/providers-sync.module';
@@ -63,6 +65,7 @@ import { WorldModule } from './world/world.module';
     AuthModule,
     CoreModule,
     CoachSearchModule,
+    MigrationHelpModule,
     InstanceModule,
     AdminModule,
     AgentModule,
@@ -75,6 +78,7 @@ import { WorldModule } from './world/world.module';
     QuestionnaireModule,
     EventEmitterModule.forRoot(),
     NotificationModule,
+    MonitoringModule,
     ProvidersSyncModule,
     QueueModule,
     SeoPlanModule,

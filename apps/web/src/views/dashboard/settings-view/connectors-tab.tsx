@@ -57,6 +57,7 @@ import {
 } from '@openathlete/shared';
 
 import { CalendarFeedSection } from './calendar-feed-section';
+import { ConnectorRequestSection } from './connector-request-section';
 import { DuplicateActivitiesSection } from './duplicate-activities-section';
 import { GarminPersonalSection } from './garmin-personal-section';
 import {
@@ -484,6 +485,8 @@ export function ConnectorsTab() {
           })}
         </SettingsPanel>
       )}
+
+      <ConnectorRequestSection />
 
       {roles?.includes('ATHLETE') && (
         <SettingsSection
