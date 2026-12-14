@@ -18,6 +18,7 @@ import {
 import { CorosRegionDialog } from '@/components/connectors/coros-region-dialog';
 import { ImportFitDialog } from '@/components/import-fit-dialog/import-fit-dialog';
 import { ImportIcsPlanDialog } from '@/components/import-ics-plan-dialog/import-ics-plan-dialog';
+import { MultiSportSelector } from '@/components/training-zone-editor/multi-sport-selector';
 import { Button } from '@/components/ui/button';
 import {
   Collapsible,
@@ -52,6 +53,7 @@ import { toast } from 'sonner';
 import {
   ConnectorProvider,
   ProviderPreferencesDto,
+  SPORT_TYPE,
   getProviderSyncCapabilities,
   isFullImportInProgress,
 } from '@openathlete/shared';
@@ -251,6 +253,21 @@ export function ConnectorsTab() {
     });
   };
 
+  const handleExcludedSportsChange = (
+    provider: ConnectorProvider,
+    excludedSports: SPORT_TYPE[],
+  ) => {
+    posthog?.capture(AnalyticsEvent.provider_sync_preference_changed, {
+      provider,
+      preference: 'excludedSports',
+      excluded_count: excludedSports.length,
+    });
+    updatePreferencesMutation.mutate({
+      provider,
+      payload: { excludedSports },
+    });
+  };
+
   return (
     <div className="space-y-8">
       {instance?.garminPersonalApi && <GarminPersonalSection />}
@@ -407,6 +424,43 @@ export function ConnectorsTab() {
                       </SettingsRow>
                     );
                   })}
+                  {capabilities.importActivities && (
+                    <SettingsRow
+                      stacked
+                      title={m.import_sport_filter_label()}
+                      description={
+                        <>
+                          {m.import_sport_filter_description({
+                            provider: connectorProviderLabelMap[provider],
+                          })}
+                          {(providerDetails.excludedSports.length > 0 ||
+                            providerDetails.skippedBySportFilter > 0) &&
+                            ` ${m.import_sport_filter_summary({
+                              imported: String(
+                                providerDetails.importedActivities,
+                              ),
+                              skipped: String(
+                                providerDetails.skippedBySportFilter,
+                              ),
+                            })}`}
+                        </>
+                      }
+                    >
+                      <div className="w-full sm:max-w-sm">
+                        <MultiSportSelector
+                          aria-label={`${connectorProviderLabelMap[provider]} ${m.import_sport_filter_label()}`}
+                          value={providerDetails.excludedSports}
+                          onChange={(excludedSports) =>
+                            handleExcludedSportsChange(provider, excludedSports)
+                          }
+                          selectAll={false}
+                          icons
+                          placeholder={m.import_sport_filter_none()}
+                          disabled={!providerDetails.importActivitiesEnabled}
+                        />
+                      </div>
+                    </SettingsRow>
+                  )}
                   {capabilities.writeActivityDescription && (
                     <StravaActivityDescriptionRows
                       account={providerDetails}

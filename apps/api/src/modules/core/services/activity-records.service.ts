@@ -9,12 +9,14 @@ import { computeRecords } from '../helpers/record';
 import { isPlausibleRecord } from '../helpers/record-plausibility';
 
 /**
- * Bump when computeRecords changes: activities computed with an older
- * version are recomputed in the background (RecordsBackfillService).
+ * Bump when computeRecords or its plausibility filter changes: activities
+ * computed with an older version are recomputed in the background
+ * (RecordsBackfillService).
  */
-// Selfhost: 10. This instance computed 5 to 9 with earlier climbing speed
-// and grade-adjusted pace rules; main's own bumps start from 3
-export const RECORDS_VERSION = 10;
+// Selfhost: 11. This instance computed 5 to 10 with earlier climbing speed,
+// grade-adjusted pace and recorded distance rules; main's own bumps start
+// from 3 (main is at 6: virtual rides and GPS-free distance records)
+export const RECORDS_VERSION = 11;
 
 @Injectable()
 export class ActivityRecordsService {

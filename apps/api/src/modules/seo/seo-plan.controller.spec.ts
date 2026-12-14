@@ -8,6 +8,9 @@ import { TrainingPlanService } from '../core/services/training-plan.service';
 import { SeoPlanController } from './seo-plan.controller';
 import { SeoPlanService } from './seo-plan.service';
 
+// The training plan service pulls in the FIT SDK, which Jest cannot load
+jest.mock('@garmin/fitsdk', () => ({}));
+
 const COACHED = 11;
 const STRANGER = 99;
 const user = {

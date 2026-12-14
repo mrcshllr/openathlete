@@ -33,6 +33,7 @@ import {
 } from '@/components/records/records-side-cards';
 import { RecordsSummary } from '@/components/records/records-summary';
 import { RecordsYearsTable } from '@/components/records/records-years-table';
+import { SimulatedRecordsLabel } from '@/components/records/simulated-records-label';
 import { TrainingPacesCard } from '@/components/records/training-paces-card';
 import { TrainingZonesCard } from '@/components/records/training-zones-card';
 import { useDismissedSuspects } from '@/components/records/use-dismissed-suspects';
@@ -243,12 +244,15 @@ export function RecordsView({ athleteId }: P) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle desktopOnly>{pageTitle}</PageTitle>
         {sports && sports.length > 0 && (
-          <SportSelect
-            selected={sport}
-            onChange={setChosenSport}
-            sports={sports}
-            allowAll={false}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <SimulatedRecordsLabel sport={sport} />
+            <SportSelect
+              selected={sport}
+              onChange={setChosenSport}
+              sports={sports}
+              allowAll={false}
+            />
+          </div>
         )}
       </div>
       {isLoading ? (

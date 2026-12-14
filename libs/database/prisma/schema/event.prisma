@@ -33,10 +33,10 @@ model Event {
   seriesId      String?      @map("series_id")
   /// Shared by the sessions a coach planned for several athletes at once,
   /// to undo the whole operation
-  batchId   String?   @map("batch_id")
+  batchId       String?      @map("batch_id")
   /// When the athlete or coach changed a session that came from a training
   /// plan: moving or updating the plan leaves it as they made it
-  planModifiedAt DateTime? @map("plan_modified_at")
+  planModifiedAt DateTime?    @map("plan_modified_at")
   /// The club session this occurrence comes from; the club creates and
   /// removes these events
   clubSession   ClubSession? @relation(fields: [clubSessionId], references: [clubSessionId], onDelete: SetNull)
@@ -49,19 +49,19 @@ model Event {
 
   // relationships
   activityChatNotices ActivityChatNotice[]
-  training       EventTraining?
-  competition    EventCompetition?
-  note           EventNote?
-  questionnaire  EventQuestionnaire?
-  activity       EventActivity?
-  athlete        Athlete?          @relation(fields: [athleteId], references: [athleteId])
-  athleteId      Int?              @map("athlete_id")
-  templates      EventTemplate[]
-  trainingWeek   TrainingWeek?     @relation(fields: [trainingWeekId], references: [trainingWeekId])
-  trainingWeekId Int?              @map("training_week_id")
+  training            EventTraining?
+  competition         EventCompetition?
+  note                EventNote?
+  questionnaire       EventQuestionnaire?
+  activity            EventActivity?
+  athlete             Athlete?             @relation(fields: [athleteId], references: [athleteId])
+  athleteId           Int?                 @map("athlete_id")
+  templates           EventTemplate[]
+  trainingWeek        TrainingWeek?        @relation(fields: [trainingWeekId], references: [trainingWeekId])
+  trainingWeekId      Int?                 @map("training_week_id")
   /// The applied plan the session came from, to move or remove it whole
-  trainingPlan   TrainingPlan?     @relation(fields: [trainingPlanId], references: [trainingPlanId], onDelete: SetNull)
-  trainingPlanId Int?              @map("training_plan_id")
+  trainingPlan        TrainingPlan?        @relation(fields: [trainingPlanId], references: [trainingPlanId], onDelete: SetNull)
+  trainingPlanId      Int?                 @map("training_plan_id")
 
   // timestamps
   createdAt DateTime @default(now()) @map("created_at")
