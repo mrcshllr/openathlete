@@ -1,6 +1,8 @@
 import { ProviderOAuthController } from './provider-oauth.controller';
 
-// The provider services load ESM-only SDKs
+// The provider services load ESM-only SDKs, and so does the FIT parser the
+// controller now reaches through the scheduler
+jest.mock('@garmin/fitsdk', () => ({}));
 jest.mock('../providers', () => ({
   CorosProviderService: class {},
   SuuntoProviderService: class {},

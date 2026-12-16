@@ -74,6 +74,7 @@ export * from './strength';
 export * from './questionnaire';
 export * from './critical-model';
 export * from './capacity-profile';
+export * from './browser-noise';
 export * from './fueling';
 export * from './race-conditions';
 export * from './race-plan';

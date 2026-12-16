@@ -1282,6 +1282,9 @@
   "not_connected": "Niet verbonden",
   "connected": "Verbonden",
   "provider_account_connected": "Je {provider}-account is verbonden. Activiteiten worden automatisch geïmporteerd en workouts geëxporteerd.",
+  "garmin_reconnect_text": "Garmin heeft OpenAthlete goedgekeurd voor productie. Koppel Garmin Connect opnieuw om je activiteiten en trainingen gesynchroniseerd te houden: het kost een minuut en er gaat niets verloren.",
+  "garmin_reconnect_text_until": "Garmin heeft OpenAthlete goedgekeurd voor productie. Koppel Garmin Connect vóór {date} opnieuw om je activiteiten en trainingen gesynchroniseerd te houden: het kost een minuut en er gaat niets verloren.",
+  "garmin_reconnect_cta": "Garmin Connect opnieuw koppelen",
   "connect_provider_account": "Verbind je {provider}-account om activiteiten te synchroniseren en workouts te exporteren.",
   "connect": "Verbinden",
   "disconnect": "Verbinding verbreken",
@@ -4925,5 +4928,6 @@
   "whats_new_coach_dashboard_title": "Een coachdashboard voor dertig atleten en meer",
   "whats_new_coach_dashboard_body": "Eén regel per atleet met gedane trainingen, volume, vorm en wat jouw aandacht vraagt, groepen om te filteren en meldingen wanneer een waarde een drempel passeert.",
   "whats_new_strength_title": "Krachttrainingen, met een speler op volledig scherm",
-  "whats_new_strength_body": "Stel krachttrainingen samen uit een bibliotheek met getekende oefeningen, met sets, herhalingen en gewichten. Volg ze oefening per oefening in de speler; wat je deed wordt vastgelegd."
+  "whats_new_strength_body": "Stel krachttrainingen samen uit een bibliotheek met getekende oefeningen, met sets, herhalingen en gewichten. Volg ze oefening per oefening in de speler; wat je deed wordt vastgelegd.",
+  "athlete_calendar_of": "Agenda van {firstName} {lastName}"
 }

@@ -1282,6 +1282,9 @@
   "not_connected": "Nie połączono",
   "connected": "Połączono",
   "provider_account_connected": "Twoje konto {provider} jest połączone. Aktywności będą importowane automatycznie, a treningi eksportowane.",
+  "garmin_reconnect_text": "Garmin zatwierdził OpenAthlete do działania produkcyjnego. Połącz Garmin Connect ponownie, aby aktywności i treningi nadal się synchronizowały: zajmie to minutę i nic nie przepadnie.",
+  "garmin_reconnect_text_until": "Garmin zatwierdził OpenAthlete do działania produkcyjnego. Połącz Garmin Connect ponownie do {date}, aby aktywności i treningi nadal się synchronizowały: zajmie to minutę i nic nie przepadnie.",
+  "garmin_reconnect_cta": "Połącz ponownie Garmin Connect",
   "connect_provider_account": "Połącz swoje konto {provider}, aby synchronizować aktywności i eksportować treningi.",
   "connect": "Połącz",
   "disconnect": "Rozłącz",
@@ -4925,5 +4928,6 @@
   "whats_new_coach_dashboard_title": "Panel trenera dla trzydziestu i więcej zawodników",
   "whats_new_coach_dashboard_body": "Jeden wiersz na zawodnika: wykonane treningi, objętość, forma i to, co wymaga Twojej uwagi, grupy do filtrowania oraz alerty, gdy wskaźnik przekroczy próg.",
   "whats_new_strength_title": "Treningi siłowe z odtwarzaczem na pełnym ekranie",
-  "whats_new_strength_body": "Układaj treningi siłowe z biblioteki ilustrowanych ćwiczeń, z seriami, powtórzeniami i obciążeniami. Wykonuj je ćwiczenie po ćwiczeniu w odtwarzaczu; to, co zrobisz, zostaje zapisane."
+  "whats_new_strength_body": "Układaj treningi siłowe z biblioteki ilustrowanych ćwiczeń, z seriami, powtórzeniami i obciążeniami. Wykonuj je ćwiczenie po ćwiczeniu w odtwarzaczu; to, co zrobisz, zostaje zapisane.",
+  "athlete_calendar_of": "Kalendarz: {firstName} {lastName}"
 }

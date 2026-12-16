@@ -43,7 +43,7 @@ function formatConversationCount(count: number) {
   return `${count} ${label}`;
 }
 
-export function MessagesPage() {
+function MessagesContent() {
   const posthog = usePostHog();
   const [filter, setFilter] = useState<ThreadFilter>('all');
   const [newThreadDialogOpen, setNewThreadDialogOpen] = useState(false);
@@ -568,5 +568,14 @@ function NoConversation({
         {m.chatbot_new_conversation()}
       </Button>
     </div>
+  );
+}
+
+export function MessagesPage() {
+  return (
+    <>
+      <title>{m.messages()}</title>
+      <MessagesContent />
+    </>
   );
 }
