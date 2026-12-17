@@ -120,7 +120,7 @@ describe('StripeService', () => {
     type Params = {
       locale?: string;
       custom_text?: { submit?: { message: string } };
-      subscription_data?: { trial_end?: number };
+      subscription_data?: { trial_end?: number; trial_period_days?: number };
     };
     const params = (create: jest.SpyInstance) =>
       create.mock.calls[0][0] as Params;
@@ -163,7 +163,7 @@ describe('StripeService', () => {
       );
     });
 
-    it('starts a Coach plan bought during the trial when the trial ends', async () => {
+    it('charges a Coach plan with days without a charge only when they end', async () => {
       const { stripe, create } = ready();
       const endsAt = new Date('2027-12-27T09:30:00Z');
       await stripe.createCheckoutSession(
@@ -181,10 +181,29 @@ describe('StripeService', () => {
         Math.floor(endsAt.getTime() / 1000),
       );
       expect(params(create).custom_text?.submit?.message).toMatch(
-        /^Votre essai continue : rien n'est prélevé avant le 27 décembre 2027\. Coach : jusqu'à 15 athlètes/,
+        /^Rien n'est prélevé avant le 27 décembre 2027\. Coach : jusqu'à 15 athlètes/,
       );
       // A reopened copy would keep this end date once it is past
       expect(params(create)).not.toHaveProperty('after_expiration');
+    });
+
+    it('gives the full free period in days, so that Stripe tells 30 and not 29', async () => {
+      const { stripe, create } = ready();
+      await stripe.createCheckoutSession(
+        'cus_1',
+        BillingInterval.YEAR,
+        12000,
+        'https://ok',
+        'https://ko',
+        {},
+        'FR',
+        Offer.COACH,
+        new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      );
+      expect(params(create).subscription_data).toMatchObject({
+        trial_period_days: 30,
+      });
+      expect(params(create).subscription_data?.trial_end).toBeUndefined();
     });
 
     it('charges at once without a trial to keep', async () => {

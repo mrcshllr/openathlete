@@ -217,6 +217,7 @@ export const routes = {
   metric: {
     getMetrics: '/metric',
     getLatestMetrics: '/metric/latest',
+    heartRateSuggestion: '/metric/heart-rate-suggestion',
     getMetricHistory: (type: string) => `/metric/history/${type}`,
     calculateMetric: (type: string) => `/metric/calculate/${type}`,
     createMetric: '/metric',
@@ -465,7 +466,6 @@ export const routes = {
     badge: '/subscription/badge',
     badges: '/subscription/badges',
     checkout: '/subscription/checkout',
-    coachTrial: '/subscription/coach-trial',
     coachTrialSeen: '/subscription/coach-trial/seen',
     cancel: '/subscription/cancel',
     resume: '/subscription/resume',

@@ -14,6 +14,7 @@ import {
   ApiEnvSchemaType,
   BillingInterval,
   CLUB_PLAN_PRICE_CENTS,
+  COACH_TRIAL_DAYS,
   EmailLanguage,
   ONCE_PAYMENT_MONTHS,
   Offer,
@@ -290,8 +291,9 @@ export class StripeService implements OnApplicationBootstrap {
   /**
    * Create a checkout session for an offer: a subscription, or for
    * Supporter a one-time payment that buys ONCE_PAYMENT_MONTHS and never
-   * renews. Stripe runs no trial of its own: the Coach trial needs no
-   * card, and a plan paid during it only keeps its end (`trialEndsAt`).
+   * renews. A Coach plan may start with days without a charge
+   * (`trialEndsAt`, see coachPlanChargedFrom): Stripe asks for the card and
+   * waits.
    */
   async createCheckoutSession(
     customerId: string,
@@ -302,10 +304,7 @@ export class StripeService implements OnApplicationBootstrap {
     tracking: CheckoutTracking = {},
     language: EmailLanguage = 'EN',
     offer: WebOffer = Offer.SUPPORTER,
-    /**
-     * The end of a running Coach trial: a Coach plan taken during it
-     * starts charging then, so paying early never shortens the trial
-     */
+    /** The day a Coach plan starts charging, when not at once */
     trialEndsAt?: Date,
     /** For a one-time payment: the day the support will end once paid */
     onceEndsAt?: Date,
@@ -410,9 +409,16 @@ export class StripeService implements OnApplicationBootstrap {
       subscription_data: {
         metadata: { ...accepted, ...origin },
         // Stripe asks for the card now and charges nothing before then
-        ...(coachTrial && {
-          trial_end: Math.floor(coachTrial.getTime() / 1000),
-        }),
+        // A full free period is given in days: from an end date Stripe
+        // counts the whole days left and tells "29 days free" for 30
+        ...(coachTrial &&
+          (Math.abs(
+            coachTrial.getTime() -
+              Date.now() -
+              COACH_TRIAL_DAYS * 24 * 60 * 60 * 1000,
+          ) < 60_000
+            ? { trial_period_days: COACH_TRIAL_DAYS }
+            : { trial_end: Math.floor(coachTrial.getTime() / 1000) })),
       },
     });
   }

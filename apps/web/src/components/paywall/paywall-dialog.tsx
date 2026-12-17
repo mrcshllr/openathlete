@@ -18,7 +18,6 @@ import {
   Offer,
 } from '@openathlete/shared';
 
-import { CoachTrialButton } from '../coach/coach-trial';
 import { FEATURE_TEXTS } from '../supporter-perks/feature-texts';
 import { formatFeatureDay } from '../supporter-perks/format-feature-day';
 import { SupporterGoal } from '../supporter/supporter-goal';
@@ -71,7 +70,8 @@ export function PaywallDialog({
   const featureKey = reason === 'feature' ? (feature ?? null) : null;
   const featureState = useFeature(featureKey ?? Feature.LAB);
   // Coaching beyond the free limit and the coach tools are the Coach
-  // plans'. A coach tool still in Supporter early access is Supporter's
+  // plans', new tools included: the API says 'early-access' only to a
+  // Supporter who has the tool, or from a server older than this app
   const forCoach =
     reason === 'athlete-limit' ||
     (featureKey !== null &&
@@ -170,25 +170,23 @@ export function PaywallDialog({
           </DialogHeader>
         )}
 
-        {(reason === 'support' || (featureKey && !forCoach)) && (
-          <SupporterGoal />
-        )}
+        {reason === 'support' && <SupporterGoal />}
 
         {forCoach ? (
-          <>
-            <CoachTrialButton source={analyticsSource} />
-            <CoachOffer
-              analyticsSource={analyticsSource}
-              feature={featureKey ?? undefined}
-              onNavigate={() => onOpenChange(false)}
-            />
-          </>
+          <CoachOffer
+            analyticsSource={analyticsSource}
+            feature={featureKey ?? undefined}
+            onNavigate={() => onOpenChange(false)}
+          />
         ) : (
           <SupporterOffer
             analyticsSource={analyticsSource}
             feature={featureKey ?? undefined}
           />
         )}
+
+        {/* After the price and the button: who funds it, not before */}
+        {featureKey && !forCoach && <SupporterGoal />}
 
         {isAIReason && (
           <Button
@@ -200,6 +198,16 @@ export function PaywallDialog({
             }}
           >
             {m.paywall_ai_own_key()}
+          </Button>
+        )}
+        {featureKey && !forCoach && (
+          <Button
+            variant="ghost"
+            className="h-11"
+            data-paywall-later
+            onClick={() => onOpenChange(false)}
+          >
+            {m.supporter_nudge_later()}
           </Button>
         )}
       </DialogContent>
