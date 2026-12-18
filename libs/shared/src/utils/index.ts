@@ -80,3 +80,7 @@ export * from './race-conditions';
 export * from './race-plan';
 export * from './race-review';
 export * from './monitoring';
+export * from './zone-colors';
+export * from './zone-models';
+export * from './threshold-zones';
+export * from './heart-rate-percentages';

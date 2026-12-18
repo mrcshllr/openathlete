@@ -222,6 +222,7 @@ export const routes = {
     calculateMetric: (type: string) => `/metric/calculate/${type}`,
     createMetric: '/metric',
     importAppleHealth: '/metric/apple-health',
+    sleepNight: '/sleep-night',
     updateMetric: (metricId: number) => `/metric/${metricId}`,
     deleteMetric: (metricId: number) => `/metric/${metricId}`,
   },
@@ -259,6 +260,8 @@ export const routes = {
     getSentAthleteInvitations: '/athlete/invitations/athletes/sent',
     cancelAthleteInvitation: (invitationId: number) =>
       `/athlete/invitations/athletes/${invitationId}`,
+    resendAthleteInvitation: (invitationId: number) =>
+      `/athlete/invitations/athletes/${invitationId}/resend`,
     getSentCoachInvitations: '/athlete/invitations/coaches/sent',
     cancelCoachInvitation: (invitationId: number) =>
       `/athlete/invitations/coaches/${invitationId}`,
@@ -319,6 +322,8 @@ export const routes = {
     calendarExport: (athleteId: number) =>
       `/coach/athletes/${athleteId}/calendar-export`,
     demoAthlete: '/coach/demo-athlete',
+    connectReminder: (athleteId: number) =>
+      `/coach/athletes/${athleteId}/connect-reminder`,
     gettingStarted: '/coach/getting-started',
     gettingStartedSkip: '/coach/getting-started/skip',
     staffReport: (week?: string) =>
