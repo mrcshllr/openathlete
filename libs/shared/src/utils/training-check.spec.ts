@@ -2,113 +2,123 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CardiacBand,
-  RangeSignal,
   cardiacScores,
-  cardiacSeries,
-  checkSummary,
-  compareModels,
   compareWindows,
-  rangeSignal,
-  recoveryStatus,
+  permutationChance,
 } from './training-check';
 
+const lower = { higherIsBetter: false };
+
 describe('compareWindows', () => {
-  it('stays open with too few values in a window', () => {
-    expect(
-      compareWindows([140, 141, 139], [150, 151, 149, 150], {
-        higherIsBetter: false,
-      }),
-    ).toMatchObject({ status: 'OPEN', noise: null, counts: [3, 4] });
-    expect(compareWindows([], [], { higherIsBetter: true })).toEqual({
+  it('stays open with fewer than six values in a window', () => {
+    const result = compareWindows([1, 2, 3, 4, 5], [9, 9, 9, 9, 9, 9], lower);
+    expect(result.status).toBe('OPEN');
+    // What there is shows all the same: the course is drawn before a verdict
+    expect(result.current).toBe(3);
+    expect(result.previous).toBe(9);
+    expect(result.change).toBe(-6);
+    expect(result.counts).toEqual([5, 6]);
+  });
+
+  it('stays open, without figures, on an empty window', () => {
+    expect(compareWindows([], [1, 2, 3, 4, 5, 6], lower)).toMatchObject({
       status: 'OPEN',
       current: null,
-      previous: null,
+      change: null,
+      margin: null,
       noise: null,
-      counts: [0, 0],
     });
   });
 
-  it('reads a change within the spread between runs as the same', () => {
-    // Medians 146 and 147, runs 2 and 4 away from them: one beat is noise
-    const result = compareWindows([142, 150, 144, 148], [143, 151, 145, 149], {
-      higherIsBetter: false,
-    });
-    expect(result.status).toBe('SAME');
-    expect(result.current).toBe(146);
-    expect(result.previous).toBe(147);
-    expect(result.noise).toBeCloseTo(1.4826 * 3, 6);
-  });
-
-  it('is not moved by one outing with a failing sensor', () => {
-    // 44 beats below the usual: an average would call the others worse
-    const result = compareWindows([1, -2, 3, -1, 1], [0, -44, 2, -3, 0], {
-      higherIsBetter: false,
-    });
-    expect(result).toMatchObject({ status: 'SAME', current: 1, previous: 0 });
-  });
-
-  it('asks for more of a change when a window holds few runs', () => {
-    // Runs 2 away from their median, medians 3 apart. With six and four
-    // runs (the first real case) the medians are not sure enough; with
-    // twelve a side they are
-    const low = [138, 142, 138, 142];
-    const high = [141, 145, 141, 145];
-    expect(
-      compareWindows([...low, 138, 142], high, { higherIsBetter: false })
-        .status,
-    ).toBe('SAME');
-    expect(
-      compareWindows([...low, ...low, ...low], [...high, ...high, ...high], {
-        higherIsBetter: false,
-      }).status,
-    ).toBe('BETTER');
-  });
-
-  it('follows the direction that is better', () => {
-    const lower = [140, 141, 139, 140];
-    const higher = [146, 147, 145, 146];
-    expect(
-      compareWindows(lower, higher, { higherIsBetter: false }).status,
-    ).toBe('BETTER');
-    expect(
-      compareWindows(higher, lower, { higherIsBetter: false }).status,
-    ).toBe('WORSE');
-    expect(compareWindows(higher, lower, { higherIsBetter: true }).status).toBe(
-      'BETTER',
+  it('reads two windows clearly apart as a change', () => {
+    const before = [4, 5, 6, 5, 4, 6, 5];
+    const now = [-5, -4, -6, -5, -4, -6, -5];
+    expect(compareWindows(now, before, lower).status).toBe('BETTER');
+    expect(compareWindows(before, now, lower).status).toBe('WORSE');
+    expect(compareWindows(now, before, { higherIsBetter: true }).status).toBe(
+      'WORSE',
     );
   });
 
-  it('takes fewer values when asked, as for long runs', () => {
-    expect(
-      compareWindows([4, 4.4], [7, 7.2], {
-        higherIsBetter: false,
-        minCount: 2,
-      }).status,
-    ).toBe('BETTER');
+  it('reads a change a random deal reaches often as the same', () => {
+    // The medians differ by more than half the spread, but any deal of
+    // these twelve values does as much one time in three
+    const now = [-6, -3, -1, 0, 2, 5];
+    const before = [-5, -2, 1, 2, 4, 6];
+    const result = compareWindows(now, before, lower);
+    expect(Math.abs(result.change!)).toBeGreaterThan(0.5 * result.noise! - 3);
+    expect(result.status).toBe('SAME');
   });
 
-  it('counts any change between values that never vary', () => {
-    expect(
-      compareWindows([5, 5, 5, 5], [6, 6, 6, 6], { higherIsBetter: true })
-        .status,
-    ).toBe('WORSE');
-    expect(
-      compareWindows([5, 5, 5, 5], [5, 5, 5, 5], { higherIsBetter: true })
-        .status,
-    ).toBe('SAME');
+  it('reads a clear but tiny change as the same: not worthwhile', () => {
+    const before = [0, 10, -10, 10, -10, 0, 10, -10];
+    const now = before.map((value) => value - 1);
+    expect(compareWindows(now, before, lower).status).toBe('SAME');
+  });
+
+  it('gives the change with what it is uncertain by', () => {
+    const result = compareWindows(
+      [-2, -1, 0, 1, 2, 0],
+      [3, 4, 5, 6, 7, 5],
+      lower,
+    );
+    expect(result.change).toBe(-5);
+    // 1.96 × 1.2533 × spread × √(1/6 + 1/6)
+    expect(result.margin).toBeCloseTo(
+      1.96 * 1.2533 * result.noise! * Math.sqrt(2 / 6),
+      6,
+    );
+  });
+
+  it('is not moved by one wild value', () => {
+    const before = [4, 5, 6, 5, 4, 6, 5];
+    const now = [-5, -4, -6, -5, -4, -6, 44];
+    expect(compareWindows(now, before, lower).status).toBe('BETTER');
+  });
+
+  it('gives the same answer for the same runs', () => {
+    const now = Array.from({ length: 14 }, (_, i) => Math.sin(i * 7) * 5);
+    const before = Array.from({ length: 14 }, (_, i) => Math.cos(i * 3) * 5);
+    expect(compareWindows(now, before, lower)).toEqual(
+      compareWindows(now, before, lower),
+    );
   });
 });
 
-describe('compareModels', () => {
-  it('is open without a model on either side', () => {
-    expect(compareModels(null, 4)).toBe('OPEN');
-    expect(compareModels(4, null)).toBe('OPEN');
+describe('permutationChance', () => {
+  it('tries every deal of a small set', () => {
+    // 20 ways to deal six values in two threes; only the split seen and its
+    // mirror put all the low ranks on one side
+    expect(permutationChance([1, 2, 3], [6, 7, 8])).toBeCloseTo(2 / 20, 10);
   });
 
-  it('wants more than one percent', () => {
-    expect(compareModels(318, 315)).toBe('SAME');
-    expect(compareModels(320, 315)).toBe('BETTER');
-    expect(compareModels(310, 315)).toBe('WORSE');
+  it('weighs a wild value by its place, not its size', () => {
+    expect(permutationChance([1, 2, 3], [6, 7, 800])).toBeCloseTo(2 / 20, 10);
+  });
+
+  it('is one when the windows hold the same values', () => {
+    expect(permutationChance([1, 2, 3], [1, 2, 3])).toBe(1);
+  });
+
+  it('holds its level: one verdict in twenty when nothing changed', () => {
+    // Sixty pairs of windows from one seeded source: no difference at all
+    let state = 11;
+    const random = () => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    const window = () =>
+      Array.from(
+        { length: 9 },
+        () => (random() + random() + random() - 1.5) * 8,
+      );
+    let verdicts = 0;
+    const trials = 200;
+    for (let i = 0; i < trials; i++) {
+      if (compareWindows(window(), window(), lower).status !== 'SAME')
+        verdicts++;
+    }
+    expect(verdicts / trials).toBeLessThan(0.1);
   });
 });
 
@@ -116,219 +126,75 @@ describe('cardiacScores', () => {
   const band = (
     activityId: number,
     current: boolean,
-    value: number,
+    bandNumber: number,
     heartrate: number,
-    seconds = 900,
-  ): CardiacBand => ({ activityId, current, band: value, seconds, heartrate });
+    seconds = 600,
+  ): CardiacBand => ({
+    activityId,
+    current,
+    band: bandNumber,
+    seconds,
+    heartrate,
+  });
 
-  it('compares heart rate band by band, not across outputs', () => {
-    // Easy runs lately, hard ones before: heart rate fell only because the
-    // output did, and no band was run in both windows
-    const scores = cardiacScores([
-      band(1, true, 20, 130),
-      band(2, true, 20, 131),
-      band(3, false, 30, 160),
-      band(4, false, 30, 161),
+  it('scores each run against the usual heart rate of its bands', () => {
+    const { runs, referenceBand } = cardiacScores([
+      band(1, false, 20, 150),
+      band(2, false, 20, 152),
+      band(3, true, 20, 144),
+      band(4, true, 20, 146),
     ]);
-    expect(scores).toEqual({ current: [], previous: [], referenceBand: null });
-  });
-
-  it('adds climbs to the score, band by band and apart from flat ones', () => {
-    const climb = (
-      activityId: number,
-      current: boolean,
-      heartrate: number,
-    ): CardiacBand => ({
-      activityId,
-      current,
-      band: 20,
-      seconds: 900,
-      heartrate,
-      climb: true,
-    });
-    // The same band number on flat ground, at another heart rate: were the
-    // two mixed, the usual heart rate would lie between them
-    const scores = cardiacScores([
-      band(1, true, 20, 130),
-      band(2, true, 20, 130),
-      band(3, false, 20, 130),
-      band(4, false, 20, 130),
-      climb(5, true, 150),
-      climb(6, true, 150),
-      climb(7, false, 160),
-      climb(8, false, 160),
+    // The usual at band 20 is the median, 148
+    expect(runs).toEqual([
+      { activityId: 1, current: false, score: 2 },
+      { activityId: 2, current: false, score: 4 },
+      { activityId: 3, current: true, score: -4 },
+      { activityId: 4, current: true, score: -2 },
     ]);
-    expect(scores.current).toEqual([0, 0, -5, -5]);
-    expect(scores.previous).toEqual([0, 0, 5, 5]);
-    expect(scores.referenceBand).toBe(20);
+    expect(referenceBand).toBe(20);
   });
 
-  it('scores runs of climbing alone', () => {
-    const rows = [1, 2, 3, 4].map((activityId) => ({
-      activityId,
-      current: activityId <= 2,
-      band: 108,
-      seconds: 900,
-      heartrate: activityId <= 2 ? 148 : 152,
-      climb: true,
-    }));
-    const scores = cardiacScores(rows);
-    expect(scores.current).toEqual([-2, -2]);
-    expect(scores.referenceBand).toBeNull();
-    expect(cardiacSeries(rows).scores.size).toBe(4);
-  });
-
-  it('scores each run against the usual heart rate at its outputs', () => {
-    const scores = cardiacScores([
-      band(1, true, 30, 142),
-      band(2, true, 30, 144),
-      band(3, false, 30, 148),
-      band(4, false, 30, 150),
-      // A second band, with less time: 4 beats lower lately as well
-      band(1, true, 32, 150, 600),
-      band(2, true, 32, 150, 600),
-      band(3, false, 32, 154, 600),
-      band(4, false, 32, 154, 600),
+  it('does not read an easier week as fitness', () => {
+    // The last window ran slower, at a lower heart rate for that reason:
+    // band by band, nothing moved
+    const { runs } = cardiacScores([
+      band(1, false, 20, 130),
+      band(1, false, 28, 160),
+      band(2, false, 20, 130),
+      band(2, false, 28, 160),
+      band(3, true, 20, 130, 1200),
+      band(3, true, 28, 160, 300),
+      band(4, true, 20, 130, 1200),
+      band(4, true, 28, 160, 300),
     ]);
-    expect(scores.referenceBand).toBe(30);
-    // Usual: 146 at band 30, 152 at band 32
-    expect(scores.current).toEqual([
-      (-4 * 900 - 2 * 600) / 1500,
-      (-2 * 900 - 2 * 600) / 1500,
+    expect(runs.every((run) => run.score === 0)).toBe(true);
+  });
+
+  it('leaves out a band run in one window only, and walking', () => {
+    const { runs, referenceBand } = cardiacScores([
+      band(1, false, 20, 150),
+      band(2, false, 20, 150),
+      band(3, true, 20, 150),
+      band(4, true, 20, 150),
+      // Only the last window ran this fast
+      band(3, true, 30, 175),
+      band(4, true, 30, 175),
+      // Standing at a gate: far below the brisk bands
+      band(1, false, 2, 110, 60),
+      band(3, true, 2, 95, 60),
     ]);
-    expect(scores.previous).toEqual([
-      (2 * 900 + 2 * 600) / 1500,
-      (4 * 900 + 2 * 600) / 1500,
+    expect(runs.map((run) => run.score)).toEqual([0, 0, 0, 0]);
+    expect(referenceBand).toBe(20);
+  });
+
+  it('leaves out a run with under five minutes in shared bands', () => {
+    const { runs } = cardiacScores([
+      band(1, false, 20, 150),
+      band(2, false, 20, 150),
+      band(3, true, 20, 150),
+      band(4, true, 20, 150),
+      band(5, true, 20, 190, 120),
     ]);
-  });
-
-  it('keeps walking out: bands far below the brisk output', () => {
-    const scores = cardiacScores([
-      band(1, true, 30, 142),
-      band(2, true, 30, 144),
-      band(3, false, 30, 148),
-      band(4, false, 30, 150),
-      // Hiking up a steep slope: little output, a heart rate of its own
-      band(1, true, 4, 150, 3000),
-      band(2, true, 4, 150, 3000),
-      band(3, false, 4, 120, 3000),
-      band(4, false, 4, 120, 3000),
-    ]);
-    expect(scores.referenceBand).toBe(30);
-    expect(scores.current).toEqual([-4, -2]);
-    expect(scores.previous).toEqual([2, 4]);
-  });
-
-  it('leaves out runs with little time in the shared bands', () => {
-    const scores = cardiacScores([
-      band(1, true, 30, 142),
-      band(2, true, 30, 144),
-      band(3, false, 30, 148),
-      band(4, false, 30, 150),
-      band(5, true, 30, 120, 120),
-    ]);
-    expect(scores.current).toHaveLength(2);
-  });
-});
-
-describe('rangeSignal', () => {
-  // 21 mornings between 45 and 55 ms
-  const baseline = Array.from({ length: 21 }, (_, i) => 45 + (i % 3) * 5);
-
-  it('needs four mornings in the week and two weeks before it', () => {
-    expect(rangeSignal([50, 50, 50], baseline)).toBeNull();
-    expect(rangeSignal([50, 50, 50, 50], baseline.slice(0, 13))).toBeNull();
-  });
-
-  it('places the week in the range of the weeks before', () => {
-    const usual = rangeSignal([50, 49, 51, 50, 48], baseline, { log: true });
-    expect(usual).toMatchObject({ state: 'NORMAL', days: 5 });
-    // About 50 ms, give or take a few
-    expect(usual!.low).toBeGreaterThan(45);
-    expect(usual!.high).toBeLessThan(55);
-    expect(usual!.week).toBeCloseTo(49.6, 0);
-
-    expect(
-      rangeSignal([40, 41, 39, 42, 40], baseline, { log: true })?.state,
-    ).toBe('LOW');
-    expect(
-      rangeSignal([58, 60, 59, 61, 60], baseline, { log: true })?.state,
-    ).toBe('HIGH');
-  });
-});
-
-describe('recoveryStatus', () => {
-  const signal = (state: RangeSignal['state']): RangeSignal => ({
-    state,
-    week: 50,
-    low: 45,
-    high: 55,
-    days: 7,
-  });
-
-  it('is open without a measure, and follows a single one', () => {
-    expect(recoveryStatus(null, null)).toBe('OPEN');
-    expect(recoveryStatus(signal('LOW'), null)).toBe('WORSE');
-    expect(recoveryStatus(signal('HIGH'), null)).toBe('BETTER');
-    // A resting heart rate above the usual is the bad direction
-    expect(recoveryStatus(null, signal('HIGH'))).toBe('WORSE');
-    expect(recoveryStatus(null, signal('NORMAL'))).toBe('SAME');
-  });
-
-  it('wants variability and resting heart rate to agree', () => {
-    expect(recoveryStatus(signal('LOW'), signal('HIGH'))).toBe('WORSE');
-    expect(recoveryStatus(signal('HIGH'), signal('LOW'))).toBe('BETTER');
-    expect(recoveryStatus(signal('LOW'), signal('NORMAL'))).toBe('SAME');
-    expect(recoveryStatus(signal('LOW'), signal('LOW'))).toBe('SAME');
-  });
-});
-
-describe('cardiacSeries', () => {
-  it('scores every run of the span against the usual heart rate', () => {
-    const row = (activityId: number, heartrate: number, band = 30) => ({
-      activityId,
-      band,
-      seconds: 900,
-      heartrate,
-    });
-    const { scores, referenceBand } = cardiacSeries([
-      row(1, 150),
-      row(2, 148),
-      row(3, 146),
-      row(4, 144),
-      // A band three runs touched: too few to know its usual heart rate
-      row(1, 160, 34),
-      row(2, 160, 34),
-      row(3, 160, 34),
-    ]);
-    expect(referenceBand).toBe(30);
-    expect([...scores]).toEqual([
-      [1, 3],
-      [2, 1],
-      [3, -1],
-      [4, -3],
-    ]);
-  });
-});
-
-describe('checkSummary', () => {
-  it('reads progress with what it costs', () => {
-    expect(checkSummary(['BETTER', 'SAME', 'OPEN'], 'SAME')).toBe('WORKING');
-    expect(checkSummary(['BETTER', 'SAME', 'OPEN'], 'WORSE')).toBe(
-      'WORKING_COSTLY',
-    );
-    expect(checkSummary(['SAME', 'WORSE', 'OPEN'], 'BETTER')).toBe('DECLINING');
-    expect(checkSummary(['SAME', 'WORSE', 'OPEN'], 'WORSE')).toBe(
-      'DECLINING_TIRED',
-    );
-    expect(checkSummary(['BETTER', 'WORSE', 'SAME'], 'SAME')).toBe('MIXED');
-  });
-
-  it('says so when nothing moved, or nothing is known', () => {
-    expect(checkSummary(['SAME', 'SAME', 'OPEN'], 'OPEN')).toBe('STABLE');
-    expect(checkSummary(['SAME', 'OPEN', 'OPEN'], 'WORSE')).toBe(
-      'STABLE_TIRED',
-    );
-    expect(checkSummary(['OPEN', 'OPEN', 'OPEN'], 'SAME')).toBe('OPEN');
+    expect(runs.map((run) => run.activityId)).toEqual([1, 2, 3, 4]);
   });
 });

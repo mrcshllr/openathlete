@@ -1,6 +1,7 @@
 import { Feature, SPORT_TYPE } from '@openathlete/shared';
 
 import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
+import { REQUIRE_FEATURE_KEY } from 'src/modules/subscription/decorators/require-feature.decorator';
 import { FeatureAccessService } from 'src/modules/subscription/services/feature-access.service';
 
 import { LabTeaserService } from '../services/lab-teaser.service';
@@ -77,11 +78,14 @@ describe('StatisticsController and the Lab', () => {
     expect(labTeaser.teaser).not.toHaveBeenCalled();
   });
 
-  it('gives the training check without asking for a plan', async () => {
-    const { controller, trainingCheck, features } = build(false);
+  it('asks for the training check feature before answering it', async () => {
+    const { controller, trainingCheck } = build(false);
+    // The guard reads this: Supporters first, then everyone
+    expect(Reflect.getMetadata(REQUIRE_FEATURE_KEY, controller.getCheck)).toBe(
+      Feature.TRAINING_CHECK,
+    );
     await controller.getCheck(user, { athleteId: 3 });
     expect(trainingCheck.getCheck).toHaveBeenCalledWith(user, 3);
-    expect(features.can).not.toHaveBeenCalled();
   });
 
   it('keeps the efficiency of runs free: it moved to the Load view', async () => {

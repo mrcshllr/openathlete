@@ -1,7 +1,8 @@
 /**
- * The training check: does the training work? A few questions, each answered
- * by comparing the last weeks with the weeks before, and left open rather
- * than answered on too little.
+ * The training check: is a runner getting fitter? Heart rate at the same
+ * output on flat ground, over the last six weeks against the six before,
+ * shown as a course with its uncertainty, and left open rather than answered
+ * on too little.
  *
  * Sources:
  * - Heart rate at a given submaximal output falls as endurance improves, and
@@ -10,69 +11,48 @@
  *   (2014), J Strength Cond Res 28(4):902-908,
  *   doi:10.1519/JSC.0000000000000349; Shushan T et al. (2023), Sports Med
  *   Open 9, doi:10.1186/s40798-023-00564-w.
- * - A change counts once it is worthwhile and clear of the noise. Buchheit
- *   (2014) reports that, for one athlete, authors have used 0.5 or 1 times
- *   the athlete's own variation as the smallest worthwhile change, that a
- *   change is unclear while its noise overlaps both zero and that change,
- *   and that averaging n measures divides the noise by the root of n. Here:
- *   half the spread between the athlete's runs, and clear of the noise
- *   left in the two medians at about four chances in five.
- * - For performance, Hopkins WG (2004), Sportscience 8:1-7, sets the
- *   smallest worthwhile change at 0.3 of the variation between an elite
- *   athlete's competitions, about 0.3 to 1 % of power. He does not speak of
- *   recreational athletes: taking the upper end, 1 %, for a critical speed
- *   or power read from training is our assumption.
- * - Drift of heart rate against output on long runs as durability: Maunder E
- *   et al. (2021), Sports Med, PMID 33886100; Smyth B et al. (2022), Sports
- *   Med 52:2283-2295, doi:10.1007/s40279-022-01680-5. They read it on
- *   marathons, on the flat.
+ * - Buchheit (2014) reports that, for one athlete, authors have used 0.5 or
+ *   1 times the athlete's own variation as the smallest worthwhile change.
+ *   Here: half the spread between the athlete's runs. That choice is ours.
+ * - A standardised run varies by 1.1 to 1.4 % from day to day at about 90 %
+ *   of maximal heart rate: Lamberts RP et al. (2004), J Strength Cond Res
+ *   18(3):641-645. Free runs vary far more (below), which is why the verdict
+ *   is rare.
+ * - Heart rate at the same work rises with the temperature: Arngrímsson SA
+ *   et al. (2003), J Appl Physiol 94(3):1162-1168,
+ *   doi:10.1152/japplphysiol.00508.2002. Two windows across a change of
+ *   season differ for that reason too; the comparison does not correct it.
  *
- * - Recovery: the week's mean of the logarithm of heart rate variability
- *   against the athlete's own range, half their day-to-day variation either
- *   side, as Plews DJ et al. (2012), Eur J Appl Physiol 112:3729-3741,
- *   doi:10.1007/s00421-012-2354-4, read it (on two triathletes). Bellenger
- *   CR et al. (2016), Sports Med 46:1461-1486, doi:10.1007/s40279-016-0484-2:
- *   resting variability rises with training that improves performance.
- *   Bosquet L et al. (2008), Br J Sports Med 42:709-714,
- *   doi:10.1136/bjsm.2007.042200: such changes only mean something next to
- *   other signs. So variability and resting heart rate have to agree here.
- * - A run more than 10 % longer than the longest of the 30 days before went
- *   with more overuse injuries: Frandsen JSB et al. (2025), Br J Sports Med
- *   59:1203-1210, doi:10.1136/bjsports-2024-109380. Exploratory, on
- *   self-reported injuries: shown as a note, never as a risk.
+ * What was measured (2026-11, two runners of one instance: 268 runs over
+ * 108 weeks, mostly trail; 61 runs over 15 weeks, road and trail). The runs
+ * of the two windows were dealt again at random at every weekly cut-off, so
+ * that any verdict was false by construction:
+ * - a threshold at four chances in five with four runs a window said BETTER
+ *   or WORSE in 23 to 32 % of those cases;
+ * - a permutation test at 5 % with six runs a window, the rule below, in
+ *   about 4 % (3.8 to 4.6).
+ * With it, the trail runner's smallest change that reads is about 9 beats a
+ * minute, against changes of 2.7 in the middle, and half the cut-offs stay
+ * open: too few runs with enough flat ground. The runner with more flat runs
+ * is at about 4. Two athletes are not a population: the script
+ * apps/api/scripts/training-check-false-alarms.mjs repeats the measure on
+ * any instance and prints counts only.
  *
- * What a trail runner's data taught us (2026-11, 24 runs of one athlete):
- * heart rate at the same power or grade-adjusted speed varied by 12 beats
- * a minute between runs over whole outings, whatever the smoothing, and by
- * about 4 on their flat stretches, close to the 3 % Buchheit reports for a
- * standard run. And the drift of a mountain run mostly shows the climb
- * coming before the descent, even at matched outputs. So heart rate is
- * compared on flat stretches only, durability on flat long runs only, and
- * the middle and spread are the median and the median deviation, which one
- * outing with a failing heart rate sensor does not move.
+ * Heart rate is compared on flat stretches only: over whole outings it
+ * varied by 12 beats a minute between a trail runner's runs at the same
+ * output, by 7 on their flat stretches. The middle and the spread are the
+ * median and the median deviation, which one outing with a failing heart
+ * rate sensor does not move.
  */
 
 /** Each window: the last six weeks, and the six before */
 export const CHECK_WINDOW_DAYS = 42;
 /** Runs a window needs before it is compared */
-export const CHECK_MIN_RUNS = 4;
-/** Long runs are rarer: two a window */
-export const CHECK_MIN_LONG_RUNS = 2;
-/** A change counts beyond this share of the spread between runs */
+export const CHECK_MIN_RUNS = 6;
+/** A change is worthwhile beyond this share of the spread between runs */
 export const CHECK_NOISE_SHARE = 0.5;
-/** A critical speed or power counts as moved beyond this share */
-export const CHECK_MODEL_CHANGE = 0.01;
-/** A long, steady run on the flat, where a drift of heart rate reads */
-export const CHECK_LONG_RUN_SECONDS = 60 * 60;
-export const CHECK_LOW_SHARE = 0.8;
-/** Flat: climbing this share of the distance at most */
-export const CHECK_FLAT_CLIMB = 0.02;
-
-/** Recovery reads the last week against the six before it */
-export const CHECK_WEEK_DAYS = 7;
-/** Mornings a week needs, and its baseline */
-export const CHECK_MIN_WEEK_DAYS = 4;
-export const CHECK_MIN_BASELINE_DAYS = 14;
+/** Chance of a verdict when nothing changed, which the test holds */
+export const CHECK_ALPHA = 0.05;
 
 /** A band of output counts with these runs in each window */
 const MIN_BAND_RUNS = 2;
@@ -92,6 +72,13 @@ export interface CheckComparison {
   /** Median of the last window, null without a value */
   current: number | null;
   previous: number | null;
+  /** current − previous, null while a window is empty */
+  change: number | null;
+  /**
+   * What the change is uncertain by, about 19 times in 20: null with fewer
+   * than two values in a window
+   */
+  margin: number | null;
   /** Spread between single values, each around the middle of its window */
   noise: number | null;
   /** Values in the last window, and in the one before */
@@ -110,17 +97,107 @@ const median = (values: number[]) => {
 const DEVIATION_SCALE = 1.4826;
 /** A median is less sure than a mean of as many values: its standard error */
 const MEDIAN_ERROR = 1.2533;
-/**
- * Standard errors a change has to clear: about four chances in five that it
- * is no accident. "Worse" on a coin toss would do more harm than waiting.
- */
-const CLEAR = 1.2816;
+/** Standard errors on each side of a value, 19 times in 20 */
+const TWO_SIDED_95 = 1.96;
+
+/** Every way to deal the values is tried up to this many, else a sample */
+const EXACT_DEALS = 20_000;
+const SAMPLED_DEALS = 5_000;
+
+/** Ways to choose k of n, capped: only whether it is small matters */
+function deals(n: number, k: number): number {
+  let ways = 1;
+  for (let i = 1; i <= Math.min(k, n - k); i++) {
+    ways = (ways * (n - i + 1)) / i;
+    if (ways > EXACT_DEALS) return Infinity;
+  }
+  return Math.round(ways);
+}
+
+/** Small seeded generator: the same runs always give the same answer */
+function seeded(values: number[]): () => number {
+  let state = values.length;
+  for (const value of values) {
+    state = (Math.imul(state ^ Math.round(value * 1000), 2654435761) + 1) | 0;
+  }
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /**
- * Compares the values of two windows. Open with too few of them; the same
- * when their medians differ by less than half the spread between single
- * values, or by less than the noise the two medians still carry, so that
- * noise is not read as progress.
+ * How often dealing the values of both windows again, at random, sets them
+ * as far apart as they are: the chance of the change when the windows do
+ * not differ. Apart is read on ranks (the sum of the ranks of one window,
+ * as Wilcoxon, Mann and Whitney do), so that one wild value weighs no more
+ * than its place; the difference of the medians would not do, since most
+ * deals of two separate groups leave the medians as far apart. Every deal
+ * when there are few, a seeded sample otherwise.
+ */
+export function permutationChance(
+  current: number[],
+  previous: number[],
+): number {
+  const values = [...current, ...previous];
+  const size = current.length;
+  // Ranks from 1, ties sharing the mean of their places
+  const order = values.map((_, index) => index);
+  order.sort((a, b) => values[a] - values[b]);
+  const pool = new Array<number>(values.length);
+  for (let i = 0; i < order.length;) {
+    let j = i;
+    while (j + 1 < order.length && values[order[j + 1]] === values[order[i]])
+      j++;
+    for (let k = i; k <= j; k++) pool[order[k]] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  const expected = (size * (values.length + 1)) / 2;
+  let sum = 0;
+  for (let i = 0; i < size; i++) sum += pool[i];
+  // A hair under the gap seen, so that rounding does not miss an equal deal
+  const seen = Math.abs(sum - expected) - 1e-9;
+
+  if (deals(pool.length, size) <= EXACT_DEALS) {
+    let total = 0;
+    let far = 0;
+    const walk = (from: number, left: number, ranks: number) => {
+      if (left === 0) {
+        total++;
+        if (Math.abs(ranks - expected) >= seen) far++;
+        return;
+      }
+      for (let i = from; i <= pool.length - left; i++) {
+        walk(i + 1, left - 1, ranks + pool[i]);
+      }
+    };
+    walk(0, size, 0);
+    return far / total;
+  }
+
+  const random = seeded(values);
+  let far = 0;
+  for (let deal = 0; deal < SAMPLED_DEALS; deal++) {
+    let ranks = 0;
+    // The first `size` places of a partial shuffle are a random deal
+    for (let i = 0; i < size; i++) {
+      const j = i + Math.floor(random() * (pool.length - i));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+      ranks += pool[i];
+    }
+    if (Math.abs(ranks - expected) >= seen) far++;
+  }
+  // The deal seen counts as one of them: never a chance of zero
+  return (far + 1) / (SAMPLED_DEALS + 1);
+}
+
+/**
+ * Compares the values of two windows. Open with too few of them. A verdict
+ * needs a change that is worthwhile (beyond half the spread between single
+ * values) and that a random deal of the same values reaches less than once
+ * in twenty; anything else reads as the same.
  */
 export function compareWindows(
   current: number[],
@@ -133,57 +210,50 @@ export function compareWindows(
   const now = current.length ? median(current) : null;
   const before = previous.length ? median(previous) : null;
   const counts: [number, number] = [current.length, previous.length];
-  if (
-    now === null ||
-    before === null ||
-    current.length < minCount ||
-    previous.length < minCount
-  ) {
-    return {
-      status: 'OPEN',
-      current: now,
-      previous: before,
-      noise: null,
-      counts,
-    };
-  }
+  const change = now !== null && before !== null ? now - before : null;
   // Each value against the middle of its own window: a real change between
   // the windows is not spread
   const noise =
-    DEVIATION_SCALE *
-    median([
-      ...current.map((value) => Math.abs(value - now)),
-      ...previous.map((value) => Math.abs(value - before)),
-    ]);
-  const change = now - before;
-  // Worthwhile, and beyond what the two medians still carry of the noise:
-  // with few runs, the second asks for more
-  const threshold =
-    noise *
-    Math.max(
-      CHECK_NOISE_SHARE,
-      CLEAR *
+    now !== null && before !== null && current.length + previous.length > 2
+      ? DEVIATION_SCALE *
+        median([
+          ...current.map((value) => Math.abs(value - now)),
+          ...previous.map((value) => Math.abs(value - before)),
+        ])
+      : null;
+  const margin =
+    noise !== null && current.length > 1 && previous.length > 1
+      ? TWO_SIDED_95 *
         MEDIAN_ERROR *
-        Math.sqrt(1 / current.length + 1 / previous.length),
-    );
-  const status: CheckStatus =
-    change === 0 || Math.abs(change) <= threshold
-      ? 'SAME'
-      : change > 0 === higherIsBetter
-        ? 'BETTER'
-        : 'WORSE';
-  return { status, current: now, previous: before, noise, counts };
-}
-
-/** Compares a critical speed or power with the one of six weeks before */
-export function compareModels(
-  current: number | null,
-  previous: number | null,
-): CheckStatus {
-  if (!current || !previous) return 'OPEN';
-  const change = current / previous - 1;
-  if (Math.abs(change) <= CHECK_MODEL_CHANGE) return 'SAME';
-  return change > 0 ? 'BETTER' : 'WORSE';
+        noise *
+        Math.sqrt(1 / current.length + 1 / previous.length)
+      : null;
+  const base = {
+    current: now,
+    previous: before,
+    change,
+    margin,
+    noise,
+    counts,
+  };
+  if (
+    change === null ||
+    noise === null ||
+    current.length < minCount ||
+    previous.length < minCount
+  ) {
+    return { status: 'OPEN', ...base };
+  }
+  const moved =
+    change !== 0 &&
+    Math.abs(change) > CHECK_NOISE_SHARE * noise &&
+    permutationChance(current, previous) < CHECK_ALPHA;
+  const status: CheckStatus = !moved
+    ? 'SAME'
+    : change > 0 === higherIsBetter
+      ? 'BETTER'
+      : 'WORSE';
+  return { status, ...base };
 }
 
 export interface CardiacBand {
@@ -195,22 +265,10 @@ export interface CardiacBand {
   seconds: number;
   /** Mean heart rate of the run in the band */
   heartrate: number;
-  /**
-   * A band of climbing: a class of slope and a slice of vertical speed.
-   * It is compared within itself like a flat band, and adds to the same
-   * score: on a runner of the mountains, flat stretches alone left most
-   * six-week comparisons open.
-   */
-  climb?: boolean;
-}
-
-/** One key for a band, flat ones and climbs apart */
-function bandKey(row: Pick<CardiacBand, 'band' | 'climb'>): number {
-  return row.climb ? -(row.band + 1) : row.band;
 }
 
 /** The band below which 90 % of the time was spent; bands start at zero */
-function briskBand(bands: Pick<CardiacBand, 'band' | 'seconds'>[]): number {
+function briskBand(bands: CardiacBand[]): number {
   const seconds = new Map<number, number>();
   let total = 0;
   for (const row of bands) {
@@ -225,25 +283,30 @@ function briskBand(bands: Pick<CardiacBand, 'band' | 'seconds'>[]): number {
   return 0;
 }
 
+export interface CardiacRun {
+  activityId: number;
+  current: boolean;
+  /** Beats a minute against the usual at the same output */
+  score: number;
+}
+
 /**
  * Heart rate of each run against the athlete's usual one at the same output
- * on flat ground, in beats a minute: negative when the heart beat slower than usual. Bands
- * are compared one by one, since heart rate rises with output and an easy
- * week would otherwise read as fitness. Only bands run in both windows
- * count, above walking pace, and runs with enough time in them.
+ * on flat ground, in beats a minute: negative when the heart beat slower
+ * than usual. Bands are compared one by one, since heart rate rises with
+ * output and an easy week would otherwise read as fitness. Only bands run in
+ * both windows count, above walking pace, and runs with enough time in them.
  */
 export function cardiacScores(bands: CardiacBand[]): {
-  current: number[];
-  previous: number[];
+  runs: CardiacRun[];
   /** The band with the most time, to name the output the answer is about */
   referenceBand: number | null;
 } {
-  // Walking pace is a matter of flat ground: a climb is work at any speed
-  const floor = briskBand(bands.filter((row) => !row.climb)) * FLOOR_SHARE;
+  const floor = briskBand(bands) * FLOOR_SHARE;
   const byBand = new Map<number, CardiacBand[]>();
   for (const row of bands) {
-    if (!row.climb && row.band < floor) continue;
-    byBand.set(bandKey(row), [...(byBand.get(bandKey(row)) ?? []), row]);
+    if (row.band < floor) continue;
+    byBand.set(row.band, [...(byBand.get(row.band) ?? []), row]);
   }
   const usual = new Map<number, number>();
   let referenceBand: number | null = null;
@@ -253,190 +316,36 @@ export function cardiacScores(bands: CardiacBand[]): {
     if (now < MIN_BAND_RUNS || rows.length - now < MIN_BAND_RUNS) continue;
     usual.set(band, median(rows.map((row) => row.heartrate)));
     const seconds = rows.reduce((sum, row) => sum + row.seconds, 0);
-    // The output named is one of flat ground
-    if (band >= 0 && seconds > most) {
+    if (seconds > most) {
       most = seconds;
       referenceBand = band;
     }
   }
 
-  const runs = new Map<
+  const totals = new Map<
     number,
     { current: boolean; seconds: number; beats: number }
   >();
   for (const row of bands) {
-    const reference = usual.get(bandKey(row));
+    const reference = usual.get(row.band);
     if (reference === undefined) continue;
-    const run = runs.get(row.activityId) ?? {
+    const run = totals.get(row.activityId) ?? {
       current: row.current,
       seconds: 0,
       beats: 0,
     };
     run.seconds += row.seconds;
     run.beats += (row.heartrate - reference) * row.seconds;
-    runs.set(row.activityId, run);
+    totals.set(row.activityId, run);
   }
-  const scores = { current: [] as number[], previous: [] as number[] };
-  for (const run of runs.values()) {
+  const runs: CardiacRun[] = [];
+  for (const [activityId, run] of totals) {
     if (run.seconds < MIN_RUN_SECONDS) continue;
-    scores[run.current ? 'current' : 'previous'].push(run.beats / run.seconds);
+    runs.push({
+      activityId,
+      current: run.current,
+      score: run.beats / run.seconds,
+    });
   }
-  return { ...scores, referenceBand };
-}
-
-export type RangeState = 'LOW' | 'NORMAL' | 'HIGH';
-
-export interface RangeSignal {
-  state: RangeState;
-  /** Mean of the week */
-  week: number;
-  /** The athlete's usual range, from the weeks before */
-  low: number;
-  high: number;
-  /** Days measured in the week */
-  days: number;
-}
-
-/**
- * Where the mean of a week of daily measures sits against the athlete's own
- * range of the weeks before: half their day-to-day spread either side, and
- * clear of the noise a week's mean still carries. Null with too few days.
- * `log` for heart rate variability, which is skewed: its logarithm is what
- * the literature averages.
- */
-export function rangeSignal(
-  week: number[],
-  baseline: number[],
-  { log = false }: { log?: boolean } = {},
-): RangeSignal | null {
-  if (
-    week.length < CHECK_MIN_WEEK_DAYS ||
-    baseline.length < CHECK_MIN_BASELINE_DAYS
-  ) {
-    return null;
-  }
-  const to = (value: number) => (log ? Math.log(value) : value);
-  const from = (value: number) => (log ? Math.exp(value) : value);
-  const mean = (values: number[]) =>
-    values.reduce((sum, value) => sum + to(value), 0) / values.length;
-  const usual = mean(baseline);
-  const spread = Math.sqrt(
-    baseline.reduce((sum, value) => sum + (to(value) - usual) ** 2, 0) /
-      (baseline.length - 1),
-  );
-  const margin =
-    spread *
-    Math.max(
-      CHECK_NOISE_SHARE,
-      CLEAR * Math.sqrt(1 / week.length + 1 / baseline.length),
-    );
-  const now = mean(week);
-  return {
-    state:
-      now < usual - margin ? 'LOW' : now > usual + margin ? 'HIGH' : 'NORMAL',
-    week: from(now),
-    low: from(usual - margin),
-    high: from(usual + margin),
-    days: week.length,
-  };
-}
-
-/**
- * Recovery from heart rate variability and resting heart rate. One measure
- * alone decides; with both, they have to agree, as either can move for
- * reasons of its own. Lower variability and a higher resting heart rate
- * read as worse.
- */
-export function recoveryStatus(
-  variability: RangeSignal | null,
-  restingHeartrate: RangeSignal | null,
-): CheckStatus {
-  const signs = [
-    variability && { LOW: -1, NORMAL: 0, HIGH: 1 }[variability.state],
-    restingHeartrate && { LOW: 1, NORMAL: 0, HIGH: -1 }[restingHeartrate.state],
-  ].filter((sign): sign is number => sign !== null);
-  if (signs.length === 0) return 'OPEN';
-  if (signs.every((sign) => sign > 0)) return 'BETTER';
-  if (signs.every((sign) => sign < 0)) return 'WORSE';
-  return 'SAME';
-}
-
-/** Runs a band needs over the months of a history */
-const MIN_SERIES_RUNS = 4;
-
-/**
- * Heart rate of each run against the athlete's usual one at the same output
- * on flat ground, over a longer span than the check: one figure a run, in
- * beats a minute, to draw as a course. Bands count with enough runs over
- * the span, above walking pace.
- */
-export function cardiacSeries(bands: Omit<CardiacBand, 'current'>[]): {
-  scores: Map<number, number>;
-  referenceBand: number | null;
-} {
-  const floor = briskBand(bands.filter((row) => !row.climb)) * FLOOR_SHARE;
-  const byBand = new Map<number, Omit<CardiacBand, 'current'>[]>();
-  for (const row of bands) {
-    if (!row.climb && row.band < floor) continue;
-    byBand.set(bandKey(row), [...(byBand.get(bandKey(row)) ?? []), row]);
-  }
-  const usual = new Map<number, number>();
-  let referenceBand: number | null = null;
-  let most = 0;
-  for (const [band, rows] of byBand) {
-    if (rows.length < MIN_SERIES_RUNS) continue;
-    usual.set(band, median(rows.map((row) => row.heartrate)));
-    const seconds = rows.reduce((sum, row) => sum + row.seconds, 0);
-    // The output named is one of flat ground
-    if (band >= 0 && seconds > most) {
-      most = seconds;
-      referenceBand = band;
-    }
-  }
-  const runs = new Map<number, { seconds: number; beats: number }>();
-  for (const row of bands) {
-    const reference = usual.get(bandKey(row));
-    if (reference === undefined) continue;
-    const run = runs.get(row.activityId) ?? { seconds: 0, beats: 0 };
-    run.seconds += row.seconds;
-    run.beats += (row.heartrate - reference) * row.seconds;
-    runs.set(row.activityId, run);
-  }
-  const scores = new Map<number, number>();
-  for (const [activityId, run] of runs) {
-    if (run.seconds >= MIN_RUN_SECONDS) {
-      scores.set(activityId, run.beats / run.seconds);
-    }
-  }
-  return { scores, referenceBand };
-}
-
-/**
- * The answers read together, in one line. Ours, not a study's: fitter,
- * faster or lasting longer is progress, and recovery says what it costs.
- */
-export type CheckSummary =
-  | 'WORKING'
-  | 'WORKING_COSTLY'
-  | 'DECLINING'
-  | 'DECLINING_TIRED'
-  | 'MIXED'
-  | 'STABLE'
-  | 'STABLE_TIRED'
-  | 'OPEN';
-
-export function checkSummary(
-  progress: CheckStatus[],
-  recovery: CheckStatus,
-): CheckSummary {
-  const better = progress.includes('BETTER');
-  const worse = progress.includes('WORSE');
-  const tired = recovery === 'WORSE';
-  if (better && worse) return 'MIXED';
-  if (better) return tired ? 'WORKING_COSTLY' : 'WORKING';
-  if (worse) return tired ? 'DECLINING_TIRED' : 'DECLINING';
-  if (progress.every((status) => status === 'OPEN')) {
-    return tired ? 'STABLE_TIRED' : 'OPEN';
-  }
-  return tired ? 'STABLE_TIRED' : 'STABLE';
+  return { runs, referenceBand };
 }

@@ -46,7 +46,6 @@ import { useMemo } from 'react';
 import { EVENT_TYPE, METRIC_TYPE } from '@openathlete/shared';
 
 import { TrainingFocusCard } from '../performance-model/training-focus-card';
-import { TrainingCheckCard } from '../statistics/training-check-card';
 import { CoachAwaitsWatch } from './coach-awaits-watch';
 import { ModeledMetrics } from './modeled-metrics';
 import { useCoachAwaitingWatch } from './use-coach-awaiting-watch';
@@ -339,7 +338,6 @@ export function AthleteDashboardHeader({
           </div>
           {/* Selfhost: under the block, across its width */}
           <div className="mt-4 space-y-4">
-            <TrainingCheckCard athleteId={athleteId} />
             <TrainingFocusCard athleteId={athleteId} />
           </div>
         </CardContent>

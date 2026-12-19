@@ -10,8 +10,6 @@ export const statisticsKeys = {
   efficiency: 'StatisticsAPI.efficiency',
   tiles: 'StatisticsAPI.tiles',
   check: 'StatisticsAPI.check',
-  checkHistory: 'StatisticsAPI.checkHistory',
-  checkAthletes: 'StatisticsAPI.checkAthletes',
   durability: 'StatisticsAPI.durability',
   longRuns: 'StatisticsAPI.longRuns',
   fueling: 'StatisticsAPI.fueling',

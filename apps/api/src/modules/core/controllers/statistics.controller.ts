@@ -29,6 +29,8 @@ import {
 
 import { UserTypeGuard } from 'src/modules/auth';
 import { AuthUser, JwtUser } from 'src/modules/auth/decorators/user.decorator';
+import { RequireFeature } from 'src/modules/subscription/decorators/require-feature.decorator';
+import { FeatureAccessGuard } from 'src/modules/subscription/guards/feature-access.guard';
 import { FeatureAccessService } from 'src/modules/subscription/services/feature-access.service';
 
 import { LabTeaserService } from '../services/lab-teaser.service';
@@ -316,13 +318,14 @@ export class StatisticsController {
     );
   }
 
-  @UseGuards(AuthGuard('jwt'), UserTypeGuard)
+  @UseGuards(AuthGuard('jwt'), UserTypeGuard, FeatureAccessGuard)
+  @RequireFeature(Feature.TRAINING_CHECK)
   @ApiBearerAuth()
   @Get('check')
   @ApiOperation({
     summary: 'Training check of a runner',
     description:
-      'Whether the last six weeks of running went better than the six before, question by question: heart rate at the same output on the flat stretches of the runs (running power when nearly every run has it, else grade-adjusted speed), critical speed or power from the bests of 16 weeks, and the decoupling of heart rate on long, steady, flat runs. Each answer is BETTER, SAME, WORSE, or OPEN when a window holds too few runs; a change within half the spread between runs reads as SAME.',
+      'Is a runner getting fitter? Heart rate at the same output on the flat stretches of the runs (running power when nearly every run has it, else grade-adjusted speed), over the last six weeks against the six before: each run of both windows against the usual heart rate at its outputs, the change between the windows and what it is uncertain by. The status is BETTER or WORSE only when the change is worthwhile and a random deal of the same runs reaches it less than once in twenty, OPEN with fewer than six runs in a window, SAME otherwise. Heat raises heart rate at the same output: two windows across a change of season differ for that reason too.',
   })
   @ApiQuery({
     name: 'athleteId',
@@ -331,7 +334,11 @@ export class StatisticsController {
     description: 'Absent: the athlete asking',
   })
   @ApiResponse({ status: 400, description: 'Invalid athlete id' })
-  @ApiResponse({ status: 403, description: 'Not allowed to read the athlete' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Not allowed to read the athlete, or FEATURE_LOCKED during the early access',
+  })
   @ApiResponse({ status: 404, description: 'Athlete not found' })
   getCheck(
     @JwtUser() user: AuthUser,
@@ -339,43 +346,6 @@ export class StatisticsController {
     { athleteId }: GetTrainingCheckQueryDto,
   ) {
     return this.trainingCheck.getCheck(user, athleteId);
-  }
-
-  @UseGuards(AuthGuard('jwt'), UserTypeGuard)
-  @ApiBearerAuth()
-  @Get('check/history')
-  @ApiOperation({
-    summary: 'Course of the training check figures',
-    description:
-      'The figures behind the training check over the last 26 weeks: per run with flat stretches, heart rate against the usual one at the same output; critical speed and power every two weeks; decoupling of each long, steady, flat run; and week by week the mean heart rate variability and resting heart rate, the hours trained and the share of easy time.',
-  })
-  @ApiQuery({
-    name: 'athleteId',
-    type: Number,
-    required: false,
-    description: 'Absent: the athlete asking',
-  })
-  @ApiResponse({ status: 400, description: 'Invalid athlete id' })
-  @ApiResponse({ status: 403, description: 'Not allowed to read the athlete' })
-  @ApiResponse({ status: 404, description: 'Athlete not found' })
-  getCheckHistory(
-    @JwtUser() user: AuthUser,
-    @Query(new ZodValidationPipe(getTrainingCheckQuerySchema))
-    { athleteId }: GetTrainingCheckQueryDto,
-  ) {
-    return this.trainingCheck.getHistory(user, athleteId);
-  }
-
-  @UseGuards(AuthGuard('jwt'), UserTypeGuard)
-  @ApiBearerAuth()
-  @Get('check/athletes')
-  @ApiOperation({
-    summary: 'Training check of the athletes of a coach',
-    description:
-      'The answers of the training check for each athlete the coach follows (at most 100), without their figures: fitter, faster, lasting longer, recovery, and whether a run went far beyond the longest of the month before. Empty for a user who coaches nobody.',
-  })
-  getCheckAthletes(@JwtUser() user: AuthUser) {
-    return this.trainingCheck.getForAthletes(user);
   }
 
   @UseGuards(AuthGuard('jwt'), UserTypeGuard)

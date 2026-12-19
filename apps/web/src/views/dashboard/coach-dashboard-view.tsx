@@ -22,7 +22,6 @@ import {
   formatSeconds,
   readinessLevelLabel,
 } from '@/components/coach-dashboard/coach-dashboard-format';
-import { CoachTrainingCheck } from '@/components/coach-dashboard/coach-training-check';
 import { CompareAthletesDialog } from '@/components/coach-dashboard/compare-athletes-dialog';
 import { ConnectReminder } from '@/components/coach-dashboard/connect-reminder';
 import { CustomMetricsDialog } from '@/components/coach-dashboard/custom-metrics-dialog';
@@ -920,12 +919,6 @@ export function CoachDashboardView() {
             onFilter={setReadinessFilter}
           />
           <Watchlist rows={rows} />
-          <CoachTrainingCheck
-            athletes={rows.map((row) => ({
-              athleteId: row.athleteId,
-              name: name(row),
-            }))}
-          />
 
           {/* Wide screens: one row per athlete, no horizontal scroll */}
           <div className="hidden md:block rounded-lg border">
