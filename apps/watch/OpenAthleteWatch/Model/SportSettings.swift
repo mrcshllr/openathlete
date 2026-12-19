@@ -3,9 +3,9 @@ import Observation
 
 /// How many fields a page shows, and how they are arranged
 enum PageLayout: Int, CaseIterable, Codable, Identifiable {
-  case one = 1, two = 2, three = 3, four = 4, six = 6, eight = 8
+  case three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8
   var id: Int { rawValue }
-  var title: String { rawValue == 1 ? "1 Feld" : "\(rawValue) Felder" }
+  var title: String { "\(rawValue) Felder" }
 }
 
 /// One data page: a layout and its fields, in reading order
@@ -43,6 +43,9 @@ struct AlarmSettings: Codable, Hashable {
 }
 
 struct SportSettings: Codable, Hashable {
+  static let maxPages = 5
+  static let ngpWindows = [3, 5, 10]
+
   var pages: [DataPage]
   /// Meters; nil switches the automatic lap off
   var autoLapMeters: Double?
@@ -50,6 +53,10 @@ struct SportSettings: Codable, Hashable {
   /// Vibrate at each step of a planned session and when off its target
   var intervalAlerts = true
   var alarms = AlarmSettings()
+  /// Minutes of the rolling NGP; optional so older settings still decode
+  var ngpWindow: Int?
+
+  var ngpMinutes: Int { ngpWindow ?? 5 }
 
   /// Pages like a Suunto or Garmin default for the sport
   static func defaults(for sport: Sport) -> SportSettings {
@@ -58,7 +65,8 @@ struct SportSettings: Codable, Hashable {
       return SportSettings(
         pages: [
           DataPage([.heartRate, .pace, .distance, .time, .lapPace, .averagePace]),
-          DataPage([.normalizedGradedPace, .gradeAdjustedPace, .power, .cadence]),
+          DataPage([.gradeAdjustedPace, .normalizedGradedPaceRolling, .normalizedGradedPace, .power,
+                    .cadence, .lapNormalizedGradedPace]),
           DataPage([.altitude, .ascent, .verticalSpeed, .grade, .descent, .averageAscentSpeed]),
           DataPage([.lapNumber, .lapTime, .lapDistance, .lapPace, .lapHeartRate, .lapPower,
                     .lastLapTime, .lastLapPace]),
@@ -86,7 +94,7 @@ struct SportSettings: Codable, Hashable {
         pages: [
           DataPage([.time, .distance, .heartRate, .ascent, .altitude, .averagePace]),
           DataPage([.verticalSpeed, .averageAscentSpeed, .grade, .descent]),
-          DataPage([.clock, .calories]),
+          DataPage([.clock, .calories, .elapsedTime]),
         ],
         autoLapMeters: nil)
     }
@@ -118,6 +126,10 @@ final class SettingsStore {
   func update(_ sport: Sport, _ change: (inout SportSettings) -> Void) {
     var value = settings(for: sport)
     change(&value)
+    if value.pages.count > SportSettings.maxPages {
+      value.pages = Array(value.pages.prefix(SportSettings.maxPages))
+    }
+    if value.pages.isEmpty { value.pages = [SportSettings.defaults(for: sport).pages[0]] }
     for index in value.pages.indices { value.pages[index].fit() }
     settings[sport] = value
     save()

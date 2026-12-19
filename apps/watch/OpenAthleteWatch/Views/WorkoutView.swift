@@ -26,65 +26,94 @@ struct WorkoutView: View {
   }
 }
 
-/// One data page, in its layout
+/// One data page of the recording
 struct DataPageView: View {
   let page: DataPage
   @Environment(WorkoutManager.self) private var workout
 
   var body: some View {
-    let fields = page.fields
-    let m = workout.snapshot
-    let interval = workout.interval
     VStack(spacing: 0) {
       StatusLine()
-      GeometryReader { geometry in
-        let rows = Self.rows(page.layout)
-        let height = geometry.size.height / CGFloat(rows.count)
-        VStack(spacing: 0) {
-          ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, columns in
-            HStack(spacing: 0) {
-              ForEach(columns, id: \.self) { slot in
-                if slot < fields.count {
-                  FieldCell(
-                    field: fields[slot], value: fields[slot].value(m, interval: interval),
-                    size: Self.size(page.layout, columns: columns.count))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+      DataPageGrid(
+        page: page, snapshot: workout.snapshot, interval: workout.interval,
+        ngpMinutes: workout.settings.ngpMinutes)
+    }
+    .ignoresSafeArea(edges: .bottom)
+  }
+}
+
+/// The fields of a page in their layout: on the recording, and as the
+/// preview of the options menu, where a long press picks a slot's field
+struct DataPageGrid: View {
+  let page: DataPage
+  let snapshot: MetricsSnapshot
+  let interval: IntervalStatus?
+  let ngpMinutes: Int
+  var onLongPress: ((Int) -> Void)? = nil
+
+  var body: some View {
+    let fields = page.fields
+    GeometryReader { geometry in
+      let rows = Self.rows(page.layout)
+      // A wide first row (5 and 7 fields) gets more height than the others
+      let weights = rows.map { $0.count == 1 && rows.count > 3 ? 1.4 : 1.0 }
+      let unit = geometry.size.height / CGFloat(weights.reduce(0, +))
+      VStack(spacing: 0) {
+        ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, columns in
+          HStack(spacing: 0) {
+            ForEach(columns, id: \.self) { slot in
+              if slot < fields.count {
+                cell(slot: slot, field: fields[slot], columns: columns.count, rows: rows.count)
               }
             }
-            .frame(height: height)
-            .overlay(alignment: .bottom) {
-              if rowIndex < rows.count - 1 {
-                Rectangle().fill(.white.opacity(0.15)).frame(height: 0.5)
-              }
+          }
+          .frame(height: unit * CGFloat(weights[rowIndex]))
+          .overlay(alignment: .bottom) {
+            if rowIndex < rows.count - 1 {
+              Rectangle().fill(.white.opacity(0.15)).frame(height: 0.5)
             }
           }
         }
       }
     }
-    .ignoresSafeArea(edges: .bottom)
+  }
+
+  @ViewBuilder
+  private func cell(slot: Int, field: DataField, columns: Int, rows: Int) -> some View {
+    let content = FieldCell(
+      field: field, label: field.label(ngpMinutes: ngpMinutes),
+      value: field.value(snapshot, interval: interval),
+      size: Self.size(columns: columns, rows: rows))
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .contentShape(Rectangle())
+    if let onLongPress {
+      content
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(.white.opacity(0.25), lineWidth: 0.5))
+        .onLongPressGesture(minimumDuration: 0.5) { onLongPress(slot) }
+    } else {
+      content
+    }
   }
 
   /// The slots of each row, in reading order
   static func rows(_ layout: PageLayout) -> [[Int]] {
     switch layout {
-    case .one: return [[0]]
-    case .two: return [[0], [1]]
     case .three: return [[0], [1], [2]]
     case .four: return [[0, 1], [2, 3]]
+    case .five: return [[0], [1, 2], [3, 4]]
     case .six: return [[0, 1], [2, 3], [4, 5]]
+    case .seven: return [[0], [1, 2], [3, 4], [5, 6]]
     case .eight: return [[0, 1], [2, 3], [4, 5], [6, 7]]
     }
   }
 
-  static func size(_ layout: PageLayout, columns: Int) -> FieldCell.Size {
-    switch layout {
-    case .one: return .huge
-    case .two: return .large
-    case .three: return .medium
-    case .four: return .medium
-    case .six: return .small
-    case .eight: return .tiny
+  static func size(columns: Int, rows: Int) -> FieldCell.Size {
+    switch (columns, rows) {
+    case (1, ...3): return .large
+    case (1, _): return .medium
+    case (_, ...2): return .medium
+    case (_, 3): return .small
+    default: return .tiny
     }
   }
 }
@@ -114,12 +143,13 @@ struct FieldCell: View {
   enum Size { case huge, large, medium, small, tiny }
 
   let field: DataField
+  let label: String
   let value: FieldValue
   let size: Size
 
   var body: some View {
     VStack(spacing: 0) {
-      Text(field.label)
+      Text(label)
         .font(.system(size: labelSize, weight: .semibold))
         .foregroundStyle(.secondary)
         .lineLimit(1)

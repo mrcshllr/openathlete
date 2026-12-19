@@ -7,6 +7,8 @@ import Foundation
 final class MetricsEngine {
   let sport: Sport
   var profile: AthleteProfile?
+  /// Seconds of the rolling NGP (3, 5 or 10 minutes)
+  let rollingWindow: Int
 
   private(set) var snapshot = MetricsSnapshot()
 
@@ -58,15 +60,18 @@ final class MetricsEngine {
 
   // Rolling windows of 30 s for NGP and NP
   private var gradedWindow: [Double] = []
+  /// The 30 s means to the 4th power, one a second, for the rolling NGP
+  private var gradedFourthHistory: [Double] = []
   private var powerWindow: [Double] = []
 
   // Ascent with a 2 m dead band, against the altimeter's noise
   private var altitudeReference: Double?
   private let altitudeBand = 2.0
 
-  init(sport: Sport, profile: AthleteProfile?) {
+  init(sport: Sport, profile: AthleteProfile?, rollingMinutes: Int = 5) {
     self.sport = sport
     self.profile = profile
+    rollingWindow = max(3, rollingMinutes) * 60
   }
 
   // MARK: - Samples
@@ -169,6 +174,10 @@ final class MetricsEngine {
         let mean = gradedWindow.reduce(0, +) / 30
         totals.gradedFourth += pow(mean, 4) * dt
         totals.gradedCount += dt
+        gradedFourthHistory.append(pow(mean, 4))
+        if gradedFourthHistory.count > rollingWindow {
+          gradedFourthHistory.removeFirst(gradedFourthHistory.count - rollingWindow)
+        }
       }
     }
     if let vertical = verticalSpeed(window: 15), vertical > 90 {
@@ -269,6 +278,11 @@ final class MetricsEngine {
     m.gradeAdjustedSpeed = gradeAdjustedSpeed()
     m.normalizedGradedSpeed =
       totals.gradedCount > 0 ? pow(totals.gradedFourth / totals.gradedCount, 0.25) : nil
+    // The same calculation over the last minutes only; shown once a third
+    // of the window is there
+    m.rollingNormalizedGradedSpeed =
+      gradedFourthHistory.count >= rollingWindow / 3
+      ? pow(gradedFourthHistory.reduce(0, +) / Double(gradedFourthHistory.count), 0.25) : nil
 
     m.heartRate = heartRate
     m.averageHeartRate = average(totals.heartRateSum, totals.heartRateCount)

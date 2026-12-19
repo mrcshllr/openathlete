@@ -24,42 +24,58 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
   case lastLapTime, lastLapPace, lastLapSpeed
   // Planned session
   case stepRemaining, stepTarget
+  // Added later: kept at the end, as the raw values are stored
+  case normalizedGradedPaceRolling, lastLapNormalizedGradedPace
 
   var id: String { rawValue }
 
+  /// The groups of the field picker. A field that belongs to several (VAM:
+  /// altitude and speed) is listed in each
   enum Category: String, CaseIterable, Identifiable {
     case time = "Zeit"
-    case speed = "Distanz und Tempo"
+    case distance = "Distanz"
+    case pace = "Pace"
+    case speed = "Geschwindigkeit"
+    case altitude = "Höhe"
     case heartRate = "Puls"
     case power = "Leistung"
-    case form = "Kadenz und Laufstil"
-    case altitude = "Höhe"
+    case form = "Kadenz & Laufstil"
     case lap = "Runde"
-    case session = "Einheit"
+    case session = "Intervall"
     case other = "Sonstiges"
     var id: String { rawValue }
   }
 
-  var category: Category {
+  var categories: [Category] {
     switch self {
-    case .time, .elapsedTime, .clock: return .time
-    case .distance, .pace, .averagePace, .speed, .averageSpeed, .maxSpeed,
-      .gradeAdjustedPace, .normalizedGradedPace:
-      return .speed
+    case .time, .elapsedTime: return [.time]
+    case .clock: return [.time, .other]
+    case .distance: return [.distance]
+    case .pace, .averagePace, .gradeAdjustedPace, .normalizedGradedPace,
+      .normalizedGradedPaceRolling:
+      return [.pace]
+    case .speed, .averageSpeed, .maxSpeed: return [.speed]
     case .heartRate, .averageHeartRate, .maxHeartRate, .heartRateZone, .heartRatePercentMax:
-      return .heartRate
+      return [.heartRate]
     case .power, .power3s, .averagePower, .normalizedPower, .maxPower, .powerZone:
-      return .power
+      return [.power]
     case .cadence, .averageCadence, .strideLength, .groundContactTime, .verticalOscillation:
-      return .form
-    case .altitude, .ascent, .descent, .grade, .verticalSpeed, .averageAscentSpeed:
-      return .altitude
-    case .calories: return .other
-    case .lapNumber, .lapTime, .lapDistance, .lapPace, .lapSpeed, .lapHeartRate, .lapPower,
-      .lapNormalizedGradedPace, .lapAscent, .lapAscentSpeed, .lastLapTime, .lastLapPace,
-      .lastLapSpeed:
-      return .lap
-    case .stepRemaining, .stepTarget: return .session
+      return [.form]
+    case .altitude, .ascent, .descent, .grade: return [.altitude]
+    case .verticalSpeed, .averageAscentSpeed: return [.altitude, .speed]
+    case .calories: return [.other]
+    case .lapNumber: return [.lap]
+    case .lapTime, .lastLapTime: return [.lap, .time]
+    case .lapDistance: return [.lap, .distance]
+    case .lapPace, .lapNormalizedGradedPace, .lastLapPace, .lastLapNormalizedGradedPace:
+      return [.lap, .pace]
+    case .lapSpeed, .lastLapSpeed: return [.lap, .speed]
+    case .lapHeartRate: return [.lap, .heartRate]
+    case .lapPower: return [.lap, .power]
+    case .lapAscent: return [.lap, .altitude]
+    case .lapAscentSpeed: return [.lap, .altitude, .speed]
+    case .stepRemaining: return [.session, .time, .distance]
+    case .stepTarget: return [.session]
     }
   }
 
@@ -75,8 +91,10 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .speed: return "Geschwindigkeit"
     case .averageSpeed: return "Geschwindigkeit Ø"
     case .maxSpeed: return "Geschwindigkeit max"
-    case .gradeAdjustedPace: return "GAP (steigungsbereinigt)"
-    case .normalizedGradedPace: return "NGP"
+    case .gradeAdjustedPace: return "NGP (10 s)"
+    case .normalizedGradedPace: return "NGP gesamt"
+    case .normalizedGradedPaceRolling: return "NGP gleitend"
+    case .lastLapNormalizedGradedPace: return "Letzte Runde NGP"
     case .heartRate: return "Puls"
     case .averageHeartRate: return "Puls Ø"
     case .maxHeartRate: return "Puls max"
@@ -130,8 +148,10 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .speed: return "KM/H"
     case .averageSpeed: return "KM/H Ø"
     case .maxSpeed: return "KM/H MAX"
-    case .gradeAdjustedPace: return "GAP"
-    case .normalizedGradedPace: return "NGP"
+    case .gradeAdjustedPace: return "NGP"
+    case .normalizedGradedPace: return "NGP Σ"
+    case .normalizedGradedPaceRolling: return "NGP ~"
+    case .lastLapNormalizedGradedPace: return "LR-NGP"
     case .heartRate: return "PULS"
     case .averageHeartRate: return "PULS Ø"
     case .maxHeartRate: return "PULS MAX"
@@ -173,9 +193,14 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     }
   }
 
+  /// The label on the watch face, with the rolling NGP's window
+  func label(ngpMinutes: Int) -> String {
+    self == .normalizedGradedPaceRolling ? "NGP \(ngpMinutes)′" : label
+  }
+
   /// The fields of a category, in the picker's order
   static func fields(in category: Category) -> [DataField] {
-    allCases.filter { $0.category == category }
+    allCases.filter { $0.categories.contains(category) }
   }
 }
 
@@ -205,6 +230,10 @@ extension DataField {
     case .gradeAdjustedPace: return FieldValue(text: f.pace(m.gradeAdjustedSpeed), unit: "/km")
     case .normalizedGradedPace:
       return FieldValue(text: f.pace(m.normalizedGradedSpeed), unit: "/km")
+    case .normalizedGradedPaceRolling:
+      return FieldValue(text: f.pace(m.rollingNormalizedGradedSpeed), unit: "/km")
+    case .lastLapNormalizedGradedPace:
+      return FieldValue(text: f.pace(m.lastLap?.normalizedGradedSpeed), unit: "/km")
     case .heartRate: return FieldValue(text: f.integer(m.heartRate), unit: "bpm")
     case .averageHeartRate: return FieldValue(text: f.integer(m.averageHeartRate), unit: "bpm")
     case .maxHeartRate: return FieldValue(text: f.integer(m.maxHeartRate), unit: "bpm")

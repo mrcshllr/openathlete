@@ -11,11 +11,17 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 
 - **Sportarten:** Laufen, Trailrunning, Skitour, Langlauf klassisch und Skating, Rennrad,
   Gravel, Mountainbike, Wandern, Bergsteigen.
-- **Datenseiten:** bis zu acht Seiten je Sportart, jede mit 1, 2, 3, 4, 6 oder 8 Feldern.
-  Die Felder sind: Zeit, Distanz, Pace, Geschwindigkeit, GAP, NGP, Puls und Pulszone,
-  Leistung (3 s, Ø, NP, Zone), Kadenz, Laufstil, Höhe, Auf- und Abstieg, Steigung, VAM,
-  Kalorien, Runden- und Intervallfelder. Eingestellt werden sie auf der Uhr unter
-  „Datenseiten“.
+- **Datenseiten:** 1 bis 5 Seiten je Sportart, jede mit 3 bis 8 Feldern. Eingestellt
+  werden sie auf der Uhr unter „Datenseiten“: Seite antippen, dann ein Feld in der Vorschau
+  lange drücken. Die Auswahl ist nach Rubriken gruppiert (Zeit, Distanz, Pace,
+  Geschwindigkeit, Höhe, Puls, Leistung, Kadenz & Laufstil, Runde, Intervall, Sonstiges).
+  Ein Feld, das zu mehreren Rubriken passt (VAM etwa zu Höhe und Geschwindigkeit), steht
+  in jeder davon.
+- **NGP:** ein Begriff mit verschiedenen Fenstern. Für die steigungsbereinigte Pace gibt
+  es NGP über 10 Sekunden (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
+  wählbar), je Runde, für die letzte Runde und gesamt. Gerechnet wird überall gleich: der
+  Energiebedarf am Hang nach Minetti (2002), dann 30 Sekunden geglättet und in der vierten
+  Potenz gemittelt wie bei TrainingPeaks.
 - **Runden:** Auto-Runde je Sportart und eine Rundentaste. Die Runden werden als Runden
   im Training gespeichert.
 - **Geplante Einheiten:** Die heutigen Einheiten kommen von deinem Server

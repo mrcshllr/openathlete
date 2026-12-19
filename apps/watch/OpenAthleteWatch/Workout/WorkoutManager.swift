@@ -123,7 +123,7 @@ final class WorkoutManager: NSObject {
     self.sport = sport
     settings = SettingsStore.shared.settings(for: sport)
     let profile = AthleteProfile(today: Account.shared.today, sport: sport)
-    metrics = MetricsEngine(sport: sport, profile: profile)
+    metrics = MetricsEngine(sport: sport, profile: profile, rollingMinutes: settings.ngpMinutes)
     runner = planned.map { IntervalRunner(session: $0, profile: profile) }
     hasSession = runner?.steps.isEmpty == false
     plannedName = planned?.name
@@ -430,7 +430,8 @@ final class WorkoutManager: NSObject {
         self.sport = sport
         self.settings = SettingsStore.shared.settings(for: sport)
         self.metrics = MetricsEngine(
-          sport: sport, profile: AthleteProfile(today: Account.shared.today, sport: sport))
+          sport: sport, profile: AthleteProfile(today: Account.shared.today, sport: sport),
+          rollingMinutes: self.settings.ngpMinutes)
         let builder = session.associatedWorkoutBuilder()
         session.delegate = self
         builder.delegate = self

@@ -19,6 +19,8 @@ struct MetricsSnapshot {
   var gradeAdjustedSpeed: Double?
   /// Normalized graded speed of the whole recording
   var normalizedGradedSpeed: Double?
+  /// Normalized graded speed of the last minutes (the sport's window)
+  var rollingNormalizedGradedSpeed: Double?
 
   // Heart rate
   var heartRate: Double?
@@ -71,4 +73,53 @@ struct LapMetrics {
   var averagePower: Double?
   var normalizedGradedSpeed: Double?
   var averageAscentSpeed: Double?
+}
+
+extension MetricsSnapshot {
+  /// Plausible figures for the preview of the options menu
+  static var preview: MetricsSnapshot {
+    var m = MetricsSnapshot()
+    m.activeTime = 2735
+    m.elapsedTime = 2801
+    m.distance = 8420
+    m.speed = 3.45
+    m.averageSpeed = 3.08
+    m.maxSpeed = 5.1
+    m.gradeAdjustedSpeed = 3.62
+    m.normalizedGradedSpeed = 3.31
+    m.rollingNormalizedGradedSpeed = 3.48
+    m.heartRate = 152
+    m.averageHeartRate = 146
+    m.maxHeartRate = 171
+    m.heartRateZone = 3
+    m.heartRatePercentMax = 82
+    m.power = 286
+    m.power3s = 281
+    m.averagePower = 268
+    m.normalizedPower = 279
+    m.maxPower = 412
+    m.powerZone = 3
+    m.cadence = 172
+    m.averageCadence = 168
+    m.strideLength = 1.21
+    m.groundContactTime = 246
+    m.verticalOscillation = 8.4
+    m.altitude = 812
+    m.ascent = 342
+    m.descent = 298
+    m.grade = 0.06
+    m.verticalSpeed = 640
+    m.averageAscentSpeed = 590
+    m.calories = 612
+    m.lapNumber = 9
+    m.lap = LapMetrics(
+      startActiveTime: 2450, time: 285, distance: 905, ascent: 22, descent: 4,
+      averageSpeed: 3.18, averageHeartRate: 151, averagePower: 274,
+      normalizedGradedSpeed: 3.36, averageAscentSpeed: 610)
+    m.lastLap = LapMetrics(
+      startActiveTime: 2140, time: 310, distance: 1000, ascent: 35, descent: 12,
+      averageSpeed: 3.23, averageHeartRate: 149, averagePower: 271,
+      normalizedGradedSpeed: 3.41, averageAscentSpeed: 575)
+    return m
+  }
 }

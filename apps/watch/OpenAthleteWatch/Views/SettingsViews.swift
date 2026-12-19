@@ -23,6 +23,19 @@ struct SportSettingsView: View {
   var body: some View {
     let settings = store.settings(for: sport)
     List {
+      Section {
+        Picker(
+          "Datenseiten",
+          selection: Binding(
+            get: { settings.pages.count },
+            set: { count in setPageCount(count) })
+        ) {
+          ForEach(1...SportSettings.maxPages, id: \.self) { count in Text("\(count)").tag(count) }
+        }
+      } footer: {
+        Text("Seite antippen, dann ein Feld lange drücken, um es zu ändern.")
+      }
+
       Section("Seiten") {
         ForEach(Array(settings.pages.enumerated()), id: \.element.id) { index, page in
           NavigationLink {
@@ -30,22 +43,22 @@ struct SportSettingsView: View {
           } label: {
             VStack(alignment: .leading, spacing: 2) {
               Text("Seite \(index + 1) · \(page.layout.title)")
-              Text(page.fields.map(\.label).joined(separator: ", "))
+              Text(page.fields.map { $0.label(ngpMinutes: settings.ngpMinutes) }.joined(separator: ", "))
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
             }
           }
         }
-        .onDelete { offsets in
-          store.update(sport) { value in
-            value.pages.remove(atOffsets: offsets)
-            if value.pages.isEmpty { value.pages = [DataPage([.time])] }
-          }
-        }
-        if settings.pages.count < 8 {
-          Button {
-            store.update(sport) { $0.pages.append(DataPage([.time, .distance, .heartRate, .pace])) }
-          } label: {
-            Label("Seite hinzufügen", systemImage: "plus")
+      }
+
+      Section("NGP gleitend") {
+        Picker(
+          "Fenster",
+          selection: Binding(
+            get: { settings.ngpMinutes },
+            set: { minutes in store.update(sport) { $0.ngpWindow = minutes } })
+        ) {
+          ForEach(SportSettings.ngpWindows, id: \.self) { minutes in
+            Text("\(minutes) min").tag(minutes)
           }
         }
       }
@@ -87,65 +100,85 @@ struct SportSettingsView: View {
     .navigationTitle(sport.title)
   }
 
+  /// More pages copy the sport's defaults; fewer drop the last ones
+  private func setPageCount(_ count: Int) {
+    store.update(sport) { value in
+      let defaults = SportSettings.defaults(for: sport).pages
+      while value.pages.count < count {
+        let template = defaults[safe: value.pages.count] ?? DataPage([.time, .distance, .heartRate])
+        value.pages.append(DataPage(template.fields))
+      }
+      if value.pages.count > count { value.pages = Array(value.pages.prefix(count)) }
+    }
+  }
+
   static func lapTitle(_ meters: Double?) -> String {
     guard let meters else { return "Aus" }
     return meters >= 1000 ? "\(Int(meters / 1000)) km" : "\(Int(meters)) m"
   }
 }
 
-/// One page: its layout, and the field in each slot
+/// One page as it looks on the recording: the number of fields, and a long
+/// press on a field to choose what it shows
 struct PageEditorView: View {
   let sport: Sport
   let pageID: UUID
   @Environment(SettingsStore.self) private var store
   @Environment(\.dismiss) private var dismiss
+  @State private var editingSlot: Int?
 
   var body: some View {
-    let pages = store.settings(for: sport).pages
+    let settings = store.settings(for: sport)
+    let pages = settings.pages
     if let index = pages.firstIndex(where: { $0.id == pageID }) {
       let page = pages[index]
-      List {
-        Picker(
-          "Layout",
-          selection: Binding(
-            get: { page.layout },
-            set: { layout in store.update(sport) { $0.pages[index].layout = layout } })
-        ) {
-          ForEach(PageLayout.allCases) { layout in Text(layout.title).tag(layout) }
-        }
-        Section("Felder") {
-          ForEach(Array(page.fields.enumerated()), id: \.offset) { slot, field in
-            NavigationLink {
-              FieldPickerView(selected: field) { chosen in
-                store.update(sport) { $0.pages[index].fields[slot] = chosen }
-              }
-            } label: {
-              HStack {
-                Text("\(slot + 1)").foregroundStyle(.secondary).frame(width: 18)
-                Text(field.title).lineLimit(1)
-              }
-            }
+      ScrollView {
+        VStack(spacing: 8) {
+          DataPageGrid(
+            page: page, snapshot: .preview, interval: nil, ngpMinutes: settings.ngpMinutes,
+            onLongPress: { slot in editingSlot = slot }
+          )
+          .frame(height: 150)
+          .background(.black)
+          .clipShape(RoundedRectangle(cornerRadius: 8))
+
+          Text("Feld lange drücken zum Ändern").font(.caption2).foregroundStyle(.secondary)
+
+          Picker(
+            "Felder",
+            selection: Binding(
+              get: { page.layout },
+              set: { layout in store.update(sport) { $0.pages[index].layout = layout } })
+          ) {
+            ForEach(PageLayout.allCases) { layout in Text(layout.title).tag(layout) }
           }
-        }
-        Section {
-          if index > 0 {
-            Button("Nach oben") { store.update(sport) { $0.pages.swapAt(index, index - 1) } }
-          }
-          if index < pages.count - 1 {
-            Button("Nach unten") { store.update(sport) { $0.pages.swapAt(index, index + 1) } }
-          }
+          .frame(height: 50)
         }
       }
       .navigationTitle("Seite \(index + 1)")
+      .sheet(
+        isPresented: Binding(
+          get: { editingSlot != nil }, set: { if !$0 { editingSlot = nil } })
+      ) {
+        if let slot = editingSlot, slot < page.fields.count {
+          NavigationStack {
+            FieldPickerView(selected: page.fields[slot], ngpMinutes: settings.ngpMinutes) { chosen in
+              store.update(sport) { $0.pages[index].fields[slot] = chosen }
+              editingSlot = nil
+            }
+          }
+        }
+      }
     } else {
       Text("Seite gelöscht").onAppear { dismiss() }
     }
   }
 }
 
-/// All fields, by category
+/// All fields by rubric; a field of several rubrics is listed in each
 struct FieldPickerView: View {
   let selected: DataField
+  var ngpMinutes: Int = 5
   let onPick: (DataField) -> Void
   @Environment(\.dismiss) private var dismiss
 
@@ -159,7 +192,7 @@ struct FieldPickerView: View {
               dismiss()
             } label: {
               HStack {
-                Text(field.title)
+                Text(field == .normalizedGradedPaceRolling ? "NGP gleitend (\(ngpMinutes) min)" : field.title)
                 Spacer()
                 if field == selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
               }
