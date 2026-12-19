@@ -24,6 +24,7 @@ import {
 import { SummarySection } from '@/components/statistics/summary-section';
 import { TerrainSection } from '@/components/statistics/terrain-section';
 import { TileExplorerSection } from '@/components/statistics/tile-explorer-section';
+import { TrainingCheckCard } from '@/components/statistics/training-check-card';
 import { TrendsSection } from '@/components/statistics/trends-section';
 import {
   LAB_VIEWS,
@@ -135,6 +136,7 @@ export function StatisticsView({ athleteId }: P) {
             group={group}
           />
           <RecoverySection athleteId={athleteId} period={period} />
+          {showEfficiency && <TrainingCheckCard athleteId={athleteId} />}
           {showEfficiency && (
             <EfficiencyCard
               athleteId={athleteId}

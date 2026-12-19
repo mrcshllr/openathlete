@@ -163,11 +163,12 @@ export const useStatisticsTilesQuery = (
     queryKey: [statisticsKeys.tiles, ...paramsKey(params)],
   });
 
-export const useTrainingCheckQuery = (athleteId?: number) =>
+export const useTrainingCheckQuery = (athleteId?: number, enabled = true) =>
   useQuery({
     queryFn: () => StatisticsAPI.getCheck(athleteId),
     queryKey: [statisticsKeys.check, athleteId],
     staleTime: STALE_TIME,
+    enabled,
   });
 
 export const useStatisticsDurabilityQuery = (

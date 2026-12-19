@@ -119,7 +119,7 @@ export class StatisticsAPI {
     return res.data;
   }
 
-  /** The training check of a runner (selfhost). */
+  /** The training check of a runner: is the runner getting fitter? */
   static async getCheck(athleteId?: number): Promise<TrainingCheckDto> {
     const res = await client.get(routes.statistics.check, {
       params: { athleteId },
