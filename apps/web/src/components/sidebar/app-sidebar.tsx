@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/sidebar';
 import { YearReviewButton } from '@/components/year-review/entry/year-review-button';
 import { useSpaceContext } from '@/contexts/space';
+import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { m } from '@/paraglide/messages';
 import { getPath } from '@/routes/paths';
 import { WorldNavLink } from '@/world/brand/world-nav-link';
@@ -31,10 +32,12 @@ import {
   Calendar,
   ClipboardList,
   CogIcon,
+  House,
   MedalIcon,
   MessageCircle,
   NotebookPen,
   PieChart,
+  TrendingUp,
   User,
   Users,
   X,
@@ -51,6 +54,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   const { data: coaches } = useGetMyCoachesQuery();
   const { resolvedTheme } = useTheme();
   const { isMobile, setOpenMobile, state } = useSidebar();
+  const byTask = useTaskNavigation();
   const showAthleteSelector =
     space === 'COACH' && state === 'collapsed' && !isMobile;
 
@@ -62,40 +66,77 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   };
 
   const sidebarNavigation = useMemo(() => {
+    type SidebarItem = Parameters<typeof NavMain>[0]['items'][number];
+    const settings: SidebarItem = {
+      title: m.settings(),
+      url: getPath(['dashboard', 'settings']),
+      icon: CogIcon,
+      sections: ['settings'],
+    };
     if (space === 'COACH') {
-      type SidebarItem = Parameters<typeof NavMain>[0]['items'][number];
-      const baseItems: SidebarItem[] = [
-        {
-          title: m.dashboard(),
-          url: getPath(['dashboard', 'coach']),
-          icon: PieChart,
-          spaces: ['COACH'] as UserRole[],
-        },
-        {
-          title: m.messages(),
-          url: getPath(['dashboard', 'messages']),
-          icon: MessageCircle,
-          spaces: ['COACH'] as UserRole[],
-        },
-        {
-          title: m.questionnaires(),
-          url: getPath(['dashboard', 'questionnaires']),
-          icon: ClipboardList,
-          spaces: ['COACH'] as UserRole[],
-        },
-        {
-          title: m.coach_notes(),
-          url: getPath(['dashboard', 'notes']),
-          icon: NotebookPen,
-          spaces: ['COACH'] as UserRole[],
-        },
-        {
-          title: m.training_plans(),
-          url: getPath(['dashboard', 'plans']),
-          icon: ClipboardList,
-          spaces: ['COACH'] as UserRole[],
-        },
-      ];
+      const baseItems: SidebarItem[] = byTask
+        ? [
+            // The team first; each athlete has a line in the list below
+            {
+              title: m.nav_team(),
+              url: getPath(['dashboard', 'coach']),
+              icon: Users,
+              sections: ['coach', 'monitoring'],
+            },
+            {
+              title: m.messages(),
+              url: getPath(['dashboard', 'messages']),
+              icon: MessageCircle,
+            },
+            {
+              title: m.questionnaires(),
+              url: getPath(['dashboard', 'questionnaires']),
+              icon: ClipboardList,
+            },
+            {
+              title: m.coach_notes(),
+              url: getPath(['dashboard', 'notes']),
+              icon: NotebookPen,
+            },
+            {
+              title: m.training_plans(),
+              url: getPath(['dashboard', 'plans']),
+              icon: ClipboardList,
+            },
+            settings,
+          ]
+        : [
+            {
+              title: m.dashboard(),
+              url: getPath(['dashboard', 'coach']),
+              icon: PieChart,
+              spaces: ['COACH'] as UserRole[],
+            },
+            {
+              title: m.messages(),
+              url: getPath(['dashboard', 'messages']),
+              icon: MessageCircle,
+              spaces: ['COACH'] as UserRole[],
+            },
+            {
+              title: m.questionnaires(),
+              url: getPath(['dashboard', 'questionnaires']),
+              icon: ClipboardList,
+              spaces: ['COACH'] as UserRole[],
+            },
+            {
+              title: m.coach_notes(),
+              url: getPath(['dashboard', 'notes']),
+              icon: NotebookPen,
+              spaces: ['COACH'] as UserRole[],
+            },
+            {
+              title: m.training_plans(),
+              url: getPath(['dashboard', 'plans']),
+              icon: ClipboardList,
+              spaces: ['COACH'] as UserRole[],
+            },
+          ];
       const athleteGroups: SidebarItem[] = (athletes || []).map((athlete) => ({
         title: athlete.user?.firstName + ' ' + athlete.user?.lastName,
         icon: User,
@@ -146,6 +187,40 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         ],
       })) as SidebarItem[];
       return [...baseItems, ...athleteGroups];
+    }
+
+    if (byTask) {
+      return [
+        {
+          title: m.nav_tab_today(),
+          url: getPath(['dashboard', 'today']),
+          icon: House,
+        },
+        {
+          title: m.calendar(),
+          url: getPath(['dashboard', 'calendar']),
+          icon: Calendar,
+        },
+        // Statistics, records, metrics and questionnaires answer one
+        // question, how the training goes: one entry, with tabs on the page
+        {
+          title: m.nav_tab_progress(),
+          url: getPath(['dashboard', 'statistics']),
+          icon: TrendingUp,
+          sections: ['statistics', 'records', 'metrics', 'my-questionnaires'],
+        },
+        {
+          title: m.messages(),
+          url: getPath(['dashboard', 'messages']),
+          icon: MessageCircle,
+        },
+        {
+          title: m.training_plans(),
+          url: getPath(['dashboard', 'plans']),
+          icon: ClipboardList,
+        },
+        settings,
+      ] as SidebarItem[];
     }
 
     return [
@@ -209,7 +284,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
           ]
         : []),
     ];
-  }, [athletes, coaches, space]);
+  }, [athletes, byTask, coaches, space]);
 
   return (
     <Sidebar collapsible="icon" variant="inset" {...props}>
@@ -261,7 +336,9 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         )}
       </SidebarContent>
       <SidebarFooter>
-        <YearReviewButton variant="sidebar" />
+        {/* By task, the year in review is a card on Today and a tab of
+          Progress */}
+        {!byTask && <YearReviewButton variant="sidebar" />}
         <GarminReconnectNotice />
         <SupportReminder />
         <NavUser />

@@ -5006,5 +5006,12 @@
   "training_check_empty": "Kein Lauf mit flachen Abschnitten in den letzten zwölf Wochen.",
   "training_check_limit_size": "Bei den meisten Athleten ist eine Veränderung erst ab etwa {bpm} Schlägen pro Minute lesbar: 2 Schläge Unterschied sind kein Zeichen von Fitness.",
   "training_check_limit_noise": "Deine Läufe schwanken von einem zum nächsten um {noise} Schläge pro Minute.",
-  "training_check_limit_season": "Wärme hebt den Puls bei gleicher Leistung: Über einen Jahreszeitenwechsel hinweg ist ein Teil der Veränderung das Wetter."
+  "training_check_limit_season": "Wärme hebt den Puls bei gleicher Leistung: Über einen Jahreszeitenwechsel hinweg ist ein Teil der Veränderung das Wetter.",
+  "navigation_style": "Navigation",
+  "navigation_style_tasks": "Nach Aufgaben (neu)",
+  "navigation_style_classic": "Klassisch",
+  "settings_group_account": "Konto",
+  "settings_group_connections": "Verbindungen",
+  "settings_group_team": "Team",
+  "nav_team": "Team"
 }

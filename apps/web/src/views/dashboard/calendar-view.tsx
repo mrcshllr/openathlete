@@ -7,6 +7,7 @@ import { SupportCampaignBanner } from '@/components/supporter/support-campaign-b
 import { SupporterValueCard } from '@/components/supporter/supporter-value-card';
 import { useSpaceContext } from '@/contexts/space';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { cn } from '@/utils/shadcn';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -18,8 +19,11 @@ import {
 
 export function CalendarView() {
   const isMobile = useIsMobile();
-  const { data: athlete } = useGetMyAthleteQuery();
+  // By task, Today is the home and the calendar is only the calendar
+  const byTask = useTaskNavigation();
   const { space } = useSpaceContext();
+  const asHome = space === 'ATHLETE' && !isMobile && !byTask;
+  const { data: athlete } = useGetMyAthleteQuery();
   const [displayedMonth, setDisplayedMonth] = useState(new Date());
   const [pendingFeedbackEvent, setPendingFeedbackEvent] =
     useState<ActivityEvent | null>(null);
@@ -137,14 +141,12 @@ export function CalendarView() {
       )}
     >
       {/* The calendar is the athlete's home on a large screen */}
-      {space === 'ATHLETE' && !isMobile && (
+      {asHome && (
         <>
           <SupportCampaignBanner className="mb-4" />
           <SupporterValueCard className="mb-4" />
+          <AthleteDashboardHeader athleteId={athlete?.athleteId} />
         </>
-      )}
-      {space === 'ATHLETE' && !isMobile && (
-        <AthleteDashboardHeader athleteId={athlete?.athleteId} />
       )}
       <div className="flex-1 min-h-0">
         <Calendar

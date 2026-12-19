@@ -5006,5 +5006,12 @@
   "training_check_empty": "Geen loopje met vlakke stukken in de laatste twaalf weken.",
   "training_check_limit_size": "Bij de meeste atleten is een verandering pas vanaf ongeveer {bpm} slagen per minuut te lezen: 2 slagen verschil is geen teken van fitheid.",
   "training_check_limit_noise": "Je loopjes verschillen onderling {noise} slagen per minuut.",
-  "training_check_limit_season": "Warmte verhoogt de hartslag bij dezelfde inspanning: over een seizoenswissel heen is een deel van de verandering het weer."
+  "training_check_limit_season": "Warmte verhoogt de hartslag bij dezelfde inspanning: over een seizoenswissel heen is een deel van de verandering het weer.",
+  "navigation_style": "Navigatie",
+  "navigation_style_tasks": "Per taak (nieuw)",
+  "navigation_style_classic": "Klassiek",
+  "settings_group_account": "Account",
+  "settings_group_connections": "Koppelingen",
+  "settings_group_team": "Team",
+  "nav_team": "Team"
 }

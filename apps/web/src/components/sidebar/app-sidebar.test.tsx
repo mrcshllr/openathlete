@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
+import { setNavigationStyle } from '@/hooks/use-navigation-style';
 import { act } from 'react';
 import { type Root, createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -122,6 +123,8 @@ afterEach(() => {
   container.remove();
   document.body.innerHTML = '';
   state.space = 'COACH';
+  localStorage.clear();
+  setNavigationStyle('tasks');
 });
 
 const selector = () =>
@@ -220,6 +223,8 @@ describe('AppSidebar elsewhere', () => {
   });
 
   it("shows an athlete their coaches' questionnaires", async () => {
+    // By task, they are a tab of Progress (app-section-tabs)
+    setNavigationStyle('classic');
     state.space = 'ATHLETE';
     state.athletes = [];
     state.coaches = [];
@@ -247,5 +252,54 @@ describe('AppSidebar elsewhere', () => {
       drawer.querySelector('a[href="/dashboard/calendar/101"]'),
     ).not.toBeNull();
     expect(selector()).toBeNull();
+  });
+});
+
+describe('AppSidebar by task', () => {
+  const hrefs = () =>
+    [
+      ...document.querySelectorAll<HTMLAnchorElement>(
+        '[data-sidebar="menu-button"]',
+      ),
+    ]
+      .map((link) => link.getAttribute('href'))
+      // The search button is a menu button without a page
+      .filter(Boolean);
+
+  it("follows the phone's tabs for an athlete", async () => {
+    state.space = 'ATHLETE';
+    state.athletes = athletes(1);
+    await render({ open: true, path: '/dashboard/records' });
+    expect(hrefs()).toEqual([
+      '/dashboard/today',
+      '/dashboard/calendar',
+      '/dashboard/statistics',
+      '/dashboard/messages',
+      '/dashboard/plans',
+      '/dashboard/settings',
+    ]);
+    // Records belong to Progress, which shows as the current entry
+    expect(
+      document.querySelector('a[aria-current="page"]')?.getAttribute('href'),
+    ).toBe('/dashboard/statistics');
+    // The coach's dashboard is the space switcher's, not an athlete's entry
+    expect(document.querySelector('a[href="/dashboard/coach"]')).toBeNull();
+    state.athletes = [];
+  });
+
+  it('gives a coach their settings and the team first', async () => {
+    state.athletes = athletes(1);
+    await render({ open: true });
+    expect(hrefs().slice(0, 1)).toEqual(['/dashboard/coach']);
+    expect(hrefs()).toContain('/dashboard/settings');
+    state.athletes = [];
+  });
+
+  it('goes back to the classic sidebar', async () => {
+    setNavigationStyle('classic');
+    state.space = 'ATHLETE';
+    await render({ open: true });
+    expect(hrefs()).toContain('/dashboard/records');
+    expect(hrefs()).not.toContain('/dashboard/today');
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { coachedAthleteId } from '@/components/mobile/app-navigation';
 import {
   Collapsible,
   CollapsibleContent,
@@ -31,6 +32,8 @@ export function NavMain({
     url?: string;
     icon?: LucideIcon;
     isActive?: boolean;
+    /** Sections of the URL (/dashboard/<section>) that light this entry up */
+    sections?: string[];
     spaces?: UserRole[];
     items?: {
       title: string;
@@ -42,6 +45,12 @@ export function NavMain({
   const { space } = useSpaceContext();
   const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
+  // One entry can hold several pages, as Progress holds the statistics,
+  // records and metrics; an athlete a coach looks at has their own tabs
+  const section = pathname.split('/')[2];
+  const isCurrent = (item: { url?: string; sections?: string[] }) =>
+    pathname === item.url ||
+    (!!item.sections?.includes(section) && !coachedAthleteId(pathname));
 
   const [openStates, setOpenStates] = useState<Record<string, boolean>>(() => {
     const stored = getItem(SIDEBAR_OPEN_STATES);
@@ -124,12 +133,12 @@ export function NavMain({
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname === item.url}
+                  isActive={isCurrent(item)}
                   className={isMobile ? 'min-h-11 text-base' : undefined}
                 >
                   <Link
                     to={item.url || '#'}
-                    aria-current={pathname === item.url ? 'page' : undefined}
+                    aria-current={isCurrent(item) ? 'page' : undefined}
                     onClick={handleLinkClick}
                     className="flex items-center gap-2"
                   >

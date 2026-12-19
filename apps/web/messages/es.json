@@ -5006,5 +5006,12 @@
   "training_check_empty": "Ninguna carrera con tramos llanos en las últimas doce semanas.",
   "training_check_limit_size": "En la mayoría de los atletas un cambio solo se lee a partir de unas {bpm} ppm: una deriva de 2 ppm no es señal de forma.",
   "training_check_limit_noise": "Tus carreras varían {noise} ppm de una a otra.",
-  "training_check_limit_season": "El calor sube la frecuencia cardiaca al mismo esfuerzo: de una estación a otra, parte del cambio es el tiempo."
+  "training_check_limit_season": "El calor sube la frecuencia cardiaca al mismo esfuerzo: de una estación a otra, parte del cambio es el tiempo.",
+  "navigation_style": "Navegación",
+  "navigation_style_tasks": "Por tareas (nueva)",
+  "navigation_style_classic": "Clásica",
+  "settings_group_account": "Cuenta",
+  "settings_group_connections": "Conexiones",
+  "settings_group_team": "Equipo",
+  "nav_team": "Equipo"
 }

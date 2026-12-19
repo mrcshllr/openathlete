@@ -30,6 +30,11 @@ import {
 } from '@/components/whats-new/whats-new-dialog';
 import { useAuthContext } from '@/contexts/auth';
 import { useLanguageSync } from '@/hooks/use-language-sync';
+import {
+  NavigationStyle,
+  setNavigationStyle,
+  useNavigationStyle,
+} from '@/hooks/use-navigation-style';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import { getPath } from '@/routes/paths';
@@ -66,6 +71,7 @@ export function NavUser() {
   const whatsNew = useWhatsNew();
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const hasNews = whatsNew.unread.size > 0;
+  const navigationStyle = useNavigationStyle();
 
   const handleNavigation = (path: string) => {
     navigate(path);
@@ -209,6 +215,40 @@ export function NavUser() {
                 </DropdownMenuPortal>
               </DropdownMenuSub>
             </DropdownMenuGroup>
+            {/* A way back to the classic sidebar on every device, from
+              either navigation */}
+            {!isMobile && (
+              <DropdownMenuGroup>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger data-navigation-style-menu>
+                    {m.navigation_style()}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuSubContent>
+                      {(['tasks', 'classic'] as NavigationStyle[]).map(
+                        (style) => (
+                          <DropdownMenuItem
+                            key={style}
+                            data-navigation-style={style}
+                            className={
+                              navigationStyle === style ? 'font-bold' : ''
+                            }
+                            onClick={() => {
+                              setNavigationStyle(style);
+                              navigate(getPath(['dashboard']));
+                            }}
+                          >
+                            {style === 'tasks'
+                              ? m.navigation_style_tasks()
+                              : m.navigation_style_classic()}
+                          </DropdownMenuItem>
+                        ),
+                      )}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuSub>
+              </DropdownMenuGroup>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {

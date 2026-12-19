@@ -5006,5 +5006,12 @@
   "training_check_empty": "直近12週間に平坦な区間のあるランがありません。",
   "training_check_limit_size": "多くのアスリートでは、変化が読み取れるのはおよそ {bpm} bpm からです。2 bpm の差は調子の目安になりません。",
   "training_check_limit_noise": "あなたのランはラン同士で {noise} bpm ほどばらつきます。",
-  "training_check_limit_season": "暑さは同じ出力でも心拍数を上げます。季節をまたぐと、変化の一部は天候によるものです。"
+  "training_check_limit_season": "暑さは同じ出力でも心拍数を上げます。季節をまたぐと、変化の一部は天候によるものです。",
+  "navigation_style": "ナビゲーション",
+  "navigation_style_tasks": "タスク別（新）",
+  "navigation_style_classic": "クラシック",
+  "settings_group_account": "アカウント",
+  "settings_group_connections": "連携",
+  "settings_group_team": "チーム",
+  "nav_team": "チーム"
 }

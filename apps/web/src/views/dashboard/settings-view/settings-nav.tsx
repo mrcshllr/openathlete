@@ -1,5 +1,6 @@
 import { SectionLabel } from '@/components/ui/section-label';
 import { useAuthContext } from '@/contexts/auth';
+import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { m } from '@/paraglide/messages';
 import { getPath } from '@/routes/paths';
 import { cn } from '@/utils/shadcn';
@@ -33,8 +34,14 @@ function NavItem({ tab, activeTab }: { tab: string; activeTab: string }) {
 }
 
 /** Too narrow for a sidebar next to the page, with the app's own beside it. */
-function SettingsStrip({ activeTab }: { activeTab: string }) {
-  const { allowedTabs, tabLabels } = useSettingsTabs();
+function SettingsStrip({
+  activeTab,
+  tabs,
+}: {
+  activeTab: string;
+  tabs: string[];
+}) {
+  const { tabLabels } = useSettingsTabs();
   const activeRef = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -45,7 +52,7 @@ function SettingsStrip({ activeTab }: { activeTab: string }) {
       aria-label={m.settings()}
       className="scrollbar-hide hidden gap-1.5 overflow-x-auto md:flex xl:hidden"
     >
-      {allowedTabs.map((tab) => (
+      {tabs.map((tab) => (
         <Link
           key={tab}
           ref={tab === activeTab ? activeRef : undefined}
@@ -68,7 +75,14 @@ function SettingsStrip({ activeTab }: { activeTab: string }) {
 /** The list of settings on desktop; phones have it in the Me tab. */
 export function SettingsNav({ activeTab }: { activeTab: string }) {
   const { user } = useAuthContext();
-  const { trainingTabs, appTabs } = useSettingsTabs();
+  const { allowedTabs, trainingTabs, appTabs, taskGroups } = useSettingsTabs();
+  const byTask = useTaskNavigation();
+  const groups = byTask
+    ? taskGroups
+    : [
+        { id: 'training', title: m.me_section_training(), tabs: trainingTabs },
+        { id: 'app', title: m.me_section_app(), tabs: appTabs },
+      ];
   const initials = [user?.firstName, user?.lastName]
     .map((name) => name?.[0] ?? '')
     .join('');
@@ -76,7 +90,14 @@ export function SettingsNav({ activeTab }: { activeTab: string }) {
 
   return (
     <>
-      <SettingsStrip activeTab={activeTab} />
+      <SettingsStrip
+        activeTab={activeTab}
+        tabs={
+          byTask
+            ? ['profile', ...groups.flatMap((group) => group.tabs)]
+            : allowedTabs
+        }
+      />
       <nav
         aria-label={m.settings()}
         className="sticky top-8 hidden w-56 shrink-0 space-y-5 xl:block"
@@ -104,11 +125,12 @@ export function SettingsNav({ activeTab }: { activeTab: string }) {
             </span>
           </span>
         </Link>
-        {[
-          { title: m.me_section_training(), tabs: trainingTabs },
-          { title: m.me_section_app(), tabs: appTabs },
-        ].map((group) => (
-          <div key={group.title} className="space-y-1">
+        {groups.map((group) => (
+          <div
+            key={group.id}
+            className="space-y-1"
+            data-settings-group={group.id}
+          >
             <SectionLabel className="px-2.5 pb-0.5">{group.title}</SectionLabel>
             {group.tabs.map((tab) => (
               <NavItem key={tab} tab={tab} activeTab={activeTab} />

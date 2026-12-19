@@ -44,6 +44,7 @@ import { AccentThemeSync } from '../supporter-perks/accent-theme';
 import { FeaturePaywallProvider } from '../supporter-perks/feature-paywall-context';
 import { SupportLetter } from '../supporter/support-letter';
 import { YearReviewProvider } from '../year-review/year-review-provider';
+import { ProgressTabs } from './progress-tabs';
 
 interface P {
   children: React.ReactNode;
@@ -191,6 +192,7 @@ function LayoutContent({ children }: P) {
               <TemplateLibrarySidebar />
               <SidebarInset className="min-w-0 flex-1">
                 <AthleteTabs />
+                <ProgressTabs />
                 {children}
               </SidebarInset>
             </div>

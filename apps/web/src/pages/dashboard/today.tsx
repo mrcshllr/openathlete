@@ -20,6 +20,7 @@ import {
   formatCompactDuration,
   formatCompactKilometers,
 } from '@/components/calendar/utils/week-summary';
+import { AthleteDashboardHeader } from '@/components/dashboard/athlete-dashboard-header';
 import { CoachAwaitsWatch } from '@/components/dashboard/coach-awaits-watch';
 import { useCoachAwaitingWatch } from '@/components/dashboard/use-coach-awaiting-watch';
 import { GarminAttribution } from '@/components/garmin-attribution/garmin-attribution';
@@ -37,6 +38,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { YearReviewButton } from '@/components/year-review/entry/year-review-button';
 import { useAppBar } from '@/hooks/use-app-bar';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
@@ -462,10 +464,29 @@ function TodayScreen() {
   );
 }
 
+/**
+ * Today on a large screen: the phone's screen, with the details that used to
+ * sit above the calendar (races, load, thresholds, recent values) beside it.
+ */
+function TodayDesktop() {
+  const { data: athlete } = useGetMyAthleteQuery();
+  return (
+    <div className="mx-auto grid w-full max-w-7xl items-start gap-6 p-4 md:p-8 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] xl:gap-10">
+      <title>{m.nav_tab_today()}</title>
+      <TodayScreen />
+      <div className="min-w-0 xl:pt-14" data-today-details>
+        <AthleteDashboardHeader athleteId={athlete?.athleteId} detailsOnly />
+      </div>
+    </div>
+  );
+}
+
 export function TodayPage() {
   const isMobile = useIsMobile();
-  return isMobile ? (
-    <TodayScreen />
+  const byTask = useTaskNavigation();
+  if (isMobile) return <TodayScreen />;
+  return byTask ? (
+    <TodayDesktop />
   ) : (
     <Navigate to={getPath(['dashboard', 'calendar'])} replace />
   );

@@ -5006,5 +5006,12 @@
   "training_check_empty": "No run with flat stretches in the last twelve weeks.",
   "training_check_limit_size": "For most athletes a change only reads from about {bpm} bpm: a drift of 2 bpm is no sign of fitness.",
   "training_check_limit_noise": "Your runs vary by {noise} bpm from one to the next.",
-  "training_check_limit_season": "Heat raises heart rate at the same output: across a change of season, part of a change is the weather."
+  "training_check_limit_season": "Heat raises heart rate at the same output: across a change of season, part of a change is the weather.",
+  "navigation_style": "Navigation",
+  "navigation_style_tasks": "By task (new)",
+  "navigation_style_classic": "Classic",
+  "settings_group_account": "Account",
+  "settings_group_connections": "Connections",
+  "settings_group_team": "Team",
+  "nav_team": "Team"
 }

@@ -5006,5 +5006,12 @@
   "training_check_empty": "Nessuna corsa con tratti pianeggianti nelle ultime dodici settimane.",
   "training_check_limit_size": "Per la maggior parte degli atleti una variazione si legge solo da circa {bpm} bpm: uno scarto di 2 bpm non è un segno di forma.",
   "training_check_limit_noise": "Le tue corse variano di {noise} bpm dall’una all’altra.",
-  "training_check_limit_season": "Il caldo alza la frequenza cardiaca a parità di sforzo: da una stagione all’altra, parte della variazione è il meteo."
+  "training_check_limit_season": "Il caldo alza la frequenza cardiaca a parità di sforzo: da una stagione all’altra, parte della variazione è il meteo.",
+  "navigation_style": "Navigazione",
+  "navigation_style_tasks": "Per attività (nuova)",
+  "navigation_style_classic": "Classica",
+  "settings_group_account": "Account",
+  "settings_group_connections": "Connessioni",
+  "settings_group_team": "Squadra",
+  "nav_team": "Squadra"
 }

@@ -5006,5 +5006,12 @@
   "training_check_empty": "Brak biegów z płaskimi odcinkami w ostatnich dwunastu tygodniach.",
   "training_check_limit_size": "U większości sportowców zmianę widać dopiero od około {bpm} ud./min: różnica 2 ud./min nie świadczy o formie.",
   "training_check_limit_noise": "Twoje biegi różnią się od siebie o {noise} ud./min.",
-  "training_check_limit_season": "Upał podnosi tętno przy tym samym wysiłku: przy zmianie pory roku część zmiany to pogoda."
+  "training_check_limit_season": "Upał podnosi tętno przy tym samym wysiłku: przy zmianie pory roku część zmiany to pogoda.",
+  "navigation_style": "Nawigacja",
+  "navigation_style_tasks": "Według zadań (nowa)",
+  "navigation_style_classic": "Klasyczna",
+  "settings_group_account": "Konto",
+  "settings_group_connections": "Połączenia",
+  "settings_group_team": "Zespół",
+  "nav_team": "Zespół"
 }

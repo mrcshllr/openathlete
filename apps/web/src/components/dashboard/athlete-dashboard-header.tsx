@@ -54,6 +54,11 @@ interface AthleteDashboardHeaderProps {
   athleteId?: number;
   /** A coach looking at one of their athletes */
   asCoach?: boolean;
+  /**
+   * Beside Today, which already has the coach's wait, the heart rate setup
+   * and the weekly review: only the figures
+   */
+  detailsOnly?: boolean;
 }
 
 const formInsight: Record<FormStatus, typeof m.insight_form_balanced> = {
@@ -65,6 +70,7 @@ const formInsight: Record<FormStatus, typeof m.insight_form_balanced> = {
 export function AthleteDashboardHeader({
   athleteId,
   asCoach = false,
+  detailsOnly = false,
 }: AthleteDashboardHeaderProps) {
   const units = useUnits();
   const isMobile = isCapacitor();
@@ -168,14 +174,16 @@ export function AthleteDashboardHeader({
 
   return (
     <>
-      {!asCoach && awaiting.coach && (
+      {!asCoach && !detailsOnly && awaiting.coach && (
         <CoachAwaitsWatch
           coach={awaiting.coach}
           onDismiss={awaiting.dismiss}
           className="mx-4 mb-4 md:mx-0"
         />
       )}
-      {!asCoach && <HeartRateSetup className="mx-4 mb-4 md:mx-0" />}
+      {!asCoach && !detailsOnly && (
+        <HeartRateSetup className="mx-4 mb-4 md:mx-0" />
+      )}
       {form !== null && !missingHeartRateProfile && (
         <InsightBanner
           className="mx-4 mb-4 md:mx-0"
@@ -189,7 +197,7 @@ export function AthleteDashboardHeader({
             className="mx-4 mb-4 md:mx-0"
           />
         )
-      ) : awaiting.coach ? null : (
+      ) : awaiting.coach || detailsOnly ? null : (
         // Nothing to review before a first activity comes in
         <WeeklyReviewCard className="mx-4 mb-4 md:mx-0" />
       )}

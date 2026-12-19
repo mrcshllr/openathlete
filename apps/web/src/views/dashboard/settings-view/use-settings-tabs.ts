@@ -46,6 +46,16 @@ const TRAINING_TABS = [
   'invitations',
 ];
 
+// By task: what the account is, how one trains, what brings data in, and who
+// one trains with. The profile has its own card above the groups
+const TASK_GROUPS: { id: string; tabs: string[] }[] = [
+  { id: 'account', tabs: ['subscription', 'contribute'] },
+  { id: 'training', tabs: ['training_zones', 'equipment', 'ai', 'agents'] },
+  { id: 'connections', tabs: ['connectors'] },
+  { id: 'team', tabs: ['coaches', 'athletes', 'clubs', 'invitations'] },
+  { id: 'administration', tabs: ['administration'] },
+];
+
 /** The settings pages this user has, on this build of the app. */
 export function useSettingsTabs() {
   const roles = useUserRoles();
@@ -114,8 +124,22 @@ export function useSettingsTabs() {
     (tab) => !TRAINING_TABS.includes(tab) && tab !== 'profile',
   );
 
+  const groupTitles: Record<string, string> = {
+    account: m.settings_group_account(),
+    training: m.me_section_training(),
+    connections: m.settings_group_connections(),
+    team: m.settings_group_team(),
+    administration: m.admin_tab(),
+  };
+  const taskGroups = TASK_GROUPS.map((group) => ({
+    id: group.id,
+    title: groupTitles[group.id],
+    tabs: group.tabs.filter((tab) => allowedTabs.includes(tab)),
+  })).filter((group) => group.tabs.length > 0);
+
   return {
     allowedTabs,
+    taskGroups,
     trainingTabs,
     appTabs,
     tabLabels,

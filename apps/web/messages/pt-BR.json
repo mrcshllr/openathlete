@@ -5006,5 +5006,12 @@
   "training_check_empty": "Nenhuma corrida com trechos planos nas últimas doze semanas.",
   "training_check_limit_size": "Para a maioria dos atletas uma mudança só se lê a partir de cerca de {bpm} bpm: uma variação de 2 bpm não é sinal de forma.",
   "training_check_limit_noise": "Suas corridas variam {noise} bpm de uma para outra.",
-  "training_check_limit_season": "O calor eleva a frequência cardíaca no mesmo esforço: entre estações, parte da mudança é o clima."
+  "training_check_limit_season": "O calor eleva a frequência cardíaca no mesmo esforço: entre estações, parte da mudança é o clima.",
+  "navigation_style": "Navegação",
+  "navigation_style_tasks": "Por tarefas (nova)",
+  "navigation_style_classic": "Clássica",
+  "settings_group_account": "Conta",
+  "settings_group_connections": "Conexões",
+  "settings_group_team": "Equipe",
+  "nav_team": "Equipe"
 }

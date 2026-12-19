@@ -15,7 +15,7 @@ const COACHED_SECTIONS = [...OWN_SECTIONS, 'my-questionnaires'];
  * Switches between the sections of one tab: Statistics, Records and Metrics,
  * or everything a coach can see of an athlete.
  */
-export function AppSectionTabs() {
+export function AppSectionTabs({ className }: { className?: string }) {
   const { pathname } = useLocation();
   const athleteId = coachedAthleteId(pathname);
   const { data: coaches } = useGetMyCoachesQuery();
@@ -56,7 +56,10 @@ export function AppSectionTabs() {
     <nav
       ref={nav}
       aria-label={labels[sectionOf(pathname) ?? '']}
-      className="scrollbar-hide flex gap-1.5 overflow-x-auto px-4 pb-2"
+      className={cn(
+        'scrollbar-hide flex gap-1.5 overflow-x-auto px-4 pb-2',
+        className,
+      )}
     >
       {sections.map((section) => (
         <NavLink

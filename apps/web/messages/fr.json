@@ -5006,5 +5006,12 @@
   "training_check_empty": "Aucune course avec des portions plates sur les douze dernières semaines.",
   "training_check_limit_size": "Pour la plupart des athlètes, un changement ne se lit qu'à partir d'environ {bpm} bpm : une dérive de 2 bpm n'est pas un signe de forme.",
   "training_check_limit_noise": "Vos courses varient de {noise} bpm de l'une à l'autre.",
-  "training_check_limit_season": "La chaleur élève la fréquence cardiaque à effort égal : d’une saison à l’autre, une partie du changement vient de la météo."
+  "training_check_limit_season": "La chaleur élève la fréquence cardiaque à effort égal : d’une saison à l’autre, une partie du changement vient de la météo.",
+  "navigation_style": "Navigation",
+  "navigation_style_tasks": "Par tâche (nouveau)",
+  "navigation_style_classic": "Classique",
+  "settings_group_account": "Compte",
+  "settings_group_connections": "Connexions",
+  "settings_group_team": "Équipe",
+  "nav_team": "Équipe"
 }
