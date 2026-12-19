@@ -37,6 +37,22 @@ struct StepTarget: Hashable {
     }
   }
 
+  /// What to do, in a word: the colour is never the only signal
+  func advice(_ status: TargetStatus?) -> String {
+    switch (status, kind) {
+    case (.inRange?, _): return "im Ziel"
+    case (.below?, .heartRate), (.below?, .power): return "steigern"
+    case (.above?, .heartRate), (.above?, .power): return "zurücknehmen"
+    case (.below?, _): return "schneller"
+    case (.above?, _): return "langsamer"
+    case (nil, _): return ""
+    }
+  }
+
+  /// The ends of the bar, easy side first: the slow pace for a pace target
+  var lowText: String { format(low) }
+  var highText: String { format(high) }
+
   /// Below means too easy: too slow, too low a pulse or power
   func status(_ value: Double?) -> TargetStatus? {
     guard let value, value > 0 else { return nil }
@@ -164,6 +180,40 @@ struct IntervalStatus {
   var finished: Bool
 }
 
+/// How a finished step went: its average and the share of time on target
+struct StepResult: Identifiable {
+  var id: Int
+  var step: RunStep
+  var duration: TimeInterval
+  /// The target's measure over the step (m/s for pace and speed)
+  var average: Double?
+  /// 0 to 1; nil for a step without a target
+  var inTarget: Double?
+
+  var averageText: String {
+    guard let target = step.target else { return "--" }
+    return target.format(average)
+  }
+
+  /// Garmin's weighting: the work counts fully, warm-up and recovery half,
+  /// the cool-down not at all
+  var weight: Double {
+    switch step.intensity {
+    case "COOLDOWN": return 0
+    case "WARMUP", "REST", "RECOVERY": return 0.5
+    default: return 1
+    }
+  }
+
+  /// The share of the session spent on target, weighted by step and length
+  static func score(_ results: [StepResult]) -> Double? {
+    let rated = results.filter { $0.inTarget != nil && $0.weight > 0 && $0.duration > 0 }
+    let total = rated.reduce(0) { $0 + $1.weight * $1.duration }
+    guard total > 0 else { return nil }
+    return rated.reduce(0) { $0 + ($1.inTarget ?? 0) * $1.weight * $1.duration } / total
+  }
+}
+
 /// Runs a planned session step by step, by time, distance, energy, pulse or
 /// lap button, and says when to change steps.
 final class IntervalRunner {
@@ -179,6 +229,12 @@ final class IntervalRunner {
   private var startCalories: Double = 0
   private var lastCountdown: Int?
 
+  // The current step's figures, for its result
+  private var measuredSeconds: Double = 0
+  private var inTargetSeconds: Double = 0
+  private var valueSum: Double = 0
+  private(set) var results: [StepResult] = []
+
   init(session: PlannedSession, profile: AthleteProfile?) {
     self.session = session
     self.steps = RunStep.flatten(session.steps, profile: profile)
@@ -192,11 +248,36 @@ final class IntervalRunner {
     startDistance = distance
     startCalories = calories
     lastCountdown = nil
+    measuredSeconds = 0
+    inTargetSeconds = 0
+    valueSum = 0
   }
+
+  /// Counts a second of the current step against its target
+  private func measure(_ step: RunStep, metrics: MetricsEngine) {
+    guard let target = step.target, let value = metrics.targetValue(for: target.kind), value > 0
+    else { return }
+    measuredSeconds += 1
+    valueSum += value
+    if target.status(value) == .inRange { inTargetSeconds += 1 }
+  }
+
+  /// The result of the step that just ended
+  private func close(_ step: RunStep, activeTime: TimeInterval) -> StepResult {
+    let result = StepResult(
+      id: results.count, step: step, duration: max(0, activeTime - startTime),
+      average: measuredSeconds > 0 ? valueSum / measuredSeconds : nil,
+      inTarget: step.target != nil && measuredSeconds > 0 ? inTargetSeconds / measuredSeconds : nil)
+    results.append(result)
+    return result
+  }
+
+  var lastResult: StepResult? { results.last }
 
   /// Checks the current step; the caller closes the lap on `advanced`
   func tick(activeTime: TimeInterval, metrics: MetricsEngine) -> Event {
     guard let step = current else { return .none }
+    measure(step, metrics: metrics)
     switch step.duration {
     case .time(let seconds):
       let left = Int((seconds - (activeTime - startTime)).rounded(.up))
@@ -230,7 +311,8 @@ final class IntervalRunner {
   /// The lap button, or a step that is done
   @discardableResult
   func advance(activeTime: TimeInterval, metrics: MetricsEngine) -> Event {
-    guard !finished else { return .none }
+    guard !finished, let step = current else { return .none }
+    _ = close(step, activeTime: activeTime)
     index += 1
     if index >= steps.count {
       finished = true

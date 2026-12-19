@@ -15,6 +15,9 @@ struct WorkoutSummary {
   var averageHeartRate: Double?
   var normalizedGradedSpeed: Double?
   var averageSpeed: Double?
+  /// The planned session's steps and the share of it on target
+  var stepResults: [StepResult] = []
+  var executionScore: Double?
 }
 
 /// Records a workout: Apple Health's session and builder for pulse, energy,
@@ -39,6 +42,10 @@ final class WorkoutManager: NSObject {
   private(set) var summary: WorkoutSummary?
   private(set) var settings = SportSettings.defaults(for: .running)
   private(set) var hasSession = false
+  /// The step just finished, shown for 5 s over the pages
+  private(set) var stepSummary: StepResult?
+  /// 3, 2, 1 before a timed step ends
+  private(set) var countdown: Int?
 
   var isRecording: Bool {
     switch state {
@@ -135,6 +142,8 @@ final class WorkoutManager: NSObject {
     outOfRangeSince = nil
     lastAlarm = nil
     lastRoutePoint = nil
+    stepSummary = nil
+    countdown = nil
     relativeAltitude = nil
     altitudeOffset = nil
     currentAltitude = nil
@@ -192,6 +201,7 @@ final class WorkoutManager: NSObject {
     if let runner, !runner.finished {
       let event = runner.advance(activeTime: builder.elapsedTime(at: Date()), metrics: metrics)
       closeLap()
+      showStepSummary(runner.lastResult)
       play(event == .finished ? .success : .notification)
     } else {
       closeLap()
@@ -296,16 +306,19 @@ final class WorkoutManager: NSObject {
     if state == .running {
       if let runner, !runner.finished {
         switch runner.tick(activeTime: activeTime, metrics: metrics) {
-        case .countdown:
+        case .countdown(let seconds):
+          countdown = seconds
           if settings.intervalAlerts { play(.click) }
         case .advanced:
           closeLap()
+          showStepSummary(runner.lastResult)
           play(.notification)
         case .finished:
           closeLap()
+          showStepSummary(runner.lastResult)
           play(.success)
         case .none:
-          break
+          countdown = nil
         }
       } else if let every = settings.autoLapMeters, every > 0, metrics.lapDistance >= every {
         // Steps make the laps of a planned session; the auto lap the others
@@ -317,6 +330,19 @@ final class WorkoutManager: NSObject {
     interval = runner?.status(activeTime: activeTime, metrics: metrics)
     snapshot = metrics.snapshot
   }
+
+  /// The step's figures for 5 s over whatever page is shown
+  private func showStepSummary(_ result: StepResult?) {
+    countdown = nil
+    guard let result, result.step.target != nil || result.duration > 0 else { return }
+    stepSummary = result
+    let id = result.id
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+      if self?.stepSummary?.id == id { self?.stepSummary = nil }
+    }
+  }
+
+  func dismissStepSummary() { stepSummary = nil }
 
   private func closeLap() {
     guard let builder, let start = lapStartDate else { return }
@@ -382,6 +408,7 @@ final class WorkoutManager: NSObject {
     let sport = self.sport
     let name = plannedName ?? sport.recordingName(at: startDate ?? date)
     let final = metrics?.snapshot ?? snapshot
+    let results = runner?.results ?? []
     // Apple Health has no trail run, ski tour or gravel ride: the server
     // gets them from here after the import (Account.applyCorrections)
     let metadata: [String: Any] = [
@@ -404,7 +431,9 @@ final class WorkoutManager: NSObject {
               name: name, sport: sport, activeTime: final.activeTime, distance: final.distance,
               ascent: final.ascent, averageHeartRate: final.averageHeartRate,
               normalizedGradedSpeed: final.normalizedGradedSpeed,
-              averageSpeed: final.averageSpeed)
+              averageSpeed: final.averageSpeed,
+              stepResults: results,
+              executionScore: StepResult.score(results))
             self.state = .saved
             self.play(.stop)
             Task { await Account.shared.applyCorrections() }

@@ -28,9 +28,20 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   (`GET /watch/today`). Die Ziele werden wie beim Garmin-Export in feste Bereiche
   umgerechnet. Jeder Schritt wird zu einer Runde, mit Countdown und Vibration beim
   Wechsel.
+- **Zielbereich bei geplanten Einheiten:**
+  - Die Intervall-Seite zeigt den Messwert groß und eingefärbt, dazu einen Hinweis in
+    Worten („schneller“, „langsamer“, „im Ziel“) und einen Zonenbalken: zu leicht in blau,
+    im Ziel in grün, zu hart in rot.
+  - Auf allen anderen Datenseiten zeigt ein farbiger Rand denselben Status.
+  - Nach jedem Schritt erscheint 5 Sekunden lang dessen Bilanz: Durchschnitt, Anteil der
+    Zeit im Ziel und der nächste Schritt.
+  - In den letzten 3 Sekunden eines Schritts läuft ein Countdown.
+  - Am Ende zeigt die Zusammenfassung, wie gut die Einheit umgesetzt wurde. Die Gewichtung
+    folgt Garmin: Belastungen voll, Aufwärmen und Erholung halb, Auslaufen gar nicht.
+  - Pace-Ziele werden an der 10-Sekunden-NGP gemessen, Watt über 3 Sekunden.
 - **Alarme:** Vibration, wenn Puls, Pace oder Leistung länger als 8 Sekunden außerhalb
-  des Zielbereichs liegen. Ohne geplante Einheit gelten die Puls- und Pace-Alarme der
-  Sportart.
+  des Zielbereichs liegen, aufsteigend für „schneller“ und absteigend für „langsamer“.
+  Ohne geplante Einheit gelten die Puls- und Pace-Alarme der Sportart.
 - **Höhe:** Gemessen wird mit dem Barometer der Uhr. Die gespeicherte GPS-Spur trägt diese
   Höhe, also zählt OpenAthlete die Höhenmeter daraus.
 

@@ -23,6 +23,15 @@ struct WorkoutView: View {
       }
     }
     .tabViewStyle(.verticalPage)
+    .overlay {
+      if let result = workout.stepSummary {
+        StepSummaryOverlay(
+          result: result, next: workout.interval?.finished == false ? workout.interval?.step : nil,
+          onDismiss: { workout.dismissStepSummary() })
+      } else if let seconds = workout.countdown {
+        CountdownOverlay(seconds: seconds)
+      }
+    }
   }
 }
 
@@ -39,6 +48,18 @@ struct DataPageView: View {
         ngpMinutes: workout.settings.ngpMinutes)
     }
     .ignoresSafeArea(edges: .bottom)
+    // Variant C: on every page of a planned session, the frame says whether
+    // the athlete is on target, without turning to the interval page
+    .overlay {
+      if let interval = workout.interval, !interval.finished, interval.target != nil,
+        let status = interval.status
+      {
+        RoundedRectangle(cornerRadius: 34, style: .continuous)
+          .strokeBorder(statusColor(status), lineWidth: 4)
+          .ignoresSafeArea()
+          .allowsHitTesting(false)
+      }
+    }
   }
 }
 
@@ -199,40 +220,78 @@ struct FieldCell: View {
   }
 }
 
-/// The current step of a planned session: what is left, the target and
-/// where the athlete stands in it, and what comes next
+/// Blue too easy, green on target, red too hard: one meaning everywhere
+func statusColor(_ status: TargetStatus?) -> Color {
+  switch status {
+  case .below: return .blue
+  case .above: return .red
+  case .inRange: return .green
+  case nil: return .primary
+  }
+}
+
+func intensityColor(_ intensity: String) -> Color {
+  switch intensity {
+  case "WARMUP", "COOLDOWN": return .blue
+  case "REST", "RECOVERY": return .gray
+  default: return .orange
+  }
+}
+
+/// The current step of a planned session (variant B): the value against the
+/// target, large and coloured, what to do in a word, the zone bar, what is
+/// left and what comes next
 struct IntervalView: View {
   @Environment(WorkoutManager.self) private var workout
 
   var body: some View {
     if let status = workout.interval {
-      VStack(spacing: 4) {
+      VStack(spacing: 3) {
         HStack {
-          Text(status.step.title).font(.headline).foregroundStyle(intensityColor(status.step))
+          Text(status.step.title).font(.headline).foregroundStyle(intensityColor(status.step.intensity))
           Spacer()
           Text(status.step.repeatLabel ?? "\(min(status.index, status.count))/\(status.count)")
             .font(.footnote).foregroundStyle(.secondary)
         }
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-          Text(status.remainingText)
-            .font(.system(size: 44, weight: .semibold, design: .rounded))
-            .monospacedDigit()
-            .minimumScaleFactor(0.5)
-            .lineLimit(1)
-          Text(status.remainingUnit).font(.footnote).foregroundStyle(.secondary)
-        }
-        if let progress = status.progress {
-          ProgressView(value: progress).tint(intensityColor(status.step))
-        }
         if let target = status.target {
-          TargetBar(target: target, current: status.currentText, status: status.status)
+          HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(status.currentText ?? "--")
+              .font(.system(size: 40, weight: .semibold, design: .rounded))
+              .monospacedDigit()
+              .foregroundStyle(statusColor(status.status))
+              .lineLimit(1)
+              .minimumScaleFactor(0.5)
+            Text(target.unit).font(.footnote).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+          }
+          HStack {
+            Text(target.advice(status.status))
+              .font(.footnote.weight(.semibold))
+              .foregroundStyle(statusColor(status.status))
+            Spacer()
+          }
+          ZoneBar(target: target, status: status.status)
         } else if let note = status.step.targetNote {
           Text(note).font(.footnote).foregroundStyle(.secondary)
         }
         Spacer(minLength: 0)
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+          Text(status.remainingText)
+            .font(.system(size: status.target == nil ? 40 : 22, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+          Text(status.remainingUnit.isEmpty ? (status.finished ? "" : "Rest") : status.remainingUnit)
+            .font(.caption2).foregroundStyle(.secondary)
+          Spacer(minLength: 0)
+        }
+        if let progress = status.progress {
+          ProgressView(value: progress).tint(intensityColor(status.step.intensity))
+        }
         if let next = status.next {
           Text("Danach: \(next.title)\(next.target.map { " · \($0.rangeText)" } ?? "")")
             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
         } else if status.finished {
           Text("Einheit beendet – weiter frei").font(.caption2).foregroundStyle(.secondary)
         }
@@ -242,51 +301,101 @@ struct IntervalView: View {
       Text("Keine geplanten Schritte").foregroundStyle(.secondary)
     }
   }
-
-  private func intensityColor(_ step: RunStep) -> Color {
-    switch step.intensity {
-    case "WARMUP", "COOLDOWN": return .blue
-    case "REST", "RECOVERY": return .gray
-    default: return .orange
-    }
-  }
 }
 
-private struct TargetBar: View {
+/// Too easy, on target, too hard: the active part lit, the others dim, with
+/// the limits under it (easy side left)
+private struct ZoneBar: View {
   let target: StepTarget
-  let current: String?
   let status: TargetStatus?
 
   var body: some View {
-    VStack(spacing: 1) {
-      HStack {
-        Text("Ziel \(target.rangeText)").font(.caption2)
-        Spacer()
-        Text("\(current ?? "--") \(target.unit)")
-          .font(.system(.body, design: .rounded).weight(.semibold))
+    GeometryReader { geometry in
+      // The target in the middle, a little wider than the two sides
+      let unit = max(0, (geometry.size.width - 6) / 3.3)
+      VStack(spacing: 1) {
+        HStack(spacing: 3) {
+          segment(.below, color: .blue).frame(width: unit)
+          segment(.inRange, color: .green).frame(width: unit * 1.3)
+          segment(.above, color: .red).frame(width: unit)
+        }
+        .frame(height: 10)
+        HStack(spacing: 3) {
+          Text(target.lowText).frame(width: unit + 14, alignment: .trailing)
+          Spacer(minLength: 0)
+          Text(target.highText).frame(width: unit + 14, alignment: .leading)
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+      }
+    }
+    .frame(height: 26)
+  }
+
+  private func segment(_ kind: TargetStatus, color: Color) -> some View {
+    RoundedRectangle(cornerRadius: 3).fill(color.opacity(status == kind ? 1 : 0.25))
+  }
+}
+
+/// The step just finished (variant D), over any page for 5 s; a tap closes
+struct StepSummaryOverlay: View {
+  let result: StepResult
+  let next: RunStep?
+  let onDismiss: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text("\(result.step.title) fertig")
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(intensityColor(result.step.intensity))
+      if let target = result.step.target {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+          Text(result.averageText)
+            .font(.system(size: 34, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+          Text(target.unit).font(.caption2).foregroundStyle(.secondary)
+        }
+        Text("Ziel \(target.rangeText)").font(.caption2).foregroundStyle(.secondary)
+        if let share = result.inTarget {
+          Text("\(Int((share * 100).rounded())) % im Ziel")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(share >= 0.67 ? .green : share >= 0.34 ? .yellow : .red)
+        }
+      } else {
+        Text(Format.duration(result.duration))
+          .font(.system(size: 34, weight: .semibold, design: .rounded))
           .monospacedDigit()
-          .foregroundStyle(color)
       }
-      HStack(spacing: 2) {
-        segment(.below, active: status == .below, color: .blue)
-        segment(.inRange, active: status == .inRange, color: .green)
-        segment(.above, active: status == .above, color: .red)
+      Divider().padding(.vertical, 2)
+      if let next {
+        Text("Danach").font(.caption2).foregroundStyle(.secondary)
+        Text(next.title).font(.footnote.weight(.semibold))
+        if let target = next.target {
+          Text("\(target.rangeText) \(target.unit)").font(.caption2).foregroundStyle(.secondary)
+        }
+      } else {
+        Text("Einheit geschafft").font(.footnote.weight(.semibold))
       }
-      .frame(height: 5)
     }
+    .padding(10)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .background(.black)
+    .onTapGesture(perform: onDismiss)
   }
+}
 
-  private var color: Color {
-    switch status {
-    case .below: return .blue
-    case .above: return .red
-    case .inRange: return .green
-    case nil: return .primary
-    }
-  }
+/// 3, 2, 1 before a timed step ends
+struct CountdownOverlay: View {
+  let seconds: Int
 
-  private func segment(_ kind: TargetStatus, active: Bool, color: Color) -> some View {
-    RoundedRectangle(cornerRadius: 2).fill(color.opacity(active ? 1 : 0.25))
+  var body: some View {
+    Text("\(seconds)")
+      .font(.system(size: 90, weight: .bold, design: .rounded))
+      .foregroundStyle(.white)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(.black.opacity(0.55))
+      .allowsHitTesting(false)
   }
 }
 
@@ -393,6 +502,32 @@ struct SummaryView: View {
           }
         } else {
           row("Geschw. Ø", "\(Format.speed(summary.averageSpeed)) km/h")
+        }
+        if let score = summary.executionScore {
+          Divider()
+          HStack {
+            Text("Umsetzung").foregroundStyle(.secondary)
+            Spacer()
+            Text("\(Int((score * 100).rounded())) %")
+              .fontWeight(.semibold)
+              .foregroundStyle(score >= 0.67 ? .green : score >= 0.34 ? .yellow : .red)
+          }
+          .font(.footnote)
+          // The work steps: the ones the session is for
+          ForEach(summary.stepResults.filter { $0.step.target != nil && $0.weight == 1 }) { result in
+            HStack(spacing: 4) {
+              Text(result.step.repeatLabel ?? result.step.title)
+                .foregroundStyle(.secondary)
+                .frame(width: 34, alignment: .leading)
+              Text("\(result.averageText) \(result.step.target?.unit ?? "")").monospacedDigit()
+              Spacer()
+              if let share = result.inTarget {
+                Text("\(Int((share * 100).rounded())) %")
+                  .foregroundStyle(share >= 0.67 ? .green : share >= 0.34 ? .yellow : .red)
+              }
+            }
+            .font(.caption2)
+          }
         }
         Text("Die OpenAthlete-App auf dem iPhone holt das Training aus Apple Health.")
           .font(.footnote).foregroundStyle(.secondary)

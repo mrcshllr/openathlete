@@ -351,7 +351,10 @@ final class MetricsEngine {
     switch kind {
     case .heartRate: return heartRate
     case .power: return power3s() ?? power
-    case .speed, .pace: return currentSpeed()
+    // Pace targets read the 10 s NGP, the same figure as the NGP field: a
+    // hill does not throw the athlete out of the target
+    case .pace: return gradeAdjustedSpeed()
+    case .speed: return currentSpeed()
     case .cadence: return currentCadence()
     }
   }
