@@ -8,6 +8,7 @@ export const statisticsKeys = {
   terrain: 'StatisticsAPI.terrain',
   cardiacCost: 'StatisticsAPI.cardiacCost',
   efficiency: 'StatisticsAPI.efficiency',
+  tiles: 'StatisticsAPI.tiles',
   check: 'StatisticsAPI.check',
   checkHistory: 'StatisticsAPI.checkHistory',
   checkAthletes: 'StatisticsAPI.checkAthletes',

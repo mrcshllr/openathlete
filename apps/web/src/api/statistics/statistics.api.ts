@@ -16,6 +16,7 @@ import {
   StatisticsOverviewDto,
   StatisticsRecoveryDto,
   StatisticsTerrainDto,
+  StatisticsTilesDto,
   StatisticsTrendsDto,
   StatisticsVolumeDto,
   TrainingCheckAthletesDto,
@@ -111,6 +112,14 @@ export class StatisticsAPI {
     params: StatisticsSectionParams,
   ): Promise<StatisticsEfficiencyDto> {
     const res = await client.get(routes.statistics.efficiency, { params });
+    return res.data;
+  }
+
+  /** The tile explorer: the map tiles visited. */
+  static async getTiles(
+    params: StatisticsSectionParams,
+  ): Promise<StatisticsTilesDto> {
+    const res = await client.get(routes.statistics.tiles, { params });
     return res.data;
   }
 

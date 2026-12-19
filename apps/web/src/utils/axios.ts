@@ -279,6 +279,7 @@ export const routes = {
     terrain: '/statistics/terrain',
     cardiacCost: '/statistics/cardiac-cost',
     efficiency: '/statistics/efficiency',
+    tiles: '/statistics/tiles',
     check: '/statistics/check',
     checkHistory: '/statistics/check/history',
     checkAthletes: '/statistics/check/athletes',

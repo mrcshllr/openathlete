@@ -153,6 +153,16 @@ export const useStatisticsEfficiencyQuery = (
     queryKey: [statisticsKeys.efficiency, ...paramsKey(params)],
   });
 
+export const useStatisticsTilesQuery = (
+  params: StatisticsSectionParams,
+  enabled: boolean,
+) =>
+  useQuery({
+    ...sectionOptions(enabled),
+    queryFn: () => StatisticsAPI.getTiles(params),
+    queryKey: [statisticsKeys.tiles, ...paramsKey(params)],
+  });
+
 export const useTrainingCheckQuery = (athleteId?: number) =>
   useQuery({
     queryFn: () => StatisticsAPI.getCheck(athleteId),

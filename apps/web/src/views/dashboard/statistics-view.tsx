@@ -23,6 +23,7 @@ import {
 } from '@/components/statistics/statistics-tabs';
 import { SummarySection } from '@/components/statistics/summary-section';
 import { TerrainSection } from '@/components/statistics/terrain-section';
+import { TileExplorerSection } from '@/components/statistics/tile-explorer-section';
 import { TrainingCheckSection } from '@/components/statistics/training-check-section';
 import { TrendsSection } from '@/components/statistics/trends-section';
 import {
@@ -100,6 +101,12 @@ export function StatisticsView({ athleteId }: P) {
             group={group}
           />
           <RegularitySection
+            athleteId={athleteId}
+            period={period}
+            sport={sport}
+            group={group}
+          />
+          <TileExplorerSection
             athleteId={athleteId}
             period={period}
             sport={sport}
