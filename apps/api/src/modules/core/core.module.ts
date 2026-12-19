@@ -31,6 +31,7 @@ import { StatisticsController } from './controllers/statistics.controller';
 import { TrainingLoadController } from './controllers/training-load.controller';
 import { TrainingPlanController } from './controllers/training-plan.controller';
 import { TrainingZoneController } from './controllers/training-zone.controller';
+import { WatchController } from './controllers/watch.controller';
 import { YearReviewController } from './controllers/year-review.controller';
 import { ActivityFileParserService } from './helpers/activity-file-parser.service';
 import {
@@ -91,6 +92,7 @@ import { TrainingCheckService } from './services/training-check.service';
 import { TrainingLoadService } from './services/training-load.service';
 import { TrainingPlanLibraryService } from './services/training-plan-library.service';
 import { TrainingZoneService } from './services/training-zone.service';
+import { WatchService } from './services/watch.service';
 import { OpenMeteoWeatherProvider } from './services/weather/providers/openmeteo.provider';
 import { WeatherService } from './services/weather/weather.service';
 import { YearReviewService } from './services/year-review.service';
@@ -130,6 +132,7 @@ import { YearReviewService } from './services/year-review.service';
     TrainingPlanController,
     ManualFitImportController,
     RaceCourseController,
+    WatchController,
   ],
   providers: [
     LabTeaserService,
@@ -139,6 +142,7 @@ import { YearReviewService } from './services/year-review.service';
     ActivityDuplicateService,
     ManualFitImportService,
     RaceCourseService,
+    WatchService,
     {
       provide: COURSE_ROUTE_SENDER,
       useFactory: (suunto: SuuntoProviderService) => suunto,

@@ -1,0 +1,56 @@
+# OpenAthlete für die Apple Watch (Fork)
+
+Eine eigenständige watchOS-App (watchOS 10 oder neuer), die Aktivitäten aufzeichnet wie
+eine Suunto- oder Garmin-Uhr: frei konfigurierbare Datenseiten, Runden, geplante Einheiten
+mit Intervallen und Zielbereichen, Alarme und eine Karte mit der Spur.
+
+Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückgestellt
+(openathleteorg/openathlete#268).
+
+## Was sie kann
+
+- **Sportarten:** Laufen, Trailrunning, Skitour, Langlauf klassisch und Skating, Rennrad,
+  Gravel, Mountainbike, Wandern, Bergsteigen.
+- **Datenseiten:** bis zu acht Seiten je Sportart, jede mit 1, 2, 3, 4, 6 oder 8 Feldern.
+  Die Felder sind: Zeit, Distanz, Pace, Geschwindigkeit, GAP, NGP, Puls und Pulszone,
+  Leistung (3 s, Ø, NP, Zone), Kadenz, Laufstil, Höhe, Auf- und Abstieg, Steigung, VAM,
+  Kalorien, Runden- und Intervallfelder. Eingestellt werden sie auf der Uhr unter
+  „Datenseiten“.
+- **Runden:** Auto-Runde je Sportart und eine Rundentaste. Die Runden werden als Runden
+  im Training gespeichert.
+- **Geplante Einheiten:** Die heutigen Einheiten kommen von deinem Server
+  (`GET /watch/today`). Die Ziele werden wie beim Garmin-Export in feste Bereiche
+  umgerechnet. Jeder Schritt wird zu einer Runde, mit Countdown und Vibration beim
+  Wechsel.
+- **Alarme:** Vibration, wenn Puls, Pace oder Leistung länger als 8 Sekunden außerhalb
+  des Zielbereichs liegen. Ohne geplante Einheit gelten die Puls- und Pace-Alarme der
+  Sportart.
+- **Höhe:** Gemessen wird mit dem Barometer der Uhr. Die gespeicherte GPS-Spur trägt diese
+  Höhe, also zählt OpenAthlete die Höhenmeter daraus.
+
+## Wie die Aufzeichnung nach OpenAthlete kommt
+
+1. Die Uhr speichert das Training mit Spur in Apple Health.
+2. Die OpenAthlete-App auf dem iPhone importiert es von dort (Apple-Health-Synchronisierung).
+3. Apple Health kennt kein Trailrunning, keine Skitour, kein Skating, kein Gravel und kein
+   MTB. Deshalb setzt die Uhr nach dem Import Sportart und Titel auf dem Server selbst.
+   Das versucht sie bei jedem Öffnen erneut, bis zu zwei Wochen lang.
+
+## Auf die Uhr spielen
+
+1. `apps/watch/OpenAthleteWatch.xcodeproj` in Xcode öffnen.
+2. Projekt „OpenAthleteWatch“ → Target → *Signing & Capabilities* → *Team* auswählen.
+   Bei Bedarf die *Bundle Identifier* auf eine eigene ändern.
+3. iPhone per Kabel anschließen. Die Uhr muss mit diesem iPhone gekoppelt sein, und auf
+   beiden muss der Entwicklermodus an sein (*Einstellungen → Datenschutz & Sicherheit →
+   Entwicklermodus*).
+4. Oben in Xcode die Uhr als Ziel wählen und ▶︎ drücken.
+5. Auf der Uhr unter „Anmelden“ die Server-Adresse eingeben (die API, z. B.
+   `https://training.marcushaller.de/api`), dann E-Mail und Passwort.
+
+## Bauen ohne Uhr (nur prüfen)
+
+```bash
+xcodebuild -project apps/watch/OpenAthleteWatch.xcodeproj -scheme OpenAthleteWatch \
+  -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```

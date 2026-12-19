@@ -1,0 +1,542 @@
+import CoreLocation
+import CoreMotion
+import Foundation
+import HealthKit
+import Observation
+import WatchKit
+
+/// The figures shown at the end of a recording
+struct WorkoutSummary {
+  var name: String
+  var sport: Sport
+  var activeTime: TimeInterval
+  var distance: Double
+  var ascent: Double
+  var averageHeartRate: Double?
+  var normalizedGradedSpeed: Double?
+  var averageSpeed: Double?
+}
+
+/// Records a workout: Apple Health's session and builder for pulse, energy,
+/// distance and power, the GPS for the route, the barometer for altitude.
+/// The workout is saved to Apple Health with its route; the iPhone app
+/// imports it into OpenAthlete from there.
+@Observable
+final class WorkoutManager: NSObject {
+  static let shared = WorkoutManager()
+
+  enum State: Equatable {
+    case idle, starting, running, paused, ending, saved
+    case failed(String)
+  }
+
+  private(set) var state: State = .idle
+  private(set) var sport: Sport = .running
+  private(set) var snapshot = MetricsSnapshot()
+  private(set) var interval: IntervalStatus?
+  private(set) var route: [CLLocationCoordinate2D] = []
+  private(set) var gpsAccuracy: Double?
+  private(set) var summary: WorkoutSummary?
+  private(set) var settings = SportSettings.defaults(for: .running)
+  private(set) var hasSession = false
+
+  var isRecording: Bool {
+    switch state {
+    case .starting, .running, .paused, .ending: return true
+    default: return false
+    }
+  }
+
+  var gpsReady: Bool { (gpsAccuracy ?? .infinity) <= 20 }
+
+  @ObservationIgnored private let healthStore = HKHealthStore()
+  @ObservationIgnored private var session: HKWorkoutSession?
+  @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
+  @ObservationIgnored private var routeBuilder: HKWorkoutRouteBuilder?
+  @ObservationIgnored private let locationManager = CLLocationManager()
+  @ObservationIgnored private let altimeter = CMAltimeter()
+  @ObservationIgnored private var metrics: MetricsEngine?
+  @ObservationIgnored private var runner: IntervalRunner?
+  @ObservationIgnored private var timer: Timer?
+  @ObservationIgnored private var startDate: Date?
+  @ObservationIgnored private var lapStartDate: Date?
+  @ObservationIgnored private var plannedName: String?
+  @ObservationIgnored private var discarding = false
+
+  // Altitude: absolute from the altimeter where the watch has one, else
+  // relative to the start, set on the first good GPS altitude
+  @ObservationIgnored private var absoluteAltitude = false
+  @ObservationIgnored private var relativeAltitude: Double?
+  @ObservationIgnored private var altitudeOffset: Double?
+  @ObservationIgnored private var currentAltitude: Double?
+
+  // Alarms
+  @ObservationIgnored private var outOfRangeSince: Date?
+  @ObservationIgnored private var lastAlarm: Date?
+  @ObservationIgnored private var lastRoutePoint: CLLocation?
+
+  override init() {
+    super.init()
+    locationManager.delegate = self
+  }
+
+  // MARK: - Permissions
+
+  func requestAuthorization() async {
+    guard HKHealthStore.isHealthDataAvailable() else { return }
+    var identifiers: [HKQuantityTypeIdentifier] = [
+      .heartRate, .activeEnergyBurned, .distanceWalkingRunning, .distanceCycling, .stepCount,
+      .runningPower, .runningSpeed, .runningStrideLength, .runningGroundContactTime,
+      .runningVerticalOscillation, .cyclingPower, .cyclingCadence, .cyclingSpeed,
+    ]
+    if #available(watchOS 11.0, *) {
+      identifiers.append(.distanceCrossCountrySkiing)
+    }
+    var read: Set<HKObjectType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+    for identifier in identifiers { read.insert(HKQuantityType(identifier)) }
+    let share: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+    try? await healthStore.requestAuthorization(toShare: share, read: read)
+    if locationManager.authorizationStatus == .notDetermined {
+      locationManager.requestWhenInUseAuthorization()
+    }
+  }
+
+  // MARK: - Before the start
+
+  /// Finds the satellites while the athlete looks at the start screen
+  func warmUp() {
+    guard !isRecording else { return }
+    locationManager.desiredAccuracy = kCLLocationAccuracyBest
+    locationManager.startUpdatingLocation()
+  }
+
+  func coolDown() {
+    guard !isRecording else { return }
+    locationManager.stopUpdatingLocation()
+    gpsAccuracy = nil
+  }
+
+  // MARK: - Recording
+
+  func start(sport: Sport, planned: PlannedSession?) {
+    guard !isRecording else { return }
+    self.sport = sport
+    settings = SettingsStore.shared.settings(for: sport)
+    let profile = AthleteProfile(today: Account.shared.today, sport: sport)
+    metrics = MetricsEngine(sport: sport, profile: profile)
+    runner = planned.map { IntervalRunner(session: $0, profile: profile) }
+    hasSession = runner?.steps.isEmpty == false
+    plannedName = planned?.name
+    route = []
+    summary = nil
+    interval = nil
+    snapshot = MetricsSnapshot()
+    discarding = false
+    outOfRangeSince = nil
+    lastAlarm = nil
+    lastRoutePoint = nil
+    relativeAltitude = nil
+    altitudeOffset = nil
+    currentAltitude = nil
+
+    let configuration = HKWorkoutConfiguration()
+    configuration.activityType = sport.activityType
+    configuration.locationType = .outdoor
+    do {
+      let session = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
+      let builder = session.associatedWorkoutBuilder()
+      builder.dataSource = HKLiveWorkoutDataSource(
+        healthStore: healthStore, workoutConfiguration: configuration)
+      session.delegate = self
+      builder.delegate = self
+      self.session = session
+      self.builder = builder
+      routeBuilder = HKWorkoutRouteBuilder(healthStore: healthStore, device: nil)
+
+      state = .starting
+      let start = Date()
+      startDate = start
+      lapStartDate = start
+      session.startActivity(with: start)
+      builder.beginCollection(withStart: start) { [weak self] success, error in
+        guard !success else { return }
+        DispatchQueue.main.async { self?.fail(error) }
+      }
+      runner?.begin(activeTime: 0, distance: 0, calories: 0)
+      startSensors()
+      startTimer()
+      play(.start)
+    } catch {
+      fail(error)
+    }
+  }
+
+  func pause() { session?.pause() }
+  func resume() { session?.resume() }
+
+  func end() {
+    guard isRecording else { return }
+    state = .ending
+    session?.end()
+  }
+
+  /// Ends without saving anything
+  func discard() {
+    discarding = true
+    end()
+  }
+
+  /// The lap button: the next step of a planned session, else a new lap
+  func lap() {
+    guard state == .running, let metrics, let builder else { return }
+    if let runner, !runner.finished {
+      let event = runner.advance(activeTime: builder.elapsedTime(at: Date()), metrics: metrics)
+      closeLap()
+      play(event == .finished ? .success : .notification)
+    } else {
+      closeLap()
+      play(.notification)
+    }
+  }
+
+  /// Back to the start screen after the summary
+  func reset() {
+    guard !isRecording else { return }
+    state = .idle
+    summary = nil
+    interval = nil
+    hasSession = false
+  }
+
+  // MARK: - Sensors
+
+  private func startSensors() {
+    locationManager.activityType = sport.kind == .bike ? .otherNavigation : .fitness
+    locationManager.desiredAccuracy = kCLLocationAccuracyBest
+    locationManager.distanceFilter = kCLDistanceFilterNone
+    locationManager.startUpdatingLocation()
+
+    if CMAltimeter.isAbsoluteAltitudeAvailable() {
+      absoluteAltitude = true
+      altimeter.startAbsoluteAltitudeUpdates(to: .main) { [weak self] data, _ in
+        guard let self, let data else { return }
+        self.altitudeChanged(data.altitude)
+      }
+    } else if CMAltimeter.isRelativeAltitudeAvailable() {
+      absoluteAltitude = false
+      altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
+        guard let self, let data else { return }
+        let relative = data.relativeAltitude.doubleValue
+        self.relativeAltitude = relative
+        if let offset = self.altitudeOffset { self.altitudeChanged(offset + relative) }
+      }
+    }
+  }
+
+  private func stopSensors() {
+    locationManager.stopUpdatingLocation()
+    altimeter.stopAbsoluteAltitudeUpdates()
+    altimeter.stopRelativeAltitudeUpdates()
+    timer?.invalidate()
+    timer = nil
+  }
+
+  private func altitudeChanged(_ altitude: Double) {
+    currentAltitude = altitude
+    metrics?.setAltitude(altitude, counting: state == .running)
+  }
+
+  private func handle(_ location: CLLocation) {
+    guard location.horizontalAccuracy > 0 else { return }
+    gpsAccuracy = location.horizontalAccuracy
+    guard location.horizontalAccuracy <= 30 else { return }
+
+    if !absoluteAltitude, altitudeOffset == nil, let relative = relativeAltitude,
+      location.verticalAccuracy > 0, location.verticalAccuracy < 15
+    {
+      altitudeOffset = location.altitude - relative
+    }
+    guard state == .running else { return }
+    metrics?.addLocation(location, counting: true)
+
+    // The route keeps the barometer's altitude, steadier than the GPS's:
+    // OpenAthlete then counts the climb from it
+    let stored =
+      currentAltitude.map {
+        CLLocation(
+          coordinate: location.coordinate, altitude: $0,
+          horizontalAccuracy: location.horizontalAccuracy, verticalAccuracy: 2,
+          course: location.course, speed: location.speed, timestamp: location.timestamp)
+      } ?? location
+    routeBuilder?.insertRouteData([stored]) { _, _ in }
+
+    // The map's line: a point every 10 m is plenty for a watch
+    if let last = lastRoutePoint, location.distance(from: last) < 10 { return }
+    lastRoutePoint = location
+    route.append(location.coordinate)
+  }
+
+  // MARK: - Once a second
+
+  private func startTimer() {
+    timer?.invalidate()
+    let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+    RunLoop.main.add(timer, forMode: .common)
+    self.timer = timer
+  }
+
+  private func tick() {
+    guard let metrics, let builder else { return }
+    let now = Date()
+    let activeTime = builder.elapsedTime(at: now)
+    let elapsed = now.timeIntervalSince(startDate ?? now)
+    metrics.tick(
+      now: now, activeTime: activeTime, elapsedTime: elapsed, isActive: state == .running)
+
+    if state == .running {
+      if let runner, !runner.finished {
+        switch runner.tick(activeTime: activeTime, metrics: metrics) {
+        case .countdown:
+          if settings.intervalAlerts { play(.click) }
+        case .advanced:
+          closeLap()
+          play(.notification)
+        case .finished:
+          closeLap()
+          play(.success)
+        case .none:
+          break
+        }
+      } else if let every = settings.autoLapMeters, every > 0, metrics.lapDistance >= every {
+        // Steps make the laps of a planned session; the auto lap the others
+        closeLap()
+        play(.notification)
+      }
+      checkAlarms(metrics)
+    }
+    interval = runner?.status(activeTime: activeTime, metrics: metrics)
+    snapshot = metrics.snapshot
+  }
+
+  private func closeLap() {
+    guard let builder, let start = lapStartDate else { return }
+    let now = Date()
+    if now.timeIntervalSince(start) >= 1 {
+      let event = HKWorkoutEvent(
+        type: .lap, dateInterval: DateInterval(start: start, end: now), metadata: nil)
+      builder.addWorkoutEvents([event]) { _, _ in }
+    }
+    lapStartDate = now
+    metrics?.newLap()
+  }
+
+  /// A vibration when a value stays out of its range for 8 s, every 20 s
+  /// at most: the step's target, or the sport's own alarms
+  private func checkAlarms(_ metrics: MetricsEngine) {
+    var status: TargetStatus?
+    if let interval, !interval.finished, interval.target != nil {
+      status = settings.intervalAlerts ? interval.status : nil
+    } else {
+      let alarms = settings.alarms
+      if alarms.heartRateEnabled, let hr = metrics.currentHeartRate {
+        if hr < alarms.heartRateLow { status = .below }
+        if hr > alarms.heartRateHigh { status = .above }
+      }
+      if status == nil, alarms.paceEnabled, let speed = metrics.targetValue(for: .speed),
+        speed > 0.5
+      {
+        if speed < 1000 / alarms.paceSlowest { status = .below }
+        if speed > 1000 / alarms.paceFastest { status = .above }
+      }
+    }
+    guard let status, status != .inRange else {
+      outOfRangeSince = nil
+      return
+    }
+    let now = Date()
+    let since = outOfRangeSince ?? now
+    outOfRangeSince = since
+    if now.timeIntervalSince(since) >= 8,
+      now.timeIntervalSince(lastAlarm ?? .distantPast) >= 20
+    {
+      lastAlarm = now
+      play(status == .below ? .directionUp : .directionDown)
+    }
+  }
+
+  // MARK: - The end
+
+  private func finish(at date: Date) {
+    stopSensors()
+    guard let builder else {
+      state = .idle
+      return
+    }
+    if discarding {
+      builder.discardWorkout()
+      routeBuilder?.discard()
+      state = .idle
+      return
+    }
+    closeLap()
+    let sport = self.sport
+    let name = plannedName ?? sport.recordingName(at: startDate ?? date)
+    let final = metrics?.snapshot ?? snapshot
+    // Apple Health has no trail run, ski tour or gravel ride: the server
+    // gets them from here after the import (Account.applyCorrections)
+    let metadata: [String: Any] = [
+      HKMetadataKeyIndoorWorkout: false,
+      "OpenAthleteSport": sport.serverSport,
+      "OpenAthleteName": name,
+    ]
+    builder.addMetadata(metadata) { [weak self] _, _ in
+      builder.endCollection(withEnd: date) { _, _ in
+        builder.finishWorkout { workout, error in
+          DispatchQueue.main.async {
+            guard let self else { return }
+            guard let workout else {
+              self.fail(error)
+              return
+            }
+            self.routeBuilder?.finishRoute(with: workout, metadata: nil) { _, _ in }
+            Account.shared.queueCorrection(start: workout.startDate, sport: sport, name: name)
+            self.summary = WorkoutSummary(
+              name: name, sport: sport, activeTime: final.activeTime, distance: final.distance,
+              ascent: final.ascent, averageHeartRate: final.averageHeartRate,
+              normalizedGradedSpeed: final.normalizedGradedSpeed,
+              averageSpeed: final.averageSpeed)
+            self.state = .saved
+            self.play(.stop)
+            Task { await Account.shared.applyCorrections() }
+          }
+        }
+      }
+    }
+  }
+
+  private func fail(_ error: Error?) {
+    stopSensors()
+    state = .failed(error?.localizedDescription ?? "Aufzeichnung fehlgeschlagen")
+  }
+
+  /// After a crash or a restart of the app during a workout
+  func recover() {
+    healthStore.recoverActiveWorkoutSession { [weak self] session, _ in
+      DispatchQueue.main.async {
+        guard let self, let session else { return }
+        let sport =
+          Sport.allCases.first { $0.activityType == session.workoutConfiguration.activityType }
+          ?? .running
+        self.sport = sport
+        self.settings = SettingsStore.shared.settings(for: sport)
+        self.metrics = MetricsEngine(
+          sport: sport, profile: AthleteProfile(today: Account.shared.today, sport: sport))
+        let builder = session.associatedWorkoutBuilder()
+        session.delegate = self
+        builder.delegate = self
+        self.session = session
+        self.builder = builder
+        self.routeBuilder = HKWorkoutRouteBuilder(healthStore: self.healthStore, device: nil)
+        self.startDate = session.startDate ?? Date()
+        self.lapStartDate = Date()
+        self.state = session.state == .paused ? .paused : .running
+        self.startSensors()
+        self.startTimer()
+      }
+    }
+  }
+
+  private func play(_ type: WKHapticType) {
+    WKInterfaceDevice.current().play(type)
+  }
+}
+
+// MARK: - HealthKit
+
+extension WorkoutManager: HKWorkoutSessionDelegate {
+  func workoutSession(
+    _ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
+    from fromState: HKWorkoutSessionState, date: Date
+  ) {
+    DispatchQueue.main.async {
+      switch toState {
+      case .running: self.state = .running
+      case .paused: self.state = .paused
+      case .ended: self.finish(at: date)
+      default: break
+      }
+    }
+  }
+
+  func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+    DispatchQueue.main.async { self.fail(error) }
+  }
+}
+
+extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
+  func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+
+  func workoutBuilder(
+    _ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>
+  ) {
+    for type in collectedTypes {
+      guard let quantityType = type as? HKQuantityType,
+        let statistics = workoutBuilder.statistics(for: quantityType)
+      else { continue }
+      DispatchQueue.main.async { self.consume(quantityType, statistics) }
+    }
+  }
+
+  private func consume(_ type: HKQuantityType, _ statistics: HKStatistics) {
+    guard let metrics else { return }
+    let recent = statistics.mostRecentQuantity()
+    let sum = statistics.sumQuantity()
+    let identifier = HKQuantityTypeIdentifier(rawValue: type.identifier)
+    switch identifier {
+    case .heartRate:
+      if let value = recent?.doubleValue(for: .count().unitDivided(by: .minute())) {
+        metrics.addHeartRate(value)
+      }
+    case .activeEnergyBurned:
+      if let value = sum?.doubleValue(for: .kilocalorie()) { metrics.setCalories(value) }
+    case .distanceWalkingRunning, .distanceCycling:
+      if let value = sum?.doubleValue(for: .meter()) { metrics.setBuilderDistance(value) }
+    case .stepCount:
+      if let value = sum?.doubleValue(for: .count()) { metrics.setSteps(value) }
+    case .runningPower, .cyclingPower:
+      if let value = recent?.doubleValue(for: .watt()) { metrics.addPower(value) }
+    case .cyclingCadence:
+      if let value = recent?.doubleValue(for: .count().unitDivided(by: .minute())) {
+        metrics.addCyclingCadence(value)
+      }
+    case .runningStrideLength:
+      if let value = recent?.doubleValue(for: .meter()) { metrics.setStrideLength(value) }
+    case .runningGroundContactTime:
+      if let value = recent?.doubleValue(for: .secondUnit(with: .milli)) {
+        metrics.setGroundContactTime(value)
+      }
+    case .runningVerticalOscillation:
+      if let value = recent?.doubleValue(for: .meterUnit(with: .centi)) {
+        metrics.setVerticalOscillation(value)
+      }
+    default:
+      if #available(watchOS 11.0, *), identifier == .distanceCrossCountrySkiing,
+        let value = sum?.doubleValue(for: .meter())
+      {
+        metrics.setBuilderDistance(value)
+      }
+    }
+  }
+}
+
+// MARK: - Location
+
+extension WorkoutManager: CLLocationManagerDelegate {
+  func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    DispatchQueue.main.async {
+      for location in locations { self.handle(location) }
+    }
+  }
+
+  func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+}

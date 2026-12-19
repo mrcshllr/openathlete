@@ -1,0 +1,292 @@
+import Foundation
+
+/// A range a step asks to hold. Speeds in m/s for pace and speed.
+struct StepTarget: Hashable {
+  enum Kind { case heartRate, power, pace, speed, cadence }
+  var kind: Kind
+  var low: Double
+  var high: Double
+
+  var unit: String {
+    switch kind {
+    case .heartRate: return "bpm"
+    case .power: return "W"
+    case .pace: return "/km"
+    case .speed: return "km/h"
+    case .cadence: return "/min"
+    }
+  }
+
+  var rangeText: String {
+    switch kind {
+    case .pace:
+      // The faster pace first reads oddly: slow to fast, as on Garmin
+      return "\(Format.pace(low))–\(Format.pace(high))"
+    case .speed:
+      return "\(Format.speed(low))–\(Format.speed(high))"
+    default:
+      return "\(Int(low.rounded()))–\(Int(high.rounded()))"
+    }
+  }
+
+  func format(_ value: Double?) -> String {
+    switch kind {
+    case .pace: return Format.pace(value)
+    case .speed: return Format.speed(value)
+    default: return Format.integer(value)
+    }
+  }
+
+  /// Below means too easy: too slow, too low a pulse or power
+  func status(_ value: Double?) -> TargetStatus? {
+    guard let value, value > 0 else { return nil }
+    if value < low { return .below }
+    if value > high { return .above }
+    return .inRange
+  }
+}
+
+/// One step as the watch runs it: repeats unrolled
+struct RunStep: Hashable {
+  enum Duration: Hashable {
+    case time(TimeInterval)
+    case distance(Double)
+    case calories(Double)
+    case heartRateBelow(Double)
+    case heartRateAbove(Double)
+    /// Until the lap button: Garmin's OPEN, the server's LAP_BUTTON and OPEN
+    case lapButton
+  }
+
+  var intensity: String
+  var title: String
+  var note: String
+  var duration: Duration
+  var target: StepTarget?
+  /// A target the watch cannot measure against (a % of an unset reference)
+  var targetNote: String?
+  /// "2/5" inside a repeat
+  var repeatLabel: String?
+
+  static func intensityTitle(_ intensity: String) -> String {
+    switch intensity {
+    case "WARMUP": return "Aufwärmen"
+    case "COOLDOWN": return "Auslaufen"
+    case "REST", "RECOVERY": return "Erholung"
+    case "ACTIVE", "INTERVAL": return "Belastung"
+    default: return "Training"
+    }
+  }
+
+  /// Steps of the server, with repeats unrolled and targets resolved
+  static func flatten(_ steps: [PlannedStep], profile: AthleteProfile?) -> [RunStep] {
+    var result: [RunStep] = []
+    for planned in steps {
+      switch planned {
+      case .step(let step):
+        result.append(RunStep(step, profile: profile, repeatLabel: nil))
+      case .repeatBlock(let count, let children):
+        for round in 1...max(1, count) {
+          for child in flatten(children, profile: profile) {
+            var copy = child
+            copy.repeatLabel = copy.repeatLabel ?? "\(round)/\(count)"
+            result.append(copy)
+          }
+        }
+      }
+    }
+    return result
+  }
+
+  init(_ step: PlannedStep.Step, profile: AthleteProfile?, repeatLabel: String?) {
+    intensity = step.intensity
+    title = Self.intensityTitle(step.intensity)
+    note = step.description
+    self.repeatLabel = repeatLabel
+    let value = step.durationValue ?? 0
+    if value <= 0 {
+      duration = .lapButton
+    } else {
+      switch step.durationType {
+      case "TIME", "FIXED_REST": duration = .time(value)
+      case "DISTANCE": duration = .distance(value)
+      case "CALORIES": duration = .calories(value)
+      case "HR_LESS_THAN": duration = .heartRateBelow(value)
+      case "HR_GREATER_THAN": duration = .heartRateAbove(value)
+      default: duration = .lapButton
+      }
+    }
+    (target, targetNote) = Self.target(step, profile: profile)
+  }
+
+  private static func target(_ step: PlannedStep.Step, profile: AthleteProfile?) -> (
+    StepTarget?, String?
+  ) {
+    guard let type = step.targetType, var low = step.targetValueLow,
+      var high = step.targetValueHigh
+    else { return (nil, nil) }
+    if step.targetValueType == "PERCENT" {
+      // A % of the athlete's own reference, which the server did not have
+      let reference = type == "POWER" ? profile?.ftp : profile?.heartRateMax
+      guard let reference, reference > 0 else {
+        let name = type == "POWER" ? "FTP" : "HFmax"
+        return (nil, "\(Int(low))–\(Int(high)) % \(name)")
+      }
+      low = low / 100 * reference
+      high = high / 100 * reference
+    }
+    let kind: StepTarget.Kind
+    switch type {
+    case "HEART_RATE": kind = .heartRate
+    case "POWER": kind = .power
+    case "PACE": kind = .pace
+    case "SPEED": kind = .speed
+    case "CADENCE": kind = .cadence
+    default: return (nil, nil)
+    }
+    return (StepTarget(kind: kind, low: min(low, high), high: max(low, high)), nil)
+  }
+}
+
+/// What the interval page and the step fields show
+struct IntervalStatus {
+  var step: RunStep
+  var index: Int
+  var count: Int
+  var remainingText: String
+  var remainingUnit: String
+  /// 0 to 1 through a step of fixed length
+  var progress: Double?
+  var target: StepTarget?
+  var status: TargetStatus?
+  var currentText: String?
+  var next: RunStep?
+  var finished: Bool
+}
+
+/// Runs a planned session step by step, by time, distance, energy, pulse or
+/// lap button, and says when to change steps.
+final class IntervalRunner {
+  enum Event: Equatable { case none, countdown(Int), advanced, finished }
+
+  let session: PlannedSession
+  let steps: [RunStep]
+  private(set) var index = 0
+  private(set) var finished = false
+
+  private var startTime: TimeInterval = 0
+  private var startDistance: Double = 0
+  private var startCalories: Double = 0
+  private var lastCountdown: Int?
+
+  init(session: PlannedSession, profile: AthleteProfile?) {
+    self.session = session
+    self.steps = RunStep.flatten(session.steps, profile: profile)
+    finished = steps.isEmpty
+  }
+
+  var current: RunStep? { finished ? nil : steps[safe: index] }
+
+  func begin(activeTime: TimeInterval, distance: Double, calories: Double) {
+    startTime = activeTime
+    startDistance = distance
+    startCalories = calories
+    lastCountdown = nil
+  }
+
+  /// Checks the current step; the caller closes the lap on `advanced`
+  func tick(activeTime: TimeInterval, metrics: MetricsEngine) -> Event {
+    guard let step = current else { return .none }
+    switch step.duration {
+    case .time(let seconds):
+      let left = Int((seconds - (activeTime - startTime)).rounded(.up))
+      if left <= 0 { return advance(activeTime: activeTime, metrics: metrics) }
+      if left <= 3, left != lastCountdown {
+        lastCountdown = left
+        return .countdown(left)
+      }
+    case .distance(let meters):
+      if metrics.totalDistance - startDistance >= meters {
+        return advance(activeTime: activeTime, metrics: metrics)
+      }
+    case .calories(let kcal):
+      if metrics.calories - startCalories >= kcal {
+        return advance(activeTime: activeTime, metrics: metrics)
+      }
+    case .heartRateBelow(let bpm):
+      if let hr = metrics.currentHeartRate, hr < bpm, activeTime - startTime > 10 {
+        return advance(activeTime: activeTime, metrics: metrics)
+      }
+    case .heartRateAbove(let bpm):
+      if let hr = metrics.currentHeartRate, hr > bpm {
+        return advance(activeTime: activeTime, metrics: metrics)
+      }
+    case .lapButton:
+      break
+    }
+    return .none
+  }
+
+  /// The lap button, or a step that is done
+  @discardableResult
+  func advance(activeTime: TimeInterval, metrics: MetricsEngine) -> Event {
+    guard !finished else { return .none }
+    index += 1
+    if index >= steps.count {
+      finished = true
+      return .finished
+    }
+    begin(activeTime: activeTime, distance: metrics.totalDistance, calories: metrics.calories)
+    return .advanced
+  }
+
+  func status(activeTime: TimeInterval, metrics: MetricsEngine) -> IntervalStatus? {
+    guard let step = current else {
+      guard let last = steps.last else { return nil }
+      return IntervalStatus(
+        step: last, index: steps.count, count: steps.count, remainingText: "Fertig",
+        remainingUnit: "", progress: 1, target: nil, status: nil, currentText: nil, next: nil,
+        finished: true)
+    }
+    var remainingText = "Runde"
+    var remainingUnit = ""
+    var progress: Double?
+    switch step.duration {
+    case .time(let seconds):
+      let done = activeTime - startTime
+      remainingText = Format.duration(max(0, seconds - done).rounded(.up))
+      progress = min(1, done / seconds)
+    case .distance(let meters):
+      let done = metrics.totalDistance - startDistance
+      let left = Format.distance(max(0, meters - done))
+      remainingText = left.text
+      remainingUnit = left.unit
+      progress = min(1, done / meters)
+    case .calories(let kcal):
+      let done = metrics.calories - startCalories
+      remainingText = "\(Int(max(0, kcal - done)))"
+      remainingUnit = "kcal"
+      progress = min(1, done / kcal)
+    case .heartRateBelow(let bpm):
+      remainingText = "< \(Int(bpm))"
+      remainingUnit = "bpm"
+    case .heartRateAbove(let bpm):
+      remainingText = "> \(Int(bpm))"
+      remainingUnit = "bpm"
+    case .lapButton:
+      break
+    }
+    let value = step.target.flatMap { metrics.targetValue(for: $0.kind) }
+    return IntervalStatus(
+      step: step, index: index + 1, count: steps.count, remainingText: remainingText,
+      remainingUnit: remainingUnit, progress: progress, target: step.target,
+      status: step.target?.status(value), currentText: step.target?.format(value),
+      next: steps[safe: index + 1], finished: false)
+  }
+}
+
+extension Array {
+  subscript(safe index: Int) -> Element? {
+    indices.contains(index) ? self[index] : nil
+  }
+}

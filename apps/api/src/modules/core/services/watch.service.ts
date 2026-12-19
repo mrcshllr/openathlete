@@ -1,0 +1,187 @@
+import { ForbiddenException, Injectable } from '@nestjs/common';
+
+import { MetricType, SportType } from '@openathlete/database';
+import {
+  WatchSession,
+  WatchTodayResponse,
+  WatchWorkoutStep,
+  mapPrismaWorkoutToDto,
+} from '@openathlete/shared';
+
+import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
+import { PrismaService } from 'src/modules/prisma/services/prisma.service';
+import type {
+  GarminMetrics,
+  GarminZone,
+} from 'src/modules/providers-sync/mapping/garmin-helpers';
+import { mapWorkoutDtoToGarmin } from 'src/modules/providers-sync/mapping/garmin.mapper';
+
+/** The references a watch needs for zones, targets and graded pace */
+const WATCH_METRICS: MetricType[] = [
+  MetricType.VMA,
+  MetricType.PACE_THRESHOLD,
+  MetricType.FTP_RUNNING,
+  MetricType.FTP_CYCLING,
+  MetricType.CRITICAL_POWER_RUNNING,
+  MetricType.CRITICAL_POWER_CYCLING,
+  MetricType.HR_MAX,
+  MetricType.HR_THRESHOLD,
+  MetricType.HR_REST,
+  MetricType.HR_RESERVE,
+];
+
+/**
+ * What a watch app needs to record a day: the planned sessions with steps it
+ * can follow, and the athlete's zones and reference values. The targets are
+ * converted as for Garmin (absolute ranges), so a session reads the same on
+ * every watch.
+ */
+@Injectable()
+export class WatchService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async today(user: AuthUser, date: string): Promise<WatchTodayResponse> {
+    const athleteId = user.athlete?.athleteId;
+    if (!athleteId) {
+      throw new ForbiddenException('Only an athlete records sessions');
+    }
+    // Planned sessions are stored at UTC midnight of their day
+    const start = new Date(`${date}T00:00:00.000Z`);
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+
+    const [events, metricRows, zoneRows] = await Promise.all([
+      this.prisma.event.findMany({
+        where: {
+          athleteId,
+          type: 'TRAINING',
+          startDate: { gte: start, lt: end },
+        },
+        orderBy: { startDate: 'asc' },
+        include: {
+          training: {
+            include: {
+              workout: {
+                include: {
+                  steps: {
+                    // Steps of a repeat come through their block
+                    where: { repeatParentId: null },
+                    include: {
+                      targets: true,
+                      repeatBlock: {
+                        include: {
+                          childSteps: {
+                            include: { targets: true },
+                            orderBy: { orderIndex: 'asc' },
+                          },
+                        },
+                      },
+                    },
+                    orderBy: { orderIndex: 'asc' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.athleteMetric.findMany({
+        where: { athleteId, type: { in: WATCH_METRICS } },
+        orderBy: [{ type: 'asc' }, { date: 'desc' }],
+        distinct: ['type'],
+        select: { type: true, value: true },
+      }),
+      this.prisma.trainingZone.findMany({
+        where: { athleteId },
+        orderBy: { index: 'asc' },
+        select: {
+          trainingZoneId: true,
+          name: true,
+          type: true,
+          values: { select: { min: true, max: true, sports: true } },
+        },
+      }),
+    ]);
+
+    const metrics: GarminMetrics = Object.fromEntries(
+      metricRows.map((row) => [row.type, { value: row.value }]),
+    );
+    const garminZones = zoneRows as unknown as GarminZone[];
+
+    const sessions: WatchSession[] = events.flatMap((event) => {
+      if (!event.training) return [];
+      const sport = event.training.sport as SportType;
+      const steps = event.training.workout
+        ? (mapWorkoutDtoToGarmin(
+            mapPrismaWorkoutToDto(event.training.workout),
+            sport,
+            event.name,
+            event.training.description,
+            { metrics, zones: garminZones },
+          ).segments[0]?.steps ?? [])
+        : [];
+      return [
+        {
+          eventId: event.eventId,
+          name: event.name,
+          sport,
+          description: event.training.description,
+          goalDuration: event.training.goalDuration,
+          goalDistance: event.training.goalDistance,
+          steps: steps.map(toWatchStep),
+        },
+      ];
+    });
+
+    const zones: WatchTodayResponse['zones'] = {
+      HEARTRATE: [],
+      POWER: [],
+      PACE: [],
+    };
+    for (const zone of zoneRows) {
+      for (const value of zone.values) {
+        zones[zone.type].push({
+          name: zone.name,
+          min: value.min,
+          max: value.max,
+          sports: value.sports,
+        });
+      }
+    }
+
+    return {
+      sessions,
+      metrics: Object.fromEntries(
+        metricRows.map((row) => [row.type, row.value]),
+      ),
+      zones,
+    };
+  }
+}
+
+type GarminStep = ReturnType<
+  typeof mapWorkoutDtoToGarmin
+>['segments'][number]['steps'][number];
+
+/** Garmin's step, without what a watch app does not read */
+function toWatchStep(step: GarminStep): WatchWorkoutStep {
+  if (step.type === 'WorkoutRepeatStep') {
+    return {
+      type: 'WorkoutRepeatStep',
+      stepOrder: step.stepOrder,
+      repeatValue: step.repeatValue,
+      steps: step.steps.map(toWatchStep),
+    };
+  }
+  return {
+    type: 'WorkoutStep',
+    stepOrder: step.stepOrder,
+    intensity: step.intensity,
+    description: step.description ?? '',
+    durationType: step.durationType,
+    durationValue: step.durationValue,
+    targetType: step.targetType,
+    targetValueLow: step.targetValueLow,
+    targetValueHigh: step.targetValueHigh,
+    targetValueType: step.targetValueType,
+  };
+}

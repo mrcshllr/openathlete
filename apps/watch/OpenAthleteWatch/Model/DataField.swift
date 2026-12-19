@@ -1,0 +1,304 @@
+import Foundation
+
+/// A figure a data page can show. The raw value is stored in the settings:
+/// never rename a case, only add new ones.
+enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
+  // Time
+  case time, elapsedTime, clock
+  // Distance and speed
+  case distance, pace, averagePace, speed, averageSpeed, maxSpeed
+  case gradeAdjustedPace, normalizedGradedPace
+  // Heart rate
+  case heartRate, averageHeartRate, maxHeartRate, heartRateZone, heartRatePercentMax
+  // Power
+  case power, power3s, averagePower, normalizedPower, maxPower, powerZone
+  // Cadence and running form
+  case cadence, averageCadence, strideLength, groundContactTime, verticalOscillation
+  // Altitude
+  case altitude, ascent, descent, grade, verticalSpeed, averageAscentSpeed
+  // Energy
+  case calories
+  // Laps
+  case lapNumber, lapTime, lapDistance, lapPace, lapSpeed, lapHeartRate, lapPower
+  case lapNormalizedGradedPace, lapAscent, lapAscentSpeed
+  case lastLapTime, lastLapPace, lastLapSpeed
+  // Planned session
+  case stepRemaining, stepTarget
+
+  var id: String { rawValue }
+
+  enum Category: String, CaseIterable, Identifiable {
+    case time = "Zeit"
+    case speed = "Distanz und Tempo"
+    case heartRate = "Puls"
+    case power = "Leistung"
+    case form = "Kadenz und Laufstil"
+    case altitude = "Höhe"
+    case lap = "Runde"
+    case session = "Einheit"
+    case other = "Sonstiges"
+    var id: String { rawValue }
+  }
+
+  var category: Category {
+    switch self {
+    case .time, .elapsedTime, .clock: return .time
+    case .distance, .pace, .averagePace, .speed, .averageSpeed, .maxSpeed,
+      .gradeAdjustedPace, .normalizedGradedPace:
+      return .speed
+    case .heartRate, .averageHeartRate, .maxHeartRate, .heartRateZone, .heartRatePercentMax:
+      return .heartRate
+    case .power, .power3s, .averagePower, .normalizedPower, .maxPower, .powerZone:
+      return .power
+    case .cadence, .averageCadence, .strideLength, .groundContactTime, .verticalOscillation:
+      return .form
+    case .altitude, .ascent, .descent, .grade, .verticalSpeed, .averageAscentSpeed:
+      return .altitude
+    case .calories: return .other
+    case .lapNumber, .lapTime, .lapDistance, .lapPace, .lapSpeed, .lapHeartRate, .lapPower,
+      .lapNormalizedGradedPace, .lapAscent, .lapAscentSpeed, .lastLapTime, .lastLapPace,
+      .lastLapSpeed:
+      return .lap
+    case .stepRemaining, .stepTarget: return .session
+    }
+  }
+
+  /// The name in the field picker
+  var title: String {
+    switch self {
+    case .time: return "Trainingszeit"
+    case .elapsedTime: return "Gesamtzeit"
+    case .clock: return "Uhrzeit"
+    case .distance: return "Distanz"
+    case .pace: return "Pace"
+    case .averagePace: return "Pace Ø"
+    case .speed: return "Geschwindigkeit"
+    case .averageSpeed: return "Geschwindigkeit Ø"
+    case .maxSpeed: return "Geschwindigkeit max"
+    case .gradeAdjustedPace: return "GAP (steigungsbereinigt)"
+    case .normalizedGradedPace: return "NGP"
+    case .heartRate: return "Puls"
+    case .averageHeartRate: return "Puls Ø"
+    case .maxHeartRate: return "Puls max"
+    case .heartRateZone: return "Pulszone"
+    case .heartRatePercentMax: return "Puls % max"
+    case .power: return "Leistung"
+    case .power3s: return "Leistung 3 s"
+    case .averagePower: return "Leistung Ø"
+    case .normalizedPower: return "NP"
+    case .maxPower: return "Leistung max"
+    case .powerZone: return "Leistungszone"
+    case .cadence: return "Kadenz"
+    case .averageCadence: return "Kadenz Ø"
+    case .strideLength: return "Schrittlänge"
+    case .groundContactTime: return "Bodenkontaktzeit"
+    case .verticalOscillation: return "Vertikale Bewegung"
+    case .altitude: return "Höhe"
+    case .ascent: return "Aufstieg"
+    case .descent: return "Abstieg"
+    case .grade: return "Steigung"
+    case .verticalSpeed: return "VAM (Steiggeschw.)"
+    case .averageAscentSpeed: return "VAM Ø bergauf"
+    case .calories: return "Kalorien"
+    case .lapNumber: return "Runde Nr."
+    case .lapTime: return "Rundenzeit"
+    case .lapDistance: return "Rundendistanz"
+    case .lapPace: return "Runde Pace"
+    case .lapSpeed: return "Runde Geschw."
+    case .lapHeartRate: return "Runde Puls Ø"
+    case .lapPower: return "Runde Leistung Ø"
+    case .lapNormalizedGradedPace: return "Runde NGP"
+    case .lapAscent: return "Runde Aufstieg"
+    case .lapAscentSpeed: return "Runde VAM"
+    case .lastLapTime: return "Letzte Runde Zeit"
+    case .lastLapPace: return "Letzte Runde Pace"
+    case .lastLapSpeed: return "Letzte Runde Geschw."
+    case .stepRemaining: return "Schritt verbleibend"
+    case .stepTarget: return "Schritt Ziel"
+    }
+  }
+
+  /// The label above the value on the watch face: short
+  var label: String {
+    switch self {
+    case .time: return "ZEIT"
+    case .elapsedTime: return "GESAMT"
+    case .clock: return "UHR"
+    case .distance: return "DIST"
+    case .pace: return "PACE"
+    case .averagePace: return "PACE Ø"
+    case .speed: return "KM/H"
+    case .averageSpeed: return "KM/H Ø"
+    case .maxSpeed: return "KM/H MAX"
+    case .gradeAdjustedPace: return "GAP"
+    case .normalizedGradedPace: return "NGP"
+    case .heartRate: return "PULS"
+    case .averageHeartRate: return "PULS Ø"
+    case .maxHeartRate: return "PULS MAX"
+    case .heartRateZone: return "HF-ZONE"
+    case .heartRatePercentMax: return "% HFMAX"
+    case .power: return "WATT"
+    case .power3s: return "WATT 3S"
+    case .averagePower: return "WATT Ø"
+    case .normalizedPower: return "NP"
+    case .maxPower: return "WATT MAX"
+    case .powerZone: return "W-ZONE"
+    case .cadence: return "KADENZ"
+    case .averageCadence: return "KADENZ Ø"
+    case .strideLength: return "SCHRITT"
+    case .groundContactTime: return "BODENK."
+    case .verticalOscillation: return "VERT. OSZ."
+    case .altitude: return "HÖHE"
+    case .ascent: return "AUF"
+    case .descent: return "AB"
+    case .grade: return "STEIGUNG"
+    case .verticalSpeed: return "VAM"
+    case .averageAscentSpeed: return "VAM Ø"
+    case .calories: return "KCAL"
+    case .lapNumber: return "RUNDE"
+    case .lapTime: return "R-ZEIT"
+    case .lapDistance: return "R-DIST"
+    case .lapPace: return "R-PACE"
+    case .lapSpeed: return "R-KM/H"
+    case .lapHeartRate: return "R-PULS"
+    case .lapPower: return "R-WATT"
+    case .lapNormalizedGradedPace: return "R-NGP"
+    case .lapAscent: return "R-AUF"
+    case .lapAscentSpeed: return "R-VAM"
+    case .lastLapTime: return "LR-ZEIT"
+    case .lastLapPace: return "LR-PACE"
+    case .lastLapSpeed: return "LR-KM/H"
+    case .stepRemaining: return "REST"
+    case .stepTarget: return "ZIEL"
+    }
+  }
+
+  /// The fields of a category, in the picker's order
+  static func fields(in category: Category) -> [DataField] {
+    allCases.filter { $0.category == category }
+  }
+}
+
+/// What a field shows: the value and its unit
+struct FieldValue {
+  var text: String
+  var unit: String = ""
+  /// A colour hint: in, below or above the target of the current step
+  var status: TargetStatus? = nil
+}
+
+enum TargetStatus { case below, inRange, above }
+
+extension DataField {
+  func value(_ m: MetricsSnapshot, interval: IntervalStatus?) -> FieldValue {
+    let f = Format.self
+    switch self {
+    case .time: return FieldValue(text: f.duration(m.activeTime))
+    case .elapsedTime: return FieldValue(text: f.duration(m.elapsedTime))
+    case .clock: return FieldValue(text: f.clock(m.clock))
+    case .distance: return f.distance(m.distance)
+    case .pace: return FieldValue(text: f.pace(m.speed), unit: "/km")
+    case .averagePace: return FieldValue(text: f.pace(m.averageSpeed), unit: "/km")
+    case .speed: return FieldValue(text: f.speed(m.speed), unit: "km/h")
+    case .averageSpeed: return FieldValue(text: f.speed(m.averageSpeed), unit: "km/h")
+    case .maxSpeed: return FieldValue(text: f.speed(m.maxSpeed), unit: "km/h")
+    case .gradeAdjustedPace: return FieldValue(text: f.pace(m.gradeAdjustedSpeed), unit: "/km")
+    case .normalizedGradedPace:
+      return FieldValue(text: f.pace(m.normalizedGradedSpeed), unit: "/km")
+    case .heartRate: return FieldValue(text: f.integer(m.heartRate), unit: "bpm")
+    case .averageHeartRate: return FieldValue(text: f.integer(m.averageHeartRate), unit: "bpm")
+    case .maxHeartRate: return FieldValue(text: f.integer(m.maxHeartRate), unit: "bpm")
+    case .heartRateZone: return FieldValue(text: m.heartRateZone.map { "Z\($0)" } ?? "--")
+    case .heartRatePercentMax: return FieldValue(text: f.integer(m.heartRatePercentMax), unit: "%")
+    case .power: return FieldValue(text: f.integer(m.power), unit: "W")
+    case .power3s: return FieldValue(text: f.integer(m.power3s), unit: "W")
+    case .averagePower: return FieldValue(text: f.integer(m.averagePower), unit: "W")
+    case .normalizedPower: return FieldValue(text: f.integer(m.normalizedPower), unit: "W")
+    case .maxPower: return FieldValue(text: f.integer(m.maxPower), unit: "W")
+    case .powerZone: return FieldValue(text: m.powerZone.map { "Z\($0)" } ?? "--")
+    case .cadence: return FieldValue(text: f.integer(m.cadence), unit: "/min")
+    case .averageCadence: return FieldValue(text: f.integer(m.averageCadence), unit: "/min")
+    case .strideLength: return FieldValue(text: f.decimal(m.strideLength, digits: 2), unit: "m")
+    case .groundContactTime: return FieldValue(text: f.integer(m.groundContactTime), unit: "ms")
+    case .verticalOscillation:
+      return FieldValue(text: f.decimal(m.verticalOscillation, digits: 1), unit: "cm")
+    case .altitude: return FieldValue(text: f.integer(m.altitude), unit: "m")
+    case .ascent: return FieldValue(text: f.integer(m.ascent), unit: "m")
+    case .descent: return FieldValue(text: f.integer(m.descent), unit: "m")
+    case .grade: return FieldValue(text: f.integer(m.grade.map { $0 * 100 }), unit: "%")
+    case .verticalSpeed: return FieldValue(text: f.integer(m.verticalSpeed), unit: "m/h")
+    case .averageAscentSpeed: return FieldValue(text: f.integer(m.averageAscentSpeed), unit: "m/h")
+    case .calories: return FieldValue(text: f.integer(m.calories), unit: "kcal")
+    case .lapNumber: return FieldValue(text: "\(m.lapNumber)")
+    case .lapTime: return FieldValue(text: f.duration(m.lap.time))
+    case .lapDistance: return f.distance(m.lap.distance)
+    case .lapPace: return FieldValue(text: f.pace(m.lap.averageSpeed), unit: "/km")
+    case .lapSpeed: return FieldValue(text: f.speed(m.lap.averageSpeed), unit: "km/h")
+    case .lapHeartRate: return FieldValue(text: f.integer(m.lap.averageHeartRate), unit: "bpm")
+    case .lapPower: return FieldValue(text: f.integer(m.lap.averagePower), unit: "W")
+    case .lapNormalizedGradedPace:
+      return FieldValue(text: f.pace(m.lap.normalizedGradedSpeed), unit: "/km")
+    case .lapAscent: return FieldValue(text: f.integer(m.lap.ascent), unit: "m")
+    case .lapAscentSpeed: return FieldValue(text: f.integer(m.lap.averageAscentSpeed), unit: "m/h")
+    case .lastLapTime: return FieldValue(text: m.lastLap.map { f.duration($0.time) } ?? "--")
+    case .lastLapPace: return FieldValue(text: f.pace(m.lastLap?.averageSpeed), unit: "/km")
+    case .lastLapSpeed: return FieldValue(text: f.speed(m.lastLap?.averageSpeed), unit: "km/h")
+    case .stepRemaining:
+      guard let interval else { return FieldValue(text: "--") }
+      return FieldValue(text: interval.remainingText, unit: interval.remainingUnit)
+    case .stepTarget:
+      guard let interval, let target = interval.target else { return FieldValue(text: "--") }
+      return FieldValue(text: target.rangeText, unit: target.unit, status: interval.status)
+    }
+  }
+}
+
+/// Number formats of the watch face
+enum Format {
+  static func duration(_ seconds: TimeInterval) -> String {
+    let total = max(0, Int(seconds.rounded(.down)))
+    let h = total / 3600
+    let m = (total % 3600) / 60
+    let s = total % 60
+    return h > 0
+      ? String(format: "%d:%02d:%02d", h, m, s)
+      : String(format: "%d:%02d", m, s)
+  }
+
+  static func clock(_ date: Date) -> String {
+    let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+    return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+  }
+
+  /// Meters below 1 km, kilometers with two decimals above
+  static func distance(_ meters: Double) -> FieldValue {
+    if meters < 1000 {
+      return FieldValue(text: "\(Int(meters.rounded()))", unit: "m")
+    }
+    return FieldValue(text: String(format: "%.2f", meters / 1000), unit: "km")
+  }
+
+  /// Minutes per kilometer; nothing when standing or crawling
+  static func pace(_ speed: Double?) -> String {
+    guard let speed, speed > 0.3 else { return "--:--" }
+    let secondsPerKm = 1000 / speed
+    guard secondsPerKm < 60 * 60 else { return "--:--" }
+    let total = Int(secondsPerKm.rounded())
+    return String(format: "%d:%02d", total / 60, total % 60)
+  }
+
+  static func speed(_ speed: Double?) -> String {
+    guard let speed, speed >= 0 else { return "--" }
+    return String(format: "%.1f", speed * 3.6)
+  }
+
+  static func integer(_ value: Double?) -> String {
+    guard let value, value.isFinite else { return "--" }
+    return "\(Int(value.rounded()))"
+  }
+
+  static func decimal(_ value: Double?, digits: Int) -> String {
+    guard let value, value.isFinite else { return "--" }
+    return String(format: "%.\(digits)f", value)
+  }
+}

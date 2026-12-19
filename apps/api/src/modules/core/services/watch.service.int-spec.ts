@@ -1,0 +1,179 @@
+import { ForbiddenException } from '@nestjs/common';
+
+import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
+import {
+  DELETED_ATHLETE_ID,
+  DELETED_USER_ID,
+  accountFixtureSql,
+} from 'src/modules/auth/services/account-deletion.fixture';
+import { PrismaService } from 'src/modules/prisma/services/prisma.service';
+
+import { WatchService } from './watch.service';
+
+const databaseUrl = process.env.INTEGRATION_DATABASE_URL;
+if (!databaseUrl)
+  throw new Error(
+    'INTEGRATION_DATABASE_URL must point to a disposable test database',
+  );
+
+// The fixture's heart rate zone Z1 (100-130 bpm) of athlete 2001
+const ZONE_ID = 2201;
+
+describe('watch sessions (PostgreSQL)', () => {
+  let prisma: PrismaService;
+  let service: WatchService;
+  const athlete = {
+    userId: DELETED_USER_ID,
+    email: 'athlete@example.com',
+    athlete: { athleteId: DELETED_ATHLETE_ID },
+    coachAthletes: [],
+  } as unknown as AuthUser;
+  const coachOnly = {
+    userId: 999_001,
+    email: 'coach@example.com',
+    athlete: null,
+    coachAthletes: [],
+  } as unknown as AuthUser;
+
+  /** 10 min easy, then 3 × (3 min in Z1, 1 min open) */
+  const plan = (eventId: number, day: string) =>
+    prisma.event.create({
+      data: {
+        eventId,
+        name: `Session ${eventId}`,
+        type: 'TRAINING',
+        startDate: new Date(`${day}T00:00:00Z`),
+        endDate: new Date(`${day}T00:00:00Z`),
+        athleteId: DELETED_ATHLETE_ID,
+        training: {
+          create: {
+            sport: 'RUNNING',
+            goalDuration: 1320,
+            workout: {
+              create: {
+                steps: {
+                  create: [
+                    {
+                      orderIndex: 0,
+                      stepType: 'WARMUP',
+                      durationType: 'TIME',
+                      durationValue: 600,
+                    },
+                    {
+                      orderIndex: 1,
+                      stepType: 'REPEAT',
+                      durationType: 'OPEN',
+                      repeatBlock: {
+                        create: {
+                          repetitions: 3,
+                          childSteps: {
+                            create: [
+                              {
+                                orderIndex: 0,
+                                stepType: 'INTERVAL_ACTIVE',
+                                durationType: 'TIME',
+                                durationValue: 180,
+                                targets: {
+                                  create: {
+                                    targetType: 'ZONE',
+                                    targetValue: ZONE_ID,
+                                  },
+                                },
+                              },
+                              {
+                                orderIndex: 1,
+                                stepType: 'INTERVAL_REST',
+                                durationType: 'TIME',
+                                durationValue: 60,
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+  beforeAll(async () => {
+    prisma = new PrismaService({ datasourceUrl: databaseUrl });
+    await prisma.$connect();
+    service = new WatchService(prisma);
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  beforeEach(async () => {
+    const tables = await prisma.$queryRaw<{ table_name: string }[]>`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations'`;
+    await prisma.$executeRawUnsafe(
+      `TRUNCATE ${tables.map((t) => `"${t.table_name}"`).join(', ')} RESTART IDENTITY CASCADE`,
+    );
+    for (const sql of accountFixtureSql) await prisma.$executeRawUnsafe(sql);
+  });
+
+  it("gives the day's session with targets a watch can follow", async () => {
+    await plan(9101, '2026-03-10');
+    await plan(9102, '2026-03-11');
+    await prisma.athleteMetric.create({
+      data: {
+        type: 'HR_MAX',
+        date: new Date('2026-01-01'),
+        value: 190,
+        athleteId: DELETED_ATHLETE_ID,
+      },
+    });
+
+    const today = await service.today(athlete, '2026-03-10');
+
+    expect(today.sessions).toHaveLength(1);
+    const [session] = today.sessions;
+    expect(session).toMatchObject({
+      eventId: 9101,
+      sport: 'RUNNING',
+      goalDuration: 1320,
+    });
+    expect(session.steps).toHaveLength(2);
+    expect(session.steps[0]).toMatchObject({
+      type: 'WorkoutStep',
+      durationType: 'TIME',
+      durationValue: 600,
+      targetType: null,
+    });
+    // Each step of the block once, inside it
+    expect(session.steps[1]).toMatchObject({
+      type: 'WorkoutRepeatStep',
+      repeatValue: 3,
+      steps: [
+        {
+          type: 'WorkoutStep',
+          durationValue: 180,
+          targetType: 'HEART_RATE',
+          targetValueLow: 100,
+          targetValueHigh: 130,
+        },
+        { type: 'WorkoutStep', durationValue: 60, targetType: null },
+      ],
+    });
+    expect(today.metrics.HR_MAX).toBe(190);
+    expect(today.zones.HEARTRATE).toEqual([
+      { name: 'Z1', min: 100, max: 130, sports: [] },
+    ]);
+  });
+
+  it('gives an empty day, and nothing to a user who is not an athlete', async () => {
+    await plan(9101, '2026-03-10');
+    expect((await service.today(athlete, '2026-03-12')).sessions).toEqual([]);
+    await expect(service.today(coachOnly, '2026-03-10')).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+});

@@ -1,0 +1,243 @@
+import Foundation
+import Observation
+
+enum ServerError: LocalizedError {
+  case notSignedIn
+  case badServer
+  case status(Int)
+
+  var errorDescription: String? {
+    switch self {
+    case .notSignedIn: return "Nicht angemeldet"
+    case .badServer: return "Server-Adresse ungültig"
+    case .status(401): return "E-Mail oder Passwort falsch"
+    case .status(let code): return "Server antwortet \(code)"
+    }
+  }
+}
+
+/// The athlete's account on their OpenAthlete server: sign-in, the day's
+/// sessions and zones (kept for a ride without network), and the sport and
+/// title of recordings once the iPhone has imported them.
+@Observable
+final class Account {
+  static let shared = Account()
+
+  /// The API's address, e.g. https://training.marcushaller.de/api
+  var serverURL: String
+  private(set) var isSignedIn: Bool
+  private(set) var today: TodayResponse
+  private(set) var todayDate: String?
+  private(set) var lastError: String?
+  private(set) var isLoading = false
+
+  private let session: URLSession = {
+    let configuration = URLSessionConfiguration.default
+    configuration.timeoutIntervalForRequest = 20
+    configuration.waitsForConnectivity = false
+    return URLSession(configuration: configuration)
+  }()
+
+  init() {
+    serverURL = UserDefaults.standard.string(forKey: "serverURL") ?? ""
+    isSignedIn = Keychain.get("refreshToken") != nil
+    if let data = UserDefaults.standard.data(forKey: "today"),
+      let cached = try? JSONDecoder().decode(TodayResponse.self, from: data)
+    {
+      today = cached
+      todayDate = UserDefaults.standard.string(forKey: "todayDate")
+    } else {
+      today = .empty
+    }
+  }
+
+  /// The sessions of today only: yesterday's cache is not today's plan
+  var sessionsToday: [PlannedSession] {
+    todayDate == Self.day(Date()) ? today.sessions : []
+  }
+
+  // MARK: - Sign-in
+
+  private struct Tokens: Codable {
+    var accessToken: String
+    var refreshToken: String
+  }
+
+  func signIn(email: String, password: String) async {
+    lastError = nil
+    UserDefaults.standard.set(serverURL, forKey: "serverURL")
+    do {
+      let body = try JSONEncoder().encode(["email": email, "password": password])
+      let (data, _) = try await send("auth/login", method: "POST", body: body, authorized: false)
+      store(try JSONDecoder().decode(Tokens.self, from: data))
+      await refreshToday()
+    } catch {
+      lastError = error.localizedDescription
+    }
+  }
+
+  func signOut() {
+    Keychain.set(nil, for: "accessToken")
+    Keychain.set(nil, for: "refreshToken")
+    isSignedIn = false
+  }
+
+  private func store(_ tokens: Tokens) {
+    Keychain.set(tokens.accessToken, for: "accessToken")
+    Keychain.set(tokens.refreshToken, for: "refreshToken")
+    isSignedIn = true
+  }
+
+  /// A new pair of tokens; signed out when the refresh token expired
+  private func refreshTokens() async throws {
+    guard let refresh = Keychain.get("refreshToken") else { throw ServerError.notSignedIn }
+    let body = try JSONEncoder().encode(["refreshToken": refresh])
+    do {
+      let (data, _) = try await send(
+        "auth/refresh-token", method: "POST", body: body, authorized: false)
+      store(try JSONDecoder().decode(Tokens.self, from: data))
+    } catch ServerError.status(401) {
+      signOut()
+      throw ServerError.notSignedIn
+    }
+  }
+
+  // MARK: - Requests
+
+  private func url(_ path: String) throws -> URL {
+    var base = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    if base.isEmpty { throw ServerError.badServer }
+    if !base.hasPrefix("http") { base = "https://" + base }
+    while base.hasSuffix("/") { base.removeLast() }
+    guard let url = URL(string: "\(base)/\(path)") else { throw ServerError.badServer }
+    return url
+  }
+
+  /// A request, refreshing the access token once when it expired
+  private func send(
+    _ path: String, method: String = "GET", body: Data? = nil, authorized: Bool = true,
+    retried: Bool = false
+  ) async throws -> (Data, HTTPURLResponse) {
+    var request = URLRequest(url: try url(path))
+    request.httpMethod = method
+    request.setValue("application/json", forHTTPHeaderField: "Accept")
+    if let body {
+      request.httpBody = body
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    }
+    if authorized {
+      guard let token = Keychain.get("accessToken") else { throw ServerError.notSignedIn }
+      request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    }
+    let (data, response) = try await session.data(for: request)
+    guard let http = response as? HTTPURLResponse else { throw ServerError.badServer }
+    if http.statusCode == 401, authorized, !retried {
+      try await refreshTokens()
+      return try await send(path, method: method, body: body, authorized: true, retried: true)
+    }
+    guard (200..<300).contains(http.statusCode) else { throw ServerError.status(http.statusCode) }
+    return (data, http)
+  }
+
+  // MARK: - Today
+
+  static func day(_ date: Date) -> String {
+    let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+  }
+
+  /// The day's sessions and zones; the cache stays when offline
+  func refreshToday() async {
+    guard isSignedIn else { return }
+    isLoading = true
+    defer { isLoading = false }
+    let date = Self.day(Date())
+    do {
+      let (data, _) = try await send("watch/today?date=\(date)")
+      let response = try JSONDecoder().decode(TodayResponse.self, from: data)
+      today = response
+      todayDate = date
+      lastError = nil
+      UserDefaults.standard.set(data, forKey: "today")
+      UserDefaults.standard.set(date, forKey: "todayDate")
+    } catch {
+      lastError = error.localizedDescription
+    }
+  }
+
+  // MARK: - Corrections after the import
+
+  /// A recording whose sport or title Apple Health cannot carry
+  struct Correction: Codable, Hashable {
+    var start: Date
+    var sport: String
+    var name: String
+  }
+
+  private let correctionsKey = "pendingCorrections"
+
+  private var corrections: [Correction] {
+    get {
+      guard let data = UserDefaults.standard.data(forKey: correctionsKey) else { return [] }
+      return (try? JSONDecoder().decode([Correction].self, from: data)) ?? []
+    }
+    set {
+      UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: correctionsKey)
+    }
+  }
+
+  func queueCorrection(start: Date, sport: Sport, name: String) {
+    corrections.append(Correction(start: start, sport: sport.serverSport, name: name))
+  }
+
+  private struct ServerEvent: Decodable {
+    var eventId: Int
+    var type: String
+    var startDate: String
+    var name: String?
+    var sport: String?
+  }
+
+  /// Gives the imported activities their sport and title; a recording the
+  /// iPhone has not imported yet waits for the next time, two weeks at most
+  func applyCorrections() async {
+    guard isSignedIn else { return }
+    var waiting: [Correction] = []
+    let parser = ISO8601DateFormatter()
+    parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    let plain = ISO8601DateFormatter()
+    for correction in corrections {
+      if Date().timeIntervalSince(correction.start) > 14 * 86400 { continue }
+      do {
+        let from = parser.string(from: correction.start.addingTimeInterval(-3600))
+        let to = parser.string(from: correction.start.addingTimeInterval(3600))
+        let query = "event?startDate=\(Self.escape(from))&endDate=\(Self.escape(to))"
+        let (data, _) = try await send(query)
+        let events = try JSONDecoder().decode([ServerEvent].self, from: data)
+        let match = events.first { event in
+          guard event.type == "ACTIVITY",
+            let date = parser.date(from: event.startDate) ?? plain.date(from: event.startDate)
+          else { return false }
+          return abs(date.timeIntervalSince(correction.start)) < 120
+        }
+        guard let match else {
+          waiting.append(correction)
+          continue
+        }
+        if match.sport != correction.sport || match.name != correction.name {
+          let body = try JSONEncoder().encode([
+            "type": "ACTIVITY", "sport": correction.sport, "name": correction.name,
+          ])
+          _ = try await send("event/\(match.eventId)", method: "PATCH", body: body)
+        }
+      } catch {
+        waiting.append(correction)
+      }
+    }
+    corrections = waiting
+  }
+
+  private static func escape(_ value: String) -> String {
+    value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value
+  }
+}
