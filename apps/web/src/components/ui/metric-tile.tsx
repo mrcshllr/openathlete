@@ -6,6 +6,8 @@ interface P {
   value: React.ReactNode;
   unit?: string;
   caption?: string;
+  /** A short name for those who know it (CTL), shown on hover */
+  abbreviation?: string;
   /** Only for a value whose colour carries meaning, such as form */
   valueClassName?: string;
   className?: string;
@@ -16,6 +18,7 @@ export function MetricTile({
   value,
   unit,
   caption,
+  abbreviation,
   valueClassName,
   className,
 }: P) {
@@ -26,7 +29,7 @@ export function MetricTile({
     >
       <span
         className="mb-0.5 truncate text-[10px] font-medium text-muted-foreground"
-        title={label}
+        title={abbreviation ? `${label} (${abbreviation})` : label}
       >
         {label}
       </span>

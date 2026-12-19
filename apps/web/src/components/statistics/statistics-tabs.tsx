@@ -1,6 +1,7 @@
 import { useFeature } from '@/hooks/use-feature';
 import { m } from '@/paraglide/messages';
 import { cn } from '@/utils/shadcn';
+import { term } from '@/utils/terms';
 import { Lock } from 'lucide-react';
 
 import { Feature } from '@openathlete/shared';
@@ -13,8 +14,8 @@ import {
 
 const VIEWS: { id: StatisticsView; label: () => string }[] = [
   { id: 'overview', label: m.statistics_view_overview },
-  { id: 'load', label: m.statistics_view_load },
-  { id: 'capacities', label: m.statistics_view_capacities },
+  { id: 'load', label: term.loadTab },
+  { id: 'capacities', label: term.capacities },
   { id: 'trends', label: m.statistics_view_trends },
   { id: 'review', label: m.statistics_view_review },
 ];
@@ -112,7 +113,7 @@ const CAPACITIES: { id: StatisticsCapacity; label: () => string }[] = [
   { id: 'profile', label: m.statistics_capacity_profile },
   { id: 'terrain', label: m.statistics_capacity_terrain },
   { id: 'endurance', label: m.statistics_capacity_endurance },
-  { id: 'physiology', label: m.statistics_capacity_physiology },
+  { id: 'physiology', label: term.physiology },
   { id: 'performance', label: m.statistics_section_performance },
 ];
 
@@ -129,7 +130,7 @@ export function CapacityTabs({
       items={CAPACITIES}
       value={value}
       onChange={onChange}
-      label={m.statistics_view_capacities()}
+      label={term.capacities()}
     />
   );
 }

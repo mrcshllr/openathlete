@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { m } from '@/paraglide/messages';
+import { term } from '@/utils/terms';
 import { NotebookPen } from 'lucide-react';
 
 import { CoachNotebookPanel } from './coach-notebook-panel';
@@ -20,17 +21,17 @@ export function CoachNotesSheet({ athleteId }: { athleteId: number }) {
       <SheetTrigger asChild>
         <Button
           variant="outline"
-          aria-label={m.coach_notes()}
-          title={m.coach_notes()}
+          aria-label={term.coachNotes()}
+          title={term.coachNotes()}
           className="hidden md:inline-flex items-center gap-2"
         >
           <NotebookPen className="h-4 w-4" />
-          <span className="hidden xl:inline">{m.coach_notes()}</span>
+          <span className="hidden xl:inline">{term.coachNotes()}</span>
         </Button>
       </SheetTrigger>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         <SheetHeader>
-          <SheetTitle>{m.coach_notes()}</SheetTitle>
+          <SheetTitle>{term.coachNotes()}</SheetTitle>
         </SheetHeader>
         <Tabs defaultValue="athlete" className="gap-4 px-4 pb-4">
           <TabsList>

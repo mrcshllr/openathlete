@@ -1,10 +1,10 @@
-import { m } from '@/paraglide/messages';
+import { term } from '@/utils/terms';
 import { TrainingPlansView } from '@/views/dashboard/training-plans-view';
 
 export function TrainingPlansPage() {
   return (
     <>
-      <title>{m.training_plans()}</title>
+      <title>{term.trainingPlans()}</title>
       <TrainingPlansView />
     </>
   );

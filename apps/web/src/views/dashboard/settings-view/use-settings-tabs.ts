@@ -1,12 +1,15 @@
 import { useAdminAccessQuery } from '@/api/admin';
 import { useCurrentSubscription } from '@/api/subscription';
 import { useUserRoles } from '@/contexts/auth';
+import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { m } from '@/paraglide/messages';
 import { purchaseChannel } from '@/utils/capacitor';
+import { term } from '@/utils/terms';
 import {
   Bike,
   Bot,
   CreditCard,
+  Download,
   Heart,
   type LucideIcon,
   Mail,
@@ -22,6 +25,7 @@ import {
 
 export const SETTINGS_TAB_ICONS: Record<string, LucideIcon> = {
   connectors: Plug,
+  import: Download,
   profile: UserRound,
   equipment: Bike,
   training_zones: Zap,
@@ -38,6 +42,7 @@ export const SETTINGS_TAB_ICONS: Record<string, LucideIcon> = {
 
 const TRAINING_TABS = [
   'connectors',
+  'import',
   'training_zones',
   'equipment',
   'coaches',
@@ -51,7 +56,7 @@ const TRAINING_TABS = [
 const TASK_GROUPS: { id: string; tabs: string[] }[] = [
   { id: 'account', tabs: ['subscription', 'contribute'] },
   { id: 'training', tabs: ['training_zones', 'equipment', 'ai', 'agents'] },
-  { id: 'connections', tabs: ['connectors'] },
+  { id: 'connections', tabs: ['connectors', 'import'] },
   { id: 'team', tabs: ['coaches', 'athletes', 'clubs', 'invitations'] },
   { id: 'administration', tabs: ['administration'] },
 ];
@@ -59,6 +64,7 @@ const TASK_GROUPS: { id: string; tabs: string[] }[] = [
 /** The settings pages this user has, on this build of the app. */
 export function useSettingsTabs() {
   const roles = useUserRoles();
+  const byTask = useTaskNavigation();
   const { data: subscription, isPending: isLoadingSubscription } =
     useCurrentSubscription();
   // The instance's administrators only: nothing to see for the others
@@ -75,6 +81,8 @@ export function useSettingsTabs() {
 
   const allowedTabs = [
     'connectors',
+    // By task, the imports leave the connectors for a page of their own
+    ...(byTask ? ['import'] : []),
     'profile',
     'equipment',
     'training_zones',
@@ -90,7 +98,8 @@ export function useSettingsTabs() {
     ...(adminAccess?.admin ? ['administration'] : []),
   ];
   const tabLabels: Record<string, string> = {
-    connectors: m.connectors(),
+    connectors: term.connectors(),
+    import: m.settings_import(),
     profile: m.profile(),
     equipment: m.equipment(),
     training_zones: m.training_zones(),
@@ -101,11 +110,12 @@ export function useSettingsTabs() {
     clubs: m.clubs(),
     invitations: m.invitations(),
     subscription: m.subscription(),
-    contribute: m.contribute(),
+    contribute: term.contribute(),
     administration: m.admin_tab(),
   };
   const tabDescriptions: Record<string, string> = {
     connectors: m.connect_activity_tracking_services(),
+    import: m.settings_import_description(),
     profile: m.update_profile_information(),
     equipment: m.equipment_tab_description(),
     training_zones: m.training_zones_tab_description(),

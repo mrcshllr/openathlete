@@ -1,6 +1,6 @@
 import { useGetMyAthleteQuery } from '@/api/athlete';
 import { LoadingScreen } from '@/components/loading-screen';
-import { m } from '@/paraglide/messages';
+import { term } from '@/utils/terms';
 import { MetricsView } from '@/views/dashboard';
 
 export function MetricsPage() {
@@ -12,7 +12,7 @@ export function MetricsPage() {
 
   return (
     <>
-      <title>{m.metrics()}</title>
+      <title>{term.metrics()}</title>
       <MetricsView athleteId={athlete.athleteId} />
     </>
   );

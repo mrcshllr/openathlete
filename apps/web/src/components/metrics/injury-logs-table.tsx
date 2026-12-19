@@ -19,6 +19,7 @@ import { m } from '@/paraglide/messages';
 import { getPainScoreColor } from '@/utils/color';
 import { injuryStatusLabelMap } from '@/utils/label-map/core';
 import { cn } from '@/utils/shadcn';
+import { term } from '@/utils/terms';
 import { format } from 'date-fns';
 
 import { AthleteInjury } from '@openathlete/shared';
@@ -40,7 +41,7 @@ export function InjuryLogsTable({
     return (
       <Card className={className}>
         <CardHeader>
-          <CardTitle>{m.injury_logs()}</CardTitle>
+          <CardTitle>{term.injuries()}</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
@@ -68,7 +69,7 @@ export function InjuryLogsTable({
     return (
       <Card className={className}>
         <CardHeader>
-          <CardTitle>{m.injury_logs()}</CardTitle>
+          <CardTitle>{term.injuries()}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-sm text-muted-foreground">
@@ -82,7 +83,7 @@ export function InjuryLogsTable({
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>{m.injury_logs()}</CardTitle>
+        <CardTitle>{term.injuries()}</CardTitle>
         <CardDescription>{m.injury_logs_description()}</CardDescription>
       </CardHeader>
       <CardContent>

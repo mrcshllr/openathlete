@@ -17,6 +17,7 @@ import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import { WORLD_PATH, getPath } from '@/routes/paths';
 import { SUPPORTED_LOCALES, getLocaleName } from '@/utils/locales';
+import { term } from '@/utils/terms';
 import {
   SETTINGS_TAB_ICONS,
   useSettingsTabs,
@@ -225,7 +226,9 @@ function MeScreen() {
           className={rowClass}
         >
           <ClipboardList className="size-5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate">{m.training_plans()}</span>
+          <span className="min-w-0 flex-1 truncate">
+            {term.trainingPlans()}
+          </span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
         </Link>
       </Group>

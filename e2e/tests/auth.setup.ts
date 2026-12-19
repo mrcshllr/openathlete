@@ -13,6 +13,11 @@ setup('log in the shared athlete', async ({ page, request }) => {
   await page.fill('input[name="password"]', athlete.password);
   await page.click('button[type="submit"]');
   await expect(page).toHaveURL(/\/dashboard/);
+  // The suites were written for the classic desktop navigation; the one by
+  // task has its own tests (use-navigation-style, app-sidebar)
+  await page.evaluate(() =>
+    localStorage.setItem('openathlete_navigation_style', 'classic'),
+  );
 
   await page.context().storageState({ path: AUTH_FILE });
 });

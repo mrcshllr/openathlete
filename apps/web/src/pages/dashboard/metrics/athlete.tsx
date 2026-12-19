@@ -1,4 +1,4 @@
-import { m } from '@/paraglide/messages';
+import { term } from '@/utils/terms';
 import { MetricsView } from '@/views/dashboard';
 import { useParams } from 'react-router-dom';
 
@@ -7,7 +7,7 @@ export function AthleteMetricsPage() {
 
   return (
     <>
-      <title>{m.metrics()}</title>
+      <title>{term.metrics()}</title>
       <MetricsView
         athleteId={athleteId ? Number.parseInt(athleteId, 10) : undefined}
       />

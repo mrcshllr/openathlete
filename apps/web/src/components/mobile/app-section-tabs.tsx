@@ -2,6 +2,7 @@ import { useGetMyCoachesQuery } from '@/api/athlete';
 import { m } from '@/paraglide/messages';
 import { getPath } from '@/routes/paths';
 import { cn } from '@/utils/shadcn';
+import { term } from '@/utils/terms';
 import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 
@@ -25,8 +26,8 @@ export function AppSectionTabs({ className }: { className?: string }) {
     summary: m.dashboard(),
     statistics: m.statistics(),
     records: m.records(),
-    metrics: m.metrics(),
-    notes: m.coach_notes(),
+    metrics: term.metrics(),
+    notes: term.coachNotes(),
     questionnaires: m.questionnaires(),
     'my-questionnaires': m.questionnaires(),
     settings: m.settings(),

@@ -5,12 +5,13 @@ import {
 import { PageTitle } from '@/components/ui/page-title';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { m } from '@/paraglide/messages';
+import { term } from '@/utils/terms';
 
 /** The library of training plans, and the plans now on a calendar */
 export function TrainingPlansView() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5 p-4 md:p-8">
-      <PageTitle desktopOnly>{m.training_plans()}</PageTitle>
+      <PageTitle desktopOnly>{term.trainingPlans()}</PageTitle>
       <Tabs defaultValue="library" className="gap-4">
         <TabsList>
           <TabsTrigger value="library">

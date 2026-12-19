@@ -1,6 +1,7 @@
 import { useGetMyCoachedAthletesQuery } from '@/api/athlete';
 import { m } from '@/paraglide/messages';
 import { cn } from '@/utils/shadcn';
+import { term } from '@/utils/terms';
 import { Link, useLocation } from 'react-router-dom';
 
 import {
@@ -19,11 +20,11 @@ const label = (page: AthletePage) => {
     case 'records':
       return m.records();
     case 'metrics':
-      return m.metrics();
+      return term.metrics();
     case 'questionnaires':
       return m.questionnaires();
     case 'notes':
-      return m.coach_notes();
+      return term.coachNotes();
     case 'settings':
       return m.settings();
   }

@@ -3,6 +3,7 @@ import { PageTitle } from '@/components/ui/page-title';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAthleteInfo } from '@/hooks/use-athlete-info';
 import { m } from '@/paraglide/messages';
+import { term } from '@/utils/terms';
 
 interface P {
   /** One athlete's notes; none: the notebook and all of the coach's notes */
@@ -29,7 +30,7 @@ export function NotesView({ athleteId }: P) {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5 p-4 md:p-8">
-      <PageTitle desktopOnly>{m.coach_notes()}</PageTitle>
+      <PageTitle desktopOnly>{term.coachNotes()}</PageTitle>
       <Tabs defaultValue="notebook" className="gap-4">
         <TabsList>
           <TabsTrigger value="notebook">{m.coach_notebook()}</TabsTrigger>

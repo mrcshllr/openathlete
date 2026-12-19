@@ -15,6 +15,7 @@ import {
 import { useUserRoles } from '@/contexts/auth';
 import { useSpaceContext } from '@/contexts/space';
 import { m } from '@/paraglide/messages';
+import { term } from '@/utils/terms';
 import { ChevronsUpDown, Medal, Users } from 'lucide-react';
 import * as React from 'react';
 
@@ -112,7 +113,7 @@ export function SpaceSwitcher() {
             sideOffset={4}
           >
             <DropdownMenuLabel className="text-muted-foreground text-xs">
-              {m.spaces()}
+              {term.spaces()}
             </DropdownMenuLabel>
             {spaces.map((space, index) => (
               <DropdownMenuItem

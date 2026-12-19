@@ -26,6 +26,7 @@ import { useSpaceContext } from '@/contexts/space';
 import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { m } from '@/paraglide/messages';
 import { getPath } from '@/routes/paths';
+import { term } from '@/utils/terms';
 import { WorldNavLink } from '@/world/brand/world-nav-link';
 import {
   Activity,
@@ -94,12 +95,12 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
               icon: ClipboardList,
             },
             {
-              title: m.coach_notes(),
+              title: term.coachNotes(),
               url: getPath(['dashboard', 'notes']),
               icon: NotebookPen,
             },
             {
-              title: m.training_plans(),
+              title: term.trainingPlans(),
               url: getPath(['dashboard', 'plans']),
               icon: ClipboardList,
             },
@@ -125,13 +126,13 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
               spaces: ['COACH'] as UserRole[],
             },
             {
-              title: m.coach_notes(),
+              title: term.coachNotes(),
               url: getPath(['dashboard', 'notes']),
               icon: NotebookPen,
               spaces: ['COACH'] as UserRole[],
             },
             {
-              title: m.training_plans(),
+              title: term.trainingPlans(),
               url: getPath(['dashboard', 'plans']),
               icon: ClipboardList,
               spaces: ['COACH'] as UserRole[],
@@ -163,7 +164,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
             icon: MedalIcon,
           },
           {
-            title: m.metrics(),
+            title: term.metrics(),
             url: getPath(['dashboard', 'metrics']) + `/${athlete.athleteId}`,
             icon: Activity,
           },
@@ -175,7 +176,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
             icon: ClipboardList,
           },
           {
-            title: m.coach_notes(),
+            title: term.coachNotes(),
             url: getPath(['dashboard', 'notes']) + `/${athlete.athleteId}`,
             icon: NotebookPen,
           },
@@ -215,7 +216,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
           icon: MessageCircle,
         },
         {
-          title: m.training_plans(),
+          title: term.trainingPlans(),
           url: getPath(['dashboard', 'plans']),
           icon: ClipboardList,
         },
@@ -243,7 +244,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         spaces: ['ATHLETE'] as UserRole[],
       },
       {
-        title: m.metrics(),
+        title: term.metrics(),
         url: getPath(['dashboard', 'metrics']),
         icon: Activity,
         spaces: ['ATHLETE'] as UserRole[],
@@ -260,7 +261,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
           ]
         : []),
       {
-        title: m.training_plans(),
+        title: term.trainingPlans(),
         url: getPath(['dashboard', 'plans']),
         icon: ClipboardList,
         spaces: ['ATHLETE'] as UserRole[],

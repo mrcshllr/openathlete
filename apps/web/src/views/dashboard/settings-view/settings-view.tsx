@@ -17,6 +17,7 @@ import { CoachesTab } from './coaches-tab';
 import { ConnectorsTab } from './connectors-tab';
 import { ContributeTab } from './contribute-tab';
 import { EquipmentTab } from './equipment-tab';
+import { ImportTab } from './import-tab';
 import { InvitationsTab } from './invitations-tab';
 import { ProfileTab } from './profile-tab';
 import { SettingsNav } from './settings-nav';
@@ -25,6 +26,7 @@ import { useSettingsTabs } from './use-settings-tabs';
 
 const TAB_PAGES: Record<string, ComponentType> = {
   connectors: ConnectorsTab,
+  import: ImportTab,
   profile: ProfileTab,
   equipment: EquipmentTab,
   training_zones: TrainingZonesTab,

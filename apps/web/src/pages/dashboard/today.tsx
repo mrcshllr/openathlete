@@ -7,6 +7,8 @@ import { useGetLatestMetricsQuery } from '@/api/metric';
 import { useTrainingLoadMetrics } from '@/api/training-load';
 import { TrainingLoadCalculationType } from '@/api/training-load/training-load.api';
 import { useGetMeQuery } from '@/api/user';
+import { ActivityFeedbackDialog } from '@/components/activity-feedback/activity-feedback-dialog';
+import { findUnratedActivity } from '@/components/activity-feedback/unrated-activity';
 import { WeeklyReviewCard } from '@/components/ai-insight/weekly-review-card';
 import {
   complianceDotClass,
@@ -33,6 +35,7 @@ import { SupportCampaignBanner } from '@/components/supporter/support-campaign-b
 import { SupporterGoal } from '@/components/supporter/supporter-goal';
 import { SupporterValueCard } from '@/components/supporter/supporter-value-card';
 import { HeartRateSetup } from '@/components/training-load/heart-rate-setup';
+import { Button } from '@/components/ui/button';
 import { SectionLabel } from '@/components/ui/section-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { YearReviewButton } from '@/components/year-review/entry/year-review-button';
@@ -65,7 +68,7 @@ import {
   startOfWeek,
 } from 'date-fns';
 import { ChevronRight, Flag } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
 import { EVENT_TYPE, Event, TrainingEvent } from '@openathlete/shared';
@@ -174,6 +177,57 @@ const List = ({ children }: { children: React.ReactNode }) => (
     {children}
   </div>
 );
+
+/**
+ * The last session still to rate, by task: a card the athlete opens when they
+ * like, rather than a dialog over the calendar.
+ */
+function RateSessionCard({
+  events,
+  athleteId,
+}: {
+  events: Event[] | undefined;
+  athleteId: number | undefined;
+}) {
+  const byTask = useTaskNavigation();
+  const [open, setOpen] = useState(false);
+  const [dismissed, setDismissed] = useState<Set<number>>(new Set());
+  const activity = useMemo(
+    () => findUnratedActivity(events, athleteId, new Date(), dismissed),
+    [events, athleteId, dismissed],
+  );
+  if (!byTask || !activity) return null;
+  return (
+    <div
+      className="flex items-center gap-3 rounded-2xl border bg-card p-4"
+      data-rate-session={activity.eventId}
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
+        <SportIcon sport={activity.sport} className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-muted-foreground">
+          {m.activity_feedback_context_title()}
+        </span>
+        <span className="block truncate font-medium">{activity.name}</span>
+      </span>
+      <Button onClick={() => setOpen(true)} className="min-h-11 shrink-0">
+        {m.activity_feedback_start()}
+      </Button>
+      {open && (
+        <ActivityFeedbackDialog
+          event={activity}
+          open={open}
+          onClose={() => {
+            setOpen(false);
+            // Answered or put aside: the card leaves until the next visit
+            setDismissed((previous) => new Set(previous).add(activity.eventId));
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
 /** What matters now: today's session, form, the week and the next race. */
 function TodayScreen() {
@@ -298,6 +352,7 @@ function TodayScreen() {
       <SupportCampaignBanner />
       <SupporterValueCard />
       <PendingQuestionnaires />
+      <RateSessionCard events={events} athleteId={athleteId} />
       {awaiting.coach ? (
         <CoachAwaitsWatch coach={awaiting.coach} onDismiss={awaiting.dismiss} />
       ) : (

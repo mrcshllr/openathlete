@@ -1,6 +1,7 @@
 import { useGetMyAthleteQuery } from '@/api/athlete';
 import { useGetMyEventsQuery } from '@/api/event';
 import { ActivityFeedbackDialog } from '@/components/activity-feedback/activity-feedback-dialog';
+import { findUnratedActivity } from '@/components/activity-feedback/unrated-activity';
 import { Calendar } from '@/components/calendar/calendar';
 import { AthleteDashboardHeader } from '@/components/dashboard/athlete-dashboard-header';
 import { SupportCampaignBanner } from '@/components/supporter/support-campaign-banner';
@@ -11,11 +12,7 @@ import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { cn } from '@/utils/shadcn';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import {
-  ActivityEvent,
-  ActivityFeedbackQuestion,
-  EVENT_TYPE,
-} from '@openathlete/shared';
+import { ActivityEvent } from '@openathlete/shared';
 
 export function CalendarView() {
   const isMobile = useIsMobile();
@@ -73,45 +70,24 @@ export function CalendarView() {
   }, [startDate, endDate, refetch]);
 
   useEffect(() => {
-    if (space !== 'ATHLETE' || !data || !athlete || isPending) {
+    // By task, an unrated session waits as a card on Today instead of
+    // interrupting the calendar
+    if (space !== 'ATHLETE' || byTask || !data || !athlete || isPending) {
       return;
     }
-
-    const now = new Date();
-    const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-
-    const unratedActivity = data.find((event) => {
-      if (event.type !== EVENT_TYPE.ACTIVITY) return false;
-
-      const activityEvent = event as ActivityEvent;
-      if (dismissedFeedbackEvents.has(activityEvent.eventId)) {
-        return false;
-      }
-      if (activityEvent.athleteId !== athlete.athleteId) return false;
-      const eventEndDate = new Date(activityEvent.endDate);
-      if (eventEndDate < twentyFourHoursAgo || eventEndDate > now) {
-        return false;
-      }
-      const questions = activityEvent.feedbackQuestions ?? [];
-      if (questions.length === 0) return false;
-      const feedbackSkipped =
-        'feedbackSkipped' in activityEvent &&
-        (activityEvent as { feedbackSkipped?: boolean }).feedbackSkipped ===
-          true;
-      if (feedbackSkipped) return false;
-      const allUnanswered = questions.every(
-        (q: ActivityFeedbackQuestion) => q.answerText === null,
-      );
-
-      return allUnanswered;
-    });
-
+    const unratedActivity = findUnratedActivity(
+      data,
+      athlete.athleteId,
+      new Date(),
+      dismissedFeedbackEvents,
+    );
     if (unratedActivity && !pendingFeedbackEvent) {
-      setPendingFeedbackEvent(unratedActivity as ActivityEvent);
+      setPendingFeedbackEvent(unratedActivity);
     }
   }, [
     data,
     space,
+    byTask,
     athlete,
     pendingFeedbackEvent,
     isPending,

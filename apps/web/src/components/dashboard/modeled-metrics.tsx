@@ -7,6 +7,7 @@ import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import { metricTypeLabelMap } from '@/utils/label-map/core/metric-type.label-map';
 import { getDateLocale } from '@/utils/locales';
+import { term } from '@/utils/terms';
 
 import { METRIC_TYPE, ModeledFtpDto } from '@openathlete/shared';
 
@@ -60,7 +61,7 @@ export function ModeledMetrics({ athleteId }: { athleteId?: number }) {
 
   return (
     <div className="space-y-1.5">
-      <SectionLabel>{m.dashboard_header_modeled_metrics()}</SectionLabel>
+      <SectionLabel>{term.modeledMetrics()}</SectionLabel>
       {isLoading ? (
         <div className="grid grid-cols-3 gap-2">
           {Array.from({ length: 3 }).map((_, i) => (

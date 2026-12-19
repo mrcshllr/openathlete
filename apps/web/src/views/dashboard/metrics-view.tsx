@@ -22,6 +22,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useSetPageActions } from '@/hooks/use-page-actions';
 import { m } from '@/paraglide/messages';
 import { metricTypeLabelMap } from '@/utils/label-map/core/metric-type.label-map';
+import { term } from '@/utils/terms';
 import { subDays } from 'date-fns';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -115,7 +116,7 @@ export function MetricsView({ athleteId }: P) {
               <EarlyAccessChip feature={Feature.SLEEP_NIGHTS} />
             </TabsTrigger>
           )}
-          <TabsTrigger value="injuries">{m.injury_logs()}</TabsTrigger>
+          <TabsTrigger value="injuries">{term.injuries()}</TabsTrigger>
           {isCurrentUser && coachMeasures.length > 0 && (
             <TabsTrigger value="coach">
               {m.custom_metrics_athlete_title()}
@@ -165,7 +166,7 @@ export function MetricsView({ athleteId }: P) {
         <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
           <DialogContent mobileFullscreen>
             <DialogTitle>
-              {selected ? metricTypeLabelMap[selected] : m.metrics()}
+              {selected ? metricTypeLabelMap[selected] : term.metrics()}
             </DialogTitle>
             {detail}
           </DialogContent>

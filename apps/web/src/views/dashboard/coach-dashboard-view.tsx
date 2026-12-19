@@ -22,6 +22,7 @@ import {
   formatSeconds,
   readinessLevelLabel,
 } from '@/components/coach-dashboard/coach-dashboard-format';
+import { CoachToolsMenu } from '@/components/coach-dashboard/coach-tools-menu';
 import { CompareAthletesDialog } from '@/components/coach-dashboard/compare-athletes-dialog';
 import { ConnectReminder } from '@/components/coach-dashboard/connect-reminder';
 import { CustomMetricsDialog } from '@/components/coach-dashboard/custom-metrics-dialog';
@@ -75,10 +76,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Switch } from '@/components/ui/switch';
 import { useFeature } from '@/hooks/use-feature';
+import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
 import { getPath } from '@/routes/paths';
 import { cn } from '@/utils/shadcn';
+import { term } from '@/utils/terms';
 import {
   Activity,
   AlertTriangle,
@@ -174,9 +177,9 @@ function Actions({ row }: { row: Row }) {
         size="icon"
         className="max-md:size-11"
         asChild
-        title={m.metrics()}
+        title={term.metrics()}
       >
-        <Link to={athletePath('metrics', row)} aria-label={m.metrics()}>
+        <Link to={athletePath('metrics', row)} aria-label={term.metrics()}>
           <Activity className="h-4 w-4" />
         </Link>
       </Button>
@@ -185,9 +188,9 @@ function Actions({ row }: { row: Row }) {
         size="icon"
         className="max-md:size-11"
         asChild
-        title={m.coach_notes()}
+        title={term.coachNotes()}
       >
-        <Link to={athletePath('notes', row)} aria-label={m.coach_notes()}>
+        <Link to={athletePath('notes', row)} aria-label={term.coachNotes()}>
           <NotebookPen className="h-4 w-4" />
         </Link>
       </Button>
@@ -480,6 +483,7 @@ function Watchlist({ rows }: { rows: Row[] }) {
 export function CoachDashboardView() {
   const [period, setPeriod] = useState<PeriodType>('week');
   const { start, end } = getPeriodDates(period);
+  const byTask = useTaskNavigation();
   const [comparePrevious, setComparePrevious] = useState(false);
   const columnsFeature = useFeature(Feature.COACH_COLUMNS);
   const compareFeature = useFeature(Feature.COACH_COMPARE);
@@ -622,6 +626,92 @@ export function CoachDashboardView() {
     />
   );
 
+  const groupSelect = groupOptions.length > 0 && (
+    <Select value={groupFilter} onValueChange={setGroupFilter}>
+      <SelectTrigger
+        className="w-48 max-w-full"
+        aria-label={m.groups_filter_label()}
+        data-group-filter
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">{m.groups_filter_all()}</SelectItem>
+        {groupOptions.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const columnsControl = columnsTool.locked ? (
+    // The columns already chosen stay; choosing is a coach tool
+    <Button
+      variant="outline"
+      data-coach-columns
+      onClick={() => paywall.open(Feature.COACH_COLUMNS, 'coach_dashboard')}
+    >
+      <Columns3 className="h-4 w-4" />
+      {m.coach_columns()}
+      <ButtonLock feature={Feature.COACH_COLUMNS} />
+    </Button>
+  ) : columnsTool.hidden ? null : (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" data-coach-columns>
+          <Columns3 className="h-4 w-4" />
+          {m.coach_columns()}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 space-y-1">
+        {offeredColumns.map((column) =>
+          column === 'readiness' && readinessTool.locked ? (
+            // Choosing it is the readiness tool; a click explains it
+            <button
+              key={column}
+              type="button"
+              className="flex min-h-9 w-full items-center justify-between gap-2 text-left text-sm"
+              onClick={() =>
+                paywall.open(Feature.COACH_READINESS, 'coach_columns')
+              }
+              data-locked-column={column}
+            >
+              {columnLabel(column, customColumns.get(column))}
+              <ButtonLock feature={Feature.COACH_READINESS} />
+            </button>
+          ) : (
+            <label
+              key={column}
+              className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"
+            >
+              <Checkbox
+                checked={settings.columns.includes(column)}
+                onCheckedChange={() => toggleColumn(column)}
+              />
+              {columnLabel(column, customColumns.get(column))}
+            </label>
+          ),
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+  const periodSelect = (
+    <Select
+      value={period}
+      onValueChange={(value) => setPeriod(value as PeriodType)}
+    >
+      <SelectTrigger className="w-35">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="week">{m.week()}</SelectItem>
+        <SelectItem value="month">{m.month()}</SelectItem>
+        <SelectItem value="year">{m.year()}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <CoachLimitNotice />
@@ -641,169 +731,109 @@ export function CoachDashboardView() {
               {m.coach_start_invite_action()}
             </Button>
           )}
-          {groupOptions.length > 0 && (
-            <Select value={groupFilter} onValueChange={setGroupFilter}>
-              <SelectTrigger
-                className="w-48 max-w-full"
-                aria-label={m.groups_filter_label()}
-                data-group-filter
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{m.groups_filter_all()}</SelectItem>
-                {groupOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {columnsTool.locked ? (
-            // The columns already chosen stay; choosing is a coach tool
-            <Button
-              variant="outline"
-              data-coach-columns
-              onClick={() =>
-                paywall.open(Feature.COACH_COLUMNS, 'coach_dashboard')
-              }
-            >
-              <Columns3 className="h-4 w-4" />
-              {m.coach_columns()}
-              <ButtonLock feature={Feature.COACH_COLUMNS} />
-            </Button>
-          ) : columnsTool.hidden ? null : (
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" data-coach-columns>
-                  <Columns3 className="h-4 w-4" />
-                  {m.coach_columns()}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-64 space-y-1">
-                {offeredColumns.map((column) =>
-                  column === 'readiness' && readinessTool.locked ? (
-                    // Choosing it is the readiness tool; a click explains it
-                    <button
-                      key={column}
-                      type="button"
-                      className="flex min-h-9 w-full items-center justify-between gap-2 text-left text-sm"
-                      onClick={() =>
-                        paywall.open(Feature.COACH_READINESS, 'coach_columns')
-                      }
-                      data-locked-column={column}
-                    >
-                      {columnLabel(column, customColumns.get(column))}
-                      <ButtonLock feature={Feature.COACH_READINESS} />
-                    </button>
-                  ) : (
-                    <label
-                      key={column}
-                      className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"
-                    >
-                      <Checkbox
-                        checked={settings.columns.includes(column)}
-                        onCheckedChange={() => toggleColumn(column)}
-                      />
-                      {columnLabel(column, customColumns.get(column))}
-                    </label>
-                  ),
-                )}
-              </PopoverContent>
-            </Popover>
-          )}
-          {/* What is set keeps running and shows inside; adding is a coach
+          {byTask ? (
+            // By task, one main action; the rest waits in one menu
+            <CoachToolsMenu
+              onThresholds={() => setEditingThresholds(true)}
+              onMeasures={() => setEditingMeasures(true)}
+              thresholdsTool={thresholdsTool}
+              measuresTool={measuresTool}
+              bulkTool={bulkTool}
+              reportTool={reportTool}
+            />
+          ) : (
+            <>
+              {groupSelect}
+              {columnsControl}
+              {/* What is set keeps running and shows inside; adding is a coach
               tool, and the lock says so before the click */}
-          {!thresholdsTool.hidden && (
-            <Button
-              variant="outline"
-              onClick={() => setEditingThresholds(true)}
-              data-coach-thresholds
-            >
-              <Bell className="h-4 w-4" />
-              {m.coach_thresholds_button()}
-              {thresholdsTool.locked && (
-                <ButtonLock feature={Feature.COACH_THRESHOLDS} />
+              {!thresholdsTool.hidden && (
+                <Button
+                  variant="outline"
+                  onClick={() => setEditingThresholds(true)}
+                  data-coach-thresholds
+                >
+                  <Bell className="h-4 w-4" />
+                  {m.coach_thresholds_button()}
+                  {thresholdsTool.locked && (
+                    <ButtonLock feature={Feature.COACH_THRESHOLDS} />
+                  )}
+                </Button>
               )}
-            </Button>
-          )}
-          {!measuresTool.hidden && (
-            <Button
-              variant="outline"
-              onClick={() => setEditingMeasures(true)}
-              data-custom-metrics-button
-            >
-              <Ruler className="h-4 w-4" />
-              {m.custom_metrics_button()}
-              {measuresTool.locked && (
-                <ButtonLock feature={Feature.CUSTOM_METRICS} />
+              {!measuresTool.hidden && (
+                <Button
+                  variant="outline"
+                  onClick={() => setEditingMeasures(true)}
+                  data-custom-metrics-button
+                >
+                  <Ruler className="h-4 w-4" />
+                  {m.custom_metrics_button()}
+                  {measuresTool.locked && (
+                    <ButtonLock feature={Feature.CUSTOM_METRICS} />
+                  )}
+                </Button>
               )}
-            </Button>
+              {bulkTool.locked ? (
+                <Button
+                  variant="outline"
+                  data-bulk-measures-button
+                  onClick={() =>
+                    paywall.open(Feature.COACH_BULK_MEASURES, 'coach_dashboard')
+                  }
+                >
+                  <TableProperties className="h-4 w-4" />
+                  {m.bulk_button()}
+                  <ButtonLock feature={Feature.COACH_BULK_MEASURES} />
+                </Button>
+              ) : bulkTool.hidden ? null : (
+                <Button variant="outline" asChild data-bulk-measures-button>
+                  <Link to={getPath(['dashboard', 'coachMeasures'])}>
+                    <TableProperties className="h-4 w-4" />
+                    {m.bulk_button()}
+                  </Link>
+                </Button>
+              )}
+              {reportTool.locked ? (
+                <Button
+                  variant="outline"
+                  data-staff-report-button
+                  onClick={() =>
+                    paywall.open(Feature.COACH_READINESS, 'coach_dashboard')
+                  }
+                >
+                  <ClipboardList className="h-4 w-4" />
+                  {m.staff_report_button()}
+                  <ButtonLock feature={Feature.COACH_READINESS} />
+                </Button>
+              ) : reportTool.hidden ? null : (
+                <Button variant="outline" asChild data-staff-report-button>
+                  <Link to={getPath(['dashboard', 'coachReport'])}>
+                    <ClipboardList className="h-4 w-4" />
+                    {m.staff_report_button()}
+                  </Link>
+                </Button>
+              )}
+              <Button variant="outline" asChild>
+                <Link to={getPath(['dashboard', 'notes'])}>
+                  <NotebookPen className="h-4 w-4" />
+                  {term.coachNotes()}
+                </Link>
+              </Button>
+              {periodSelect}
+            </>
           )}
-          {bulkTool.locked ? (
-            <Button
-              variant="outline"
-              data-bulk-measures-button
-              onClick={() =>
-                paywall.open(Feature.COACH_BULK_MEASURES, 'coach_dashboard')
-              }
-            >
-              <TableProperties className="h-4 w-4" />
-              {m.bulk_button()}
-              <ButtonLock feature={Feature.COACH_BULK_MEASURES} />
-            </Button>
-          ) : bulkTool.hidden ? null : (
-            <Button variant="outline" asChild data-bulk-measures-button>
-              <Link to={getPath(['dashboard', 'coachMeasures'])}>
-                <TableProperties className="h-4 w-4" />
-                {m.bulk_button()}
-              </Link>
-            </Button>
-          )}
-          {reportTool.locked ? (
-            <Button
-              variant="outline"
-              data-staff-report-button
-              onClick={() =>
-                paywall.open(Feature.COACH_READINESS, 'coach_dashboard')
-              }
-            >
-              <ClipboardList className="h-4 w-4" />
-              {m.staff_report_button()}
-              <ButtonLock feature={Feature.COACH_READINESS} />
-            </Button>
-          ) : reportTool.hidden ? null : (
-            <Button variant="outline" asChild data-staff-report-button>
-              <Link to={getPath(['dashboard', 'coachReport'])}>
-                <ClipboardList className="h-4 w-4" />
-                {m.staff_report_button()}
-              </Link>
-            </Button>
-          )}
-          <Button variant="outline" asChild>
-            <Link to={getPath(['dashboard', 'notes'])}>
-              <NotebookPen className="h-4 w-4" />
-              {m.coach_notes()}
-            </Link>
-          </Button>
-          <Select
-            value={period}
-            onValueChange={(value) => setPeriod(value as PeriodType)}
-          >
-            <SelectTrigger className="w-35">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="week">{m.week()}</SelectItem>
-              <SelectItem value="month">{m.month()}</SelectItem>
-              <SelectItem value="year">{m.year()}</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {/* By task, what narrows the table sits right above it */}
+        {byTask && (
+          <div className="flex flex-wrap items-center gap-2" data-coach-filters>
+            {periodSelect}
+            {groupSelect}
+            {columnsControl}
+          </div>
+        )}
         {!compareTool.hidden && (
           <label className="flex items-center gap-2 text-sm">
             <Switch

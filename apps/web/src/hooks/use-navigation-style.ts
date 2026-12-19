@@ -15,6 +15,11 @@ const listeners = new Set<() => void>();
 // lasts until the page reloads
 let unsaved: NavigationStyle | undefined;
 
+/** The style now, outside React: for labels read while rendering */
+export function getNavigationStyle(): NavigationStyle {
+  return read();
+}
+
 function read(): NavigationStyle {
   try {
     const stored = localStorage.getItem(NAVIGATION_STYLE);

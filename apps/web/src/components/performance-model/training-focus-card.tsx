@@ -4,6 +4,7 @@ import { useFolded } from '@/hooks/use-folded';
 import { m } from '@/paraglide/messages';
 import { getPath } from '@/routes/paths';
 import { cn } from '@/utils/shadcn';
+import { term } from '@/utils/terms';
 import { Check, ChevronDown, CircleDashed } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -409,7 +410,7 @@ export function TrainingFocusCard({ athleteId }: { athleteId?: number }) {
   };
   const load = {
     to: `${getPath(['dashboard', 'statistics'])}${of}?view=load`,
-    page: m.statistics_view_load(),
+    page: term.loadTab(),
   };
 
   return (

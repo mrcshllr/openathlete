@@ -26,6 +26,7 @@ import { isCapacitor } from '@/utils/capacitor';
 import { metricTypeLabelMap } from '@/utils/label-map/core/metric-type.label-map';
 import { getDateLocale } from '@/utils/locales';
 import { getMetricUnit } from '@/utils/metric-unit';
+import { loadTerms, term } from '@/utils/terms';
 import {
   FormStatus,
   formStatusLabel,
@@ -167,6 +168,7 @@ export function AthleteDashboardHeader({
   if (isMobile) {
     return null;
   }
+  const loads = loadTerms();
   const form =
     trainingLoadMetrics && trainingLoadMetrics.ctl > 0
       ? trainingLoadMetrics.tsb
@@ -267,18 +269,21 @@ export function AthleteDashboardHeader({
               ) : trainingLoadMetrics ? (
                 <div className="grid grid-cols-3 gap-2">
                   <MetricTile
-                    label="CTL"
+                    label={loads.ctl}
+                    abbreviation={loads.abbreviated ? 'CTL' : undefined}
                     value={Math.round(trainingLoadMetrics.ctl)}
                     caption={
                       ctlStatus ? ctlStatusLabel[ctlStatus]() : undefined
                     }
                   />
                   <MetricTile
-                    label="ATL"
+                    label={loads.atl}
+                    abbreviation={loads.abbreviated ? 'ATL' : undefined}
                     value={Math.round(trainingLoadMetrics.atl)}
                   />
                   <MetricTile
-                    label="TSB"
+                    label={loads.tsb}
+                    abbreviation={loads.abbreviated ? 'TSB' : undefined}
                     value={formatForm(trainingLoadMetrics.tsb)}
                     valueClassName={
                       formStatusTextClass[
@@ -304,7 +309,7 @@ export function AthleteDashboardHeader({
 
             {/* Recent Metrics */}
             <div className="space-y-1.5 md:col-span-2 xl:col-span-1">
-              <SectionLabel>{m.dashboard_header_recent_metrics()}</SectionLabel>
+              <SectionLabel>{term.recentMetrics()}</SectionLabel>
               {isLoadingMetrics ? (
                 <div className="grid grid-cols-3 gap-2">
                   {Array.from({ length: 3 }).map((_, i) => (

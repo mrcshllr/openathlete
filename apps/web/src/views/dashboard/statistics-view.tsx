@@ -36,6 +36,7 @@ import { PageTitle } from '@/components/ui/page-title';
 import { useAthleteInfo } from '@/hooks/use-athlete-info';
 import { useFeature } from '@/hooks/use-feature';
 import { m } from '@/paraglide/messages';
+import { term } from '@/utils/terms';
 
 import { Feature } from '@openathlete/shared';
 
@@ -59,7 +60,7 @@ export function StatisticsView({ athleteId }: P) {
     lab.hidden && LAB_VIEWS.includes(filters.view) ? 'overview' : filters.view;
 
   const pageTitle = isCurrentUser
-    ? m.my_statistics()
+    ? term.myStatistics()
     : m.statistics_of({
         firstName: athlete?.user?.firstName || '',
         lastName: athlete?.user?.lastName || '',

@@ -1,6 +1,7 @@
 import { useStatisticsCardiacCostQuery } from '@/api/statistics';
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
+import { term } from '@/utils/terms';
 
 import { SPORT_TYPE, StatisticsCardiacCostDto } from '@openathlete/shared';
 
@@ -145,11 +146,7 @@ function CostData({
 
 export function PhysiologySection(props: P) {
   return (
-    <StatSection
-      plain
-      id="physiology"
-      title={m.statistics_capacity_physiology()}
-    >
+    <StatSection plain id="physiology" title={term.physiology()}>
       {(visible) => (
         <div className="space-y-4">
           <CostData {...props} visible={visible} />
