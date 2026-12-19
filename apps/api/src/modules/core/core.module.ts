@@ -74,6 +74,7 @@ import {
   IntensityProcessor,
   NormalizationProcessor,
   RecordsProcessor,
+  TilesProcessor,
   TrainingMatchProcessor,
   WeatherProcessor,
 } from './services/pipeline/processors';
@@ -85,6 +86,7 @@ import { RecordService } from './services/record.service';
 import { SleepNightService } from './services/sleep-night.service';
 import { StatisticsService } from './services/statistics.service';
 import { StrengthSessionService } from './services/strength-session.service';
+import { TileExplorerService } from './services/tile-explorer.service';
 import { TrainingCheckService } from './services/training-check.service';
 import { TrainingLoadService } from './services/training-load.service';
 import { TrainingPlanLibraryService } from './services/training-plan-library.service';
@@ -153,6 +155,7 @@ import { YearReviewService } from './services/year-review.service';
     DemoAthleteService,
     AthleteCalendarExportService,
     StatisticsService,
+    TileExplorerService,
     TrainingCheckService,
     YearReviewService,
     RecordService,
@@ -188,6 +191,7 @@ import { YearReviewService } from './services/year-review.service';
     TrainingMatchProcessor,
     EquipmentProcessor,
     IntensityProcessor,
+    TilesProcessor,
     {
       provide: ActivityPipelineService,
       useFactory: (
@@ -198,6 +202,7 @@ import { YearReviewService } from './services/year-review.service';
         normalization: NormalizationProcessor,
         trainingMatch: TrainingMatchProcessor,
         intensity: IntensityProcessor,
+        tiles: TilesProcessor,
       ) =>
         new ActivityPipelineService([
           equipment,
@@ -207,6 +212,7 @@ import { YearReviewService } from './services/year-review.service';
           normalization,
           trainingMatch,
           intensity,
+          tiles,
         ]),
       inject: [
         EquipmentProcessor,
@@ -216,6 +222,7 @@ import { YearReviewService } from './services/year-review.service';
         NormalizationProcessor,
         TrainingMatchProcessor,
         IntensityProcessor,
+        TilesProcessor,
       ],
     },
   ],
@@ -226,6 +233,7 @@ import { YearReviewService } from './services/year-review.service';
     ActivityPipelineService,
     GapProcessor,
     IntensityProcessor,
+    TilesProcessor,
     NormalizationProcessor,
     ActivityDetailService,
     TrainingLoadService,
