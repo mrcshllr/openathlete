@@ -9,6 +9,7 @@ export const statisticsKeys = {
   cardiacCost: 'StatisticsAPI.cardiacCost',
   efficiency: 'StatisticsAPI.efficiency',
   tiles: 'StatisticsAPI.tiles',
+  heatmap: 'StatisticsAPI.heatmap',
   check: 'StatisticsAPI.check',
   durability: 'StatisticsAPI.durability',
   longRuns: 'StatisticsAPI.longRuns',

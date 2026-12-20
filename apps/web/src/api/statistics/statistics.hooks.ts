@@ -163,6 +163,16 @@ export const useStatisticsTilesQuery = (
     queryKey: [statisticsKeys.tiles, ...paramsKey(params)],
   });
 
+export const useStatisticsHeatmapQuery = (
+  params: StatisticsSectionParams,
+  enabled: boolean,
+) =>
+  useQuery({
+    ...sectionOptions(enabled),
+    queryFn: () => StatisticsAPI.getHeatmap(params),
+    queryKey: [statisticsKeys.heatmap, ...paramsKey(params)],
+  });
+
 export const useTrainingCheckQuery = (athleteId?: number, enabled = true) =>
   useQuery({
     queryFn: () => StatisticsAPI.getCheck(athleteId),

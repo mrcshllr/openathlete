@@ -10,6 +10,7 @@ import {
   StatisticsEfficiencyDto,
   StatisticsFiltersDto,
   StatisticsFuelingDto,
+  StatisticsHeatmapDto,
   StatisticsIntensityDto,
   StatisticsLoadDto,
   StatisticsLongRunsDto,
@@ -116,6 +117,14 @@ export class StatisticsAPI {
     params: StatisticsSectionParams,
   ): Promise<StatisticsTilesDto> {
     const res = await client.get(routes.statistics.tiles, { params });
+    return res.data;
+  }
+
+  /** The heatmap: the recordings of the period as lines. */
+  static async getHeatmap(
+    params: StatisticsSectionParams,
+  ): Promise<StatisticsHeatmapDto> {
+    const res = await client.get(routes.statistics.heatmap, { params });
     return res.data;
   }
 
