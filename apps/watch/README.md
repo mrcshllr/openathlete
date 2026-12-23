@@ -45,6 +45,19 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **Höhe:** Gemessen wird mit dem Barometer der Uhr. Die gespeicherte GPS-Spur trägt diese
   Höhe, also zählt OpenAthlete die Höhenmeter daraus.
 
+### Karte
+
+Die Kartenseite zeigt OpenTopoMap (Höhenlinien, Schummerung) mit deiner Spur, genordet.
+Antippen wechselt zwischen drei Zoomstufen (etwa 200 m, 850 m und 3,4 km Bildbreite);
+die Digital Crown blättert weiter durch die Seiten. Apples Karte nimmt auf der Uhr keine
+fremden Kacheln an, deshalb zeichnet die App die Kacheln selbst.
+
+Geladen wird nur, was die Karte gerade zeigt, über WLAN, iPhone oder Mobilfunk. Jede
+Kachel bleibt im Cache der App (höchstens 150 MB, die ältesten gehen zuerst) und wird
+nach 30 Tagen bei Netz erneuert. Ohne Netz erscheint, was schon einmal angezeigt wurde.
+Bereiche im Voraus herunterzuladen erlauben die öffentlichen Kachelserver nicht; dafür
+bräuchte es Kacheln vom eigenen Server.
+
 ## Wie die Aufzeichnung nach OpenAthlete kommt
 
 1. Die Uhr speichert das Training mit Spur in Apple Health.

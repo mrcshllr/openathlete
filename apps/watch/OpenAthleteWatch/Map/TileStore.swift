@@ -1,0 +1,183 @@
+import Foundation
+import Observation
+import UIKit
+
+/// A map tile of the usual web grid: zoom, column, row
+struct TileKey: Hashable {
+  let z: Int
+  let x: Int
+  let y: Int
+}
+
+/// Where the tiles come from. Apple's map on the watch takes no other tiles
+/// (MKTileOverlay is not on watchOS), so the map page draws them itself.
+struct TileSource {
+  let name: String
+  /// With {s} for a subdomain, {z}, {x} and {y}
+  let template: String
+  let subdomains: [String]
+  let maxZoom: Int
+  /// Shown on the map, as the licence asks
+  let attribution: String
+
+  func url(for key: TileKey) -> URL? {
+    let subdomain = subdomains.isEmpty ? "" : subdomains[(key.x + key.y) % subdomains.count]
+    return URL(
+      string:
+        template
+        .replacingOccurrences(of: "{s}", with: subdomain)
+        .replacingOccurrences(of: "{z}", with: String(key.z))
+        .replacingOccurrences(of: "{x}", with: String(key.x))
+        .replacingOccurrences(of: "{y}", with: String(key.y)))
+  }
+
+  /// Topographic: contour lines and hill shading, up to zoom 17
+  /// (https://wiki.openstreetmap.org/wiki/OpenTopoMap), CC-BY-SA
+  static let openTopoMap = TileSource(
+    name: "opentopomap",
+    template: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+    subdomains: ["a", "b", "c"],
+    maxZoom: 17,
+    attribution: "© OpenStreetMap · SRTM · OpenTopoMap")
+}
+
+/// The tiles of the map page: in memory while shown, on the watch's disk in
+/// the app's cache, from the network only when missing or old.
+///
+/// The public tile servers allow showing and caching what is looked at,
+/// not downloading areas ahead (OSM tile usage policy): tiles are fetched
+/// one by one as the map needs them, never prefetched. Each request names
+/// the app, as the servers ask.
+@Observable
+final class TileStore {
+  static let shared = TileStore(source: .openTopoMap)
+
+  let source: TileSource
+  /// What the map can draw now; reading it in a view redraws on arrival
+  private(set) var images: [TileKey: UIImage] = [:]
+
+  @ObservationIgnored private var loading: Set<TileKey> = []
+  @ObservationIgnored private var failed: [TileKey: Date] = [:]
+  @ObservationIgnored private let directory: URL
+  @ObservationIgnored private let session: URLSession
+  @ObservationIgnored private let disk = DispatchQueue(label: "tiles.disk", qos: .utility)
+
+  /// A tile older than this is fetched again when the network allows; until
+  /// then, and offline, the old one is shown. The servers ask for 7 days at
+  /// least.
+  private static let refreshAfter: TimeInterval = 30 * 24 * 3600
+  /// The cache stays under this; the oldest tiles go first
+  private static let diskLimit = 150 * 1024 * 1024
+  /// Tiles kept in memory
+  private static let memoryLimit = 60
+  /// A tile that failed is tried again after this
+  private static let retryAfter: TimeInterval = 30
+
+  init(source: TileSource) {
+    self.source = source
+    let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+    directory = caches.appendingPathComponent("Tiles/\(source.name)", isDirectory: true)
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+    let configuration = URLSessionConfiguration.default
+    configuration.httpAdditionalHeaders = [
+      "User-Agent": "OpenAthleteWatch/1.0 (+https://github.com/mrcshllr/openathlete)"
+    ]
+    // The store keeps the tiles itself, on disk
+    configuration.urlCache = nil
+    configuration.timeoutIntervalForRequest = 20
+    configuration.waitsForConnectivity = false
+    session = URLSession(configuration: configuration)
+
+    disk.async { [directory] in Self.trim(directory) }
+  }
+
+  /// The tile if it is at hand; otherwise it is asked for, and `images`
+  /// changes when it arrives
+  func image(for key: TileKey) -> UIImage? {
+    if let image = images[key] { return image }
+    load(key)
+    return nil
+  }
+
+  private func file(for key: TileKey) -> URL {
+    directory.appendingPathComponent("\(key.z)-\(key.x)-\(key.y).png")
+  }
+
+  private func load(_ key: TileKey) {
+    guard !loading.contains(key) else { return }
+    if let failedAt = failed[key], Date().timeIntervalSince(failedAt) < Self.retryAfter { return }
+    loading.insert(key)
+    let file = file(for: key)
+    let url = source.url(for: key)
+
+    disk.async { [weak self] in
+      let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
+      let modified = attributes?[.modificationDate] as? Date
+      let stored = (try? Data(contentsOf: file)).flatMap(UIImage.init(data:))
+      let old = modified.map { Date().timeIntervalSince($0) > Self.refreshAfter } ?? true
+      if let stored {
+        DispatchQueue.main.async { self?.show(key, stored, done: !old) }
+        if !old { return }
+      }
+      guard let url else {
+        DispatchQueue.main.async { self?.finish(key, failed: stored == nil) }
+        return
+      }
+      self?.fetch(key, from: url, to: file, hadStored: stored != nil)
+    }
+  }
+
+  private func fetch(_ key: TileKey, from url: URL, to file: URL, hadStored: Bool) {
+    session.dataTask(with: url) { [weak self] data, response, _ in
+      guard let self else { return }
+      if let data, (response as? HTTPURLResponse)?.statusCode == 200,
+        let image = UIImage(data: data)
+      {
+        self.disk.async { try? data.write(to: file, options: .atomic) }
+        DispatchQueue.main.async {
+          self.show(key, image, done: true)
+        }
+      } else {
+        // Offline or refused: a stored tile stays on screen
+        DispatchQueue.main.async { self.finish(key, failed: !hadStored) }
+      }
+    }.resume()
+  }
+
+  private func show(_ key: TileKey, _ image: UIImage, done: Bool) {
+    if images.count >= Self.memoryLimit {
+      // Other zooms first, then whatever came first
+      let drop =
+        images.keys.filter { $0.z != key.z }.first ?? images.keys.first
+      if let drop { images[drop] = nil }
+    }
+    images[key] = image
+    if done { finish(key, failed: false) }
+  }
+
+  private func finish(_ key: TileKey, failed didFail: Bool) {
+    loading.remove(key)
+    if didFail { failed[key] = Date() } else { failed[key] = nil }
+  }
+
+  /// Keeps the cache under its limit, oldest tiles first
+  private static func trim(_ directory: URL) {
+    let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+    guard
+      let files = try? FileManager.default.contentsOfDirectory(
+        at: directory, includingPropertiesForKeys: keys)
+    else { return }
+    var entries = files.compactMap { url -> (URL, Date, Int)? in
+      guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
+      return (url, values.contentModificationDate ?? .distantPast, values.fileSize ?? 0)
+    }
+    var total = entries.reduce(0) { $0 + $1.2 }
+    guard total > diskLimit else { return }
+    entries.sort { $0.1 < $1.1 }
+    for (url, _, size) in entries where total > diskLimit {
+      try? FileManager.default.removeItem(at: url)
+      total -= size
+    }
+  }
+}
