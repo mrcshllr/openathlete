@@ -117,6 +117,11 @@ final class SettingsStore {
         if let sport = Sport(rawValue: raw) { settings[sport] = value }
       }
     }
+    // The defaults are built once here, not on each read: every build gives
+    // its pages new ids, and the page editor finds its page by id
+    for sport in Sport.allCases where settings[sport] == nil {
+      settings[sport] = .defaults(for: sport)
+    }
   }
 
   func settings(for sport: Sport) -> SportSettings {
@@ -136,7 +141,7 @@ final class SettingsStore {
   }
 
   func reset(_ sport: Sport) {
-    settings[sport] = nil
+    settings[sport] = .defaults(for: sport)
     save()
   }
 
