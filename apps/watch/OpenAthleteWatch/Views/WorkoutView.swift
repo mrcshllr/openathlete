@@ -422,6 +422,8 @@ struct MapPageView: View {
     ZStack {
       if let here = workout.position ?? workout.route.last {
         TileMapView(center: here, track: workout.route, zoom: zoom)
+          // Down to the edge of the display, as the data pages
+          .ignoresSafeArea(edges: .bottom)
           .overlay(alignment: .topLeading) {
             GeometryReader { geometry in
               Text(Self.width(geometry.size.width, latitude: here.latitude, zoom: zoom))
@@ -464,7 +466,7 @@ struct MapPageView: View {
           .font(.system(size: 8))
           .foregroundStyle(.black)
           .padding(.horizontal, 3)
-          .background(.white.opacity(0.7))
+          .background(.white.opacity(0.7), ignoresSafeAreaEdges: [])
           .frame(maxWidth: .infinity, alignment: .trailing)
       }
     }
