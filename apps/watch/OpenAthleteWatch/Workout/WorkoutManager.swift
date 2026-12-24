@@ -282,8 +282,10 @@ final class WorkoutManager: NSObject {
     {
       altitudeOffset = location.altitude - relative
     }
+    // Paused, the position still moves on: the way walked meanwhile must not
+    // be added as one straight line at the resume
+    metrics?.addLocation(location, counting: state == .running)
     guard state == .running else { return }
-    metrics?.addLocation(location, counting: true)
 
     // The route keeps the barometer's altitude, steadier than the GPS's:
     // OpenAthlete then counts the climb from it
@@ -424,6 +426,7 @@ final class WorkoutManager: NSObject {
     let sport = self.sport
     let name = plannedName ?? sport.recordingName(at: startDate ?? date)
     let final = metrics?.snapshot ?? snapshot
+    runner?.end(activeTime: final.activeTime)
     let results = runner?.results ?? []
     // Apple Health has no trail run, ski tour or gravel ride: the server
     // gets them from here after the import (Account.applyCorrections)

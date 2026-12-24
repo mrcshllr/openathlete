@@ -322,6 +322,14 @@ final class IntervalRunner {
     return .advanced
   }
 
+  /// The end of the recording inside a step: what was done of it counts in
+  /// the results too
+  func end(activeTime: TimeInterval) {
+    guard let step = current, activeTime - startTime >= 1 else { return }
+    _ = close(step, activeTime: activeTime)
+    finished = true
+  }
+
   func status(activeTime: TimeInterval, metrics: MetricsEngine) -> IntervalStatus? {
     guard let step = current else {
       guard let last = steps.last else { return nil }

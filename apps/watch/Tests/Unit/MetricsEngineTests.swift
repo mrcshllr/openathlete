@@ -104,4 +104,21 @@ final class MetricsEngineTests: XCTestCase {
     let run = record(seconds: 200, gps: false) { $0 <= 120 ? 3 : 0 }
     XCTAssertEqual(run.last?.speed ?? 1, 0, accuracy: 0.01)
   }
+
+  func testWayWalkedDuringAPauseIsNotAdded() {
+    let engine = MetricsEngine(sport: .skiTouring, profile: nil)
+    // 100 m apart: recorded, paused, recorded
+    for (index, counting) in [true, true, false, true].enumerated() {
+      engine.addLocation(
+        CLLocation(
+          coordinate: CLLocationCoordinate2D(
+            latitude: 47 + Double(index) * 100 / 111_320, longitude: 11),
+          altitude: 700, horizontalAccuracy: 5, verticalAccuracy: 5, course: 0,
+          courseAccuracy: 5, speed: 2, speedAccuracy: 0.4,
+          timestamp: start.addingTimeInterval(Double(index) * 50)),
+        counting: counting)
+    }
+    engine.tick(now: start, activeTime: 100, elapsedTime: 150, isActive: true)
+    XCTAssertEqual(engine.snapshot.distance, 200, accuracy: 2)
+  }
 }
