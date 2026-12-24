@@ -19,11 +19,11 @@ targets:
       GENERATE_INFOPLIST_FILE: "YES"
       INFOPLIST_KEY_WKWatchOnly: "YES"
       INFOPLIST_KEY_CFBundleDisplayName: OpenAthlete
-      # The system ends an app that asks for these without a reason
-      INFOPLIST_KEY_NSHealthShareUsageDescription: Tests
-      INFOPLIST_KEY_NSHealthUpdateUsageDescription: Tests
-      INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Tests
-      INFOPLIST_KEY_NSMotionUsageDescription: Tests
+      # The app's own texts: the system ends an app that asks without a sentence
+      INFOPLIST_KEY_NSHealthShareUsageDescription: "OpenAthlete liest Puls, Leistung und Distanz während der Aufzeichnung."
+      INFOPLIST_KEY_NSHealthUpdateUsageDescription: "OpenAthlete speichert deine Aufzeichnungen als Training in Apple Health, von dort holt sie die OpenAthlete-App auf dem iPhone."
+      INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "OpenAthlete zeichnet deine Strecke auf und zeigt sie auf der Karte."
+      INFOPLIST_KEY_NSMotionUsageDescription: "OpenAthlete misst mit dem Höhenmesser Auf- und Abstieg."
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   UnitTests:
     type: bundle.unit-test
@@ -44,4 +44,6 @@ schemes:
     build:
       targets: { OpenAthleteWatch: all }
     test:
-      targets: [UnitTests, UITests]
+      # The crown first: the unit tests start the app as it is, and its
+      # permission dialogs would then cover the pages
+      targets: [UITests, UnitTests]

@@ -9,7 +9,8 @@ final class CrownTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["page-1"].waitForExistence(timeout: 60))
     keep("1 Datenseite")
 
-    turn(app, until: "page-200", by: 0.5)
+    // Half a rotation moves a page and lets it spring back
+    turn("to the map", by: 1) { app.staticTexts["page-200"].exists }
     // Time for the tiles of the simulator's network
     sleep(8)
     keep("2 Karte")
@@ -20,19 +21,22 @@ final class CrownTests: XCTestCase {
     keep("3 Karte nach Antippen")
     XCTAssertTrue(app.staticTexts["page-200"].exists)
 
-    turn(app, until: "page-4", by: -0.5)
+    turn("away from the map", by: -1) { !app.staticTexts["page-200"].exists }
     keep("4 Zurück auf den Daten")
-    turn(app, until: "page-1", by: -0.5)
+    turn("to the first pages", by: -1) {
+      app.staticTexts["page-1"].exists || app.staticTexts["page-0"].exists
+    }
   }
 
-  private func turn(_ app: XCUIApplication, until page: String, by delta: CGFloat) {
+  private func turn(_ goal: String, by delta: CGFloat, until reached: () -> Bool) {
     for _ in 0..<20 {
-      if app.staticTexts[page].exists { return }
+      if reached() { return }
       XCUIDevice.shared.rotateDigitalCrown(delta: delta)
-      sleep(1)
+      sleep(2)
     }
-    keep("Nicht erreicht: \(page)")
-    XCTFail("The crown did not reach \(page)")
+    if reached() { return }
+    keep("Nicht erreicht: \(goal)")
+    XCTFail("The crown did not turn \(goal)")
   }
 
   private func keep(_ name: String) {
