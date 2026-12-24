@@ -25,7 +25,25 @@ struct MapPageView: View {
         .highPriorityGesture(drag(from: center, zoom: zoom))
         .onTapGesture(count: 2) { change(by: -1) }
         .ignoresSafeArea()
-        .overlay(alignment: .topLeading) { ScaleBar(center: center, zoom: zoom) }
+        // The system's clock is white, and so is much of the map
+        .overlay(alignment: .top) {
+          LinearGradient(
+            colors: [.black.opacity(0.75), .black.opacity(0.5), .clear],
+            startPoint: .top, endPoint: .bottom
+          )
+          .frame(height: 56)
+          .frame(maxHeight: .infinity, alignment: .top)
+          .ignoresSafeArea()
+          .allowsHitTesting(false)
+        }
+        // On the clock's line, clear of the round corner and the buttons
+        .overlay {
+          ScaleBar(center: center, zoom: zoom)
+            .padding(.leading, 22)
+            .padding(.top, 18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+        }
         .overlay(alignment: .leading) {
           ZoomControl(level: level, count: Self.zooms.count, change: change)
         }
@@ -34,11 +52,16 @@ struct MapPageView: View {
             MapButton(symbol: "location.fill", label: "Zu meiner Position") {
               withAnimation(.easeOut(duration: 0.25)) { movedCenter = nil }
             }
-            // Above the source line
-            .padding(.bottom, 12)
           }
         }
-        .overlay(alignment: .bottom) { MapFooter() }
+        // In the bottom margin, below the buttons, where the corners are
+        // still wide enough apart for the source line
+        .overlay {
+          MapFooter()
+            .padding(.bottom, 12)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .ignoresSafeArea()
+        }
         // The next look at the map starts where the athlete is
         .onDisappear { movedCenter = nil }
     } else {
@@ -115,8 +138,16 @@ private struct MapButton: View {
         .frame(width: 44, height: 44)
         .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(MapButtonStyle())
     .accessibilityLabel(label)
+  }
+}
+
+/// The plain style fades a disabled button until its symbol is gone on a
+/// light map
+private struct MapButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
   }
 }
 
@@ -139,7 +170,6 @@ private struct ScaleBar: View {
     .padding(.horizontal, 6)
     .padding(.vertical, 3)
     .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 6))
-    .padding(.leading, 8)
     .allowsHitTesting(false)
   }
 
