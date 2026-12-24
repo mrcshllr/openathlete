@@ -1,4 +1,3 @@
-import CoreLocation
 import SwiftUI
 import WatchKit
 
@@ -404,81 +403,6 @@ struct CountdownOverlay: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(.black.opacity(0.55))
       .allowsHitTesting(false)
-  }
-}
-
-/// The map: OpenTopoMap tiles, the track and the position, north up. A tap
-/// changes the zoom; the Digital Crown keeps turning the pages, as on the
-/// other pages.
-struct MapPageView: View {
-  @Environment(WorkoutManager.self) private var workout
-  @State private var zoomIndex = 0
-
-  /// About 200 m, 850 m and 3.4 km across the screen at 47° north
-  private static let zooms = [17, 15, 13]
-
-  var body: some View {
-    let zoom = min(Self.zooms[zoomIndex], TileStore.shared.source.maxZoom)
-    ZStack {
-      if let here = workout.position ?? workout.route.last {
-        TileMapView(center: here, track: workout.route, zoom: zoom)
-          // Down to the edge of the display, as the data pages
-          .ignoresSafeArea(edges: .bottom)
-          .overlay(alignment: .topLeading) {
-            GeometryReader { geometry in
-              Text(Self.width(geometry.size.width, latitude: here.latitude, zoom: zoom))
-                .font(.system(size: 11, weight: .semibold))
-                .padding(.horizontal, 5)
-                .background(.black.opacity(0.55), in: Capsule())
-                .padding(.leading, 6)
-                .padding(.top, 2)
-            }
-          }
-      } else {
-        VStack(spacing: 6) {
-          Image(systemName: "location.slash").font(.title2)
-          Text("Warte auf GPS").font(.footnote)
-        }
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-      }
-    }
-    .contentShape(Rectangle())
-    .onTapGesture { zoomIndex = (zoomIndex + 1) % Self.zooms.count }
-    .overlay(alignment: .bottom) {
-      VStack(spacing: 1) {
-        // A grey map says why it is grey
-        if let problem = TileStore.shared.problem {
-          Text(problem)
-            .font(.system(size: 11, weight: .semibold))
-            .padding(.horizontal, 6)
-            .background(.orange, in: Capsule())
-            .foregroundStyle(.black)
-        }
-        let distance = Format.distance(workout.snapshot.distance)
-        Text("\(distance.text) \(distance.unit) · \(Format.duration(workout.snapshot.activeTime))")
-          .font(.caption2.weight(.semibold))
-          .padding(.horizontal, 8)
-          .padding(.vertical, 2)
-          .background(.black.opacity(0.6), in: Capsule())
-        // Shown at all times, as the tiles' licence asks
-        Text(TileStore.shared.source.attribution)
-          .font(.system(size: 8))
-          .foregroundStyle(.black)
-          .padding(.horizontal, 3)
-          .background(.white.opacity(0.7), ignoresSafeAreaEdges: [])
-          .frame(maxWidth: .infinity, alignment: .trailing)
-      }
-    }
-  }
-
-  /// What the screen spans, for the label in the corner
-  private static func width(_ points: CGFloat, latitude: Double, zoom: Int) -> String {
-    let metres =
-      WebMercator.metresPerPoint(latitude: latitude, zoom: zoom, tileSize: TileMapView.tileSize)
-      * Double(points)
-    if metres >= 1000 { return String(format: "%.1f km", metres / 1000) }
-    return "\(Int((metres / 50).rounded() * 50)) m"
   }
 }
 

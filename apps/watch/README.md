@@ -52,9 +52,11 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 
 ### Karte
 
-Die Kartenseite zeigt OpenTopoMap (Höhenlinien, Schummerung) mit deiner Spur, genordet.
-Antippen wechselt zwischen drei Zoomstufen (etwa 200 m, 850 m und 3,4 km Bildbreite);
-die Digital Crown blättert weiter durch die Seiten. Apples Karte nimmt auf der Uhr keine
+Die Kartenseite zeigt OpenTopoMap (Höhenlinien, Schummerung) mit deiner Spur, genordet und
+bis an die Displayränder. Mit dem Finger verschiebst du sie; der Pfeil unten rechts führt
+zurück zur eigenen Position, der die Karte sonst folgt. Plus und Minus oder doppeltes
+Antippen wechseln zwischen fünf Zoomstufen (etwa 200 m bis 3,4 km Bildbreite), die Punkte
+dazwischen zeigen die aktuelle. Die Digital Crown blättert weiter durch die Seiten. Apples Karte nimmt auf der Uhr keine
 fremden Kacheln an, deshalb zeichnet die App die Kacheln selbst.
 
 Geladen wird nur, was die Karte gerade zeigt, über WLAN, iPhone oder Mobilfunk. Jede

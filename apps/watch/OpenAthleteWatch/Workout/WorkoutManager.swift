@@ -37,9 +37,10 @@ final class WorkoutManager: NSObject {
   private(set) var sport: Sport = .running
   private(set) var snapshot = MetricsSnapshot()
   private(set) var interval: IntervalStatus?
-  private(set) var route: [CLLocationCoordinate2D] = []
+  /// The map's line, already projected (WebMercator)
+  private(set) var route: [CGPoint] = []
   /// Where the map is centred: also from a fix too coarse for the route
-  private(set) var position: CLLocationCoordinate2D?
+  private(set) var position: CGPoint?
   private(set) var gpsAccuracy: Double?
   private(set) var summary: WorkoutSummary?
   private(set) var settings = SportSettings.defaults(for: .running)
@@ -273,7 +274,7 @@ final class WorkoutManager: NSObject {
       lastPosition.map({ location.distance(from: $0) >= 3 }) ?? true
     {
       lastPosition = location
-      position = location.coordinate
+      position = WebMercator.world(location.coordinate)
     }
     guard location.horizontalAccuracy <= 30 else { return }
 
@@ -301,7 +302,7 @@ final class WorkoutManager: NSObject {
     // The map's line: a point every 10 m is plenty for a watch
     if let last = lastRoutePoint, location.distance(from: last) < 10 { return }
     lastRoutePoint = location
-    route.append(location.coordinate)
+    route.append(WebMercator.world(location.coordinate))
   }
 
   // MARK: - Once a second
@@ -511,8 +512,9 @@ final class WorkoutManager: NSObject {
       snapshot = .preview
       gpsAccuracy = 5
       route = (0..<60).map {
-        CLLocationCoordinate2D(
-          latitude: 47.4210 + Double($0) * 0.0001, longitude: 10.9850 + Double($0) * 0.00005)
+        WebMercator.world(
+          CLLocationCoordinate2D(
+            latitude: 47.4210 + Double($0) * 0.0001, longitude: 10.9850 + Double($0) * 0.00005))
       }
       position = route.last
       state = .running
