@@ -19,6 +19,11 @@ targets:
       GENERATE_INFOPLIST_FILE: "YES"
       INFOPLIST_KEY_WKWatchOnly: "YES"
       INFOPLIST_KEY_CFBundleDisplayName: OpenAthlete
+      # The system ends an app that asks for these without a reason
+      INFOPLIST_KEY_NSHealthShareUsageDescription: Tests
+      INFOPLIST_KEY_NSHealthUpdateUsageDescription: Tests
+      INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Tests
+      INFOPLIST_KEY_NSMotionUsageDescription: Tests
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   UnitTests:
     type: bundle.unit-test
