@@ -43,6 +43,19 @@ struct TileMapView: View {
 
       ZStack(alignment: .topLeading) {
         Color(white: 0.82)
+        // Under the missing tiles, the coarser ones already here, enlarged
+        ForEach(coarserTiles(for: keys), id: \.self) { key in
+          if let image = store.images[key] {
+            let side = tile * CGFloat(1 << (zoom - key.z))
+            Image(uiImage: image)
+              .resizable()
+              .interpolation(.medium)
+              .frame(width: side, height: side)
+              .position(
+                x: CGFloat(key.x) * side - origin.x + side / 2,
+                y: CGFloat(key.y) * side - origin.y + side / 2)
+          }
+        }
         ForEach(keys, id: \.self) { key in
           if let image = store.image(for: key) {
             Image(uiImage: image)
@@ -77,6 +90,11 @@ struct TileMapView: View {
       .frame(width: size.width, height: size.height)
       .clipped()
     }
+  }
+
+  private func coarserTiles(for keys: [TileKey]) -> [TileKey] {
+    let coarser = keys.filter { store.images[$0] == nil }.compactMap(store.coarser(than:))
+    return Set(coarser).sorted { ($0.z, $0.x, $0.y) < ($1.z, $1.x, $1.y) }
   }
 
   private func visibleTiles(origin: CGPoint, size: CGSize, count: Int) -> [TileKey] {

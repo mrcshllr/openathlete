@@ -38,6 +38,8 @@ final class WorkoutManager: NSObject {
   private(set) var snapshot = MetricsSnapshot()
   private(set) var interval: IntervalStatus?
   private(set) var route: [CLLocationCoordinate2D] = []
+  /// Where the map is centred: also from a fix too coarse for the route
+  private(set) var position: CLLocationCoordinate2D?
   private(set) var gpsAccuracy: Double?
   private(set) var summary: WorkoutSummary?
   private(set) var settings = SportSettings.defaults(for: .running)
@@ -81,6 +83,7 @@ final class WorkoutManager: NSObject {
   @ObservationIgnored private var outOfRangeSince: Date?
   @ObservationIgnored private var lastAlarm: Date?
   @ObservationIgnored private var lastRoutePoint: CLLocation?
+  @ObservationIgnored private var lastPosition: CLLocation?
 
   override init() {
     super.init()
@@ -135,6 +138,8 @@ final class WorkoutManager: NSObject {
     hasSession = runner?.steps.isEmpty == false
     plannedName = planned?.name
     route = []
+    position = nil
+    lastPosition = nil
     summary = nil
     interval = nil
     snapshot = MetricsSnapshot()
@@ -226,19 +231,24 @@ final class WorkoutManager: NSObject {
     locationManager.distanceFilter = kCLDistanceFilterNone
     locationManager.startUpdatingLocation()
 
-    if CMAltimeter.isAbsoluteAltitudeAvailable() {
-      absoluteAltitude = true
+    absoluteAltitude = CMAltimeter.isAbsoluteAltitudeAvailable()
+    if absoluteAltitude {
       altimeter.startAbsoluteAltitudeUpdates(to: .main) { [weak self] data, _ in
         guard let self, let data else { return }
         self.altitudeChanged(data.altitude)
       }
-    } else if CMAltimeter.isRelativeAltitudeAvailable() {
-      absoluteAltitude = false
+    }
+    // Always: slopes are read on the bare barometer, which the absolute
+    // altitude's corrections do not shift
+    if CMAltimeter.isRelativeAltitudeAvailable() {
       altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
         guard let self, let data else { return }
         let relative = data.relativeAltitude.doubleValue
         self.relativeAltitude = relative
-        if let offset = self.altitudeOffset { self.altitudeChanged(offset + relative) }
+        self.metrics?.setBarometer(relative)
+        if !self.absoluteAltitude, let offset = self.altitudeOffset {
+          self.altitudeChanged(offset + relative)
+        }
       }
     }
   }
@@ -259,6 +269,12 @@ final class WorkoutManager: NSObject {
   private func handle(_ location: CLLocation) {
     guard location.horizontalAccuracy > 0 else { return }
     gpsAccuracy = location.horizontalAccuracy
+    if location.horizontalAccuracy <= 100,
+      lastPosition.map({ location.distance(from: $0) >= 3 }) ?? true
+    {
+      lastPosition = location
+      position = location.coordinate
+    }
     guard location.horizontalAccuracy <= 30 else { return }
 
     if !absoluteAltitude, altitudeOffset == nil, let relative = relativeAltitude,
@@ -318,7 +334,7 @@ final class WorkoutManager: NSObject {
           showStepSummary(runner.lastResult)
           play(.success)
         case .none:
-          countdown = nil
+          if countdown != nil { countdown = nil }
         }
       } else if let every = settings.autoLapMeters, every > 0, metrics.lapDistance >= every {
         // Steps make the laps of a planned session; the auto lap the others
@@ -480,6 +496,26 @@ final class WorkoutManager: NSObject {
     WKInterfaceDevice.current().play(type)
   }
 }
+
+#if DEBUG
+  extension WorkoutManager {
+    /// The UI tests' recording: fixed figures and a line on the map, without
+    /// Apple Health, the GPS or their permission dialogs
+    static let isDemo = ProcessInfo.processInfo.arguments.contains("-demoRecording")
+
+    func startDemo() {
+      settings = .defaults(for: .running)
+      snapshot = .preview
+      gpsAccuracy = 5
+      route = (0..<60).map {
+        CLLocationCoordinate2D(
+          latitude: 47.4210 + Double($0) * 0.0001, longitude: 10.9850 + Double($0) * 0.00005)
+      }
+      position = route.last
+      state = .running
+    }
+  }
+#endif
 
 // MARK: - HealthKit
 

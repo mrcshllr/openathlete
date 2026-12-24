@@ -1,0 +1,42 @@
+# The app with its tests, generated in CI (xcodegen): the project the app is
+# installed from stays free of test targets and their signing
+name: WatchTests
+options:
+  bundleIdPrefix: org.openathlete.watchtests
+  deploymentTarget:
+    watchOS: "10.0"
+settings:
+  SWIFT_VERSION: "5.0"
+  CODE_SIGNING_ALLOWED: "NO"
+targets:
+  OpenAthleteWatch:
+    type: application
+    platform: watchOS
+    sources: [../OpenAthleteWatch]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.openathlete.watchtests.app
+      INFOPLIST_FILE: ../Config/Info.plist
+      GENERATE_INFOPLIST_FILE: "YES"
+      INFOPLIST_KEY_WKWatchOnly: "YES"
+      INFOPLIST_KEY_CFBundleDisplayName: OpenAthlete
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  UnitTests:
+    type: bundle.unit-test
+    platform: watchOS
+    sources: [Unit]
+    settings:
+      GENERATE_INFOPLIST_FILE: "YES"
+    dependencies: [{ target: OpenAthleteWatch }]
+  UITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources: [UI]
+    settings:
+      GENERATE_INFOPLIST_FILE: "YES"
+    dependencies: [{ target: OpenAthleteWatch }]
+schemes:
+  WatchTests:
+    build:
+      targets: { OpenAthleteWatch: all }
+    test:
+      targets: [UnitTests, UITests]

@@ -20,15 +20,23 @@ final class MetricsEngine {
   private var gpsDistance: Double = 0
   private var steps: Double?
   private var altitude: Double?
+  private var barometer: Double?
   private var lastLocation: CLLocation?
+  /// When Apple Health or the GPS last moved the distance, in active time
+  private var distanceChangedAt: TimeInterval = 0
 
   // Per-second history, for windows over time and distance
   private struct Second {
     var activeTime: TimeInterval
     var distance: Double
     var altitude: Double?
+    /// The barometer's height above the start: it has none of the
+    /// corrections the absolute altitude takes from the GPS
+    var barometer: Double?
     var steps: Double?
     var power: Double?
+    /// The speed of this second, before any smoothing
+    var speed: Double?
   }
   private var seconds: [Second] = []
   private let historyLength = 120
@@ -41,6 +49,10 @@ final class MetricsEngine {
   private struct Totals {
     var activeTime: TimeInterval = 0
     var distance: Double = 0
+    /// The active time `distance` belongs to: Apple Health adds distance in
+    /// bursts some seconds apart, and an average over the time since would
+    /// fall between two bursts and jump at each
+    var distanceTime: TimeInterval = 0
     var ascent: Double = 0
     var descent: Double = 0
     var heartRateSum: Double = 0
@@ -85,6 +97,9 @@ final class MetricsEngine {
   func setStrideLength(_ meters: Double) { snapshot.strideLength = meters }
   func setGroundContactTime(_ ms: Double) { snapshot.groundContactTime = ms }
   func setVerticalOscillation(_ cm: Double) { snapshot.verticalOscillation = cm }
+
+  /// The barometer's height above the start, for slopes and rates of climb
+  func setBarometer(_ meters: Double) { barometer = meters }
 
   /// A barometric altitude (absolute, or relative plus the GPS start)
   func setAltitude(_ meters: Double, counting: Bool) {
@@ -136,13 +151,19 @@ final class MetricsEngine {
     let measured =
       sport.kind == .ski || builderDistance == 0
       ? max(builderDistance, gpsDistance) : builderDistance
-    totals.distance = max(totals.distance, measured)
+    if measured > totals.distance {
+      totals.distance = measured
+      distanceChangedAt = activeTime
+    }
+    // Standing still, no burst comes: the averages then fall as they should
+    totals.distanceTime = max(distanceChangedAt, activeTime - Self.longestBurst)
 
     if isActive, advanced > 0 {
       seconds.append(
         Second(
-          activeTime: activeTime, distance: totals.distance, altitude: altitude, steps: steps,
-          power: power))
+          activeTime: activeTime, distance: totals.distance, altitude: altitude,
+          barometer: barometer, steps: steps, power: power,
+          speed: measuredSpeed(now: now, activeTime: activeTime)))
       if seconds.count > historyLength { seconds.removeFirst(seconds.count - historyLength) }
       accumulate(advanced)
     }
@@ -198,29 +219,74 @@ final class MetricsEngine {
     return seconds.last { last.activeTime - $0.activeTime >= window } ?? seconds.first
   }
 
-  /// Speed over the last seconds of movement: 10 s on foot, 5 s on a bike
-  func currentSpeed() -> Double? {
-    guard let last = seconds.last,
-      let first = second(before: sport.kind == .bike ? 5 : 10)
-    else { return nil }
-    let time = last.activeTime - first.activeTime
-    guard time >= 3 else { return lastLocation.map { max(0, $0.speed) } }
-    return max(0, (last.distance - first.distance) / time)
-  }
+  /// The longest wait between two bursts of Apple Health's distance
+  private static let longestBurst: TimeInterval = 15
 
-  /// Rise over run across the last 20 to 50 m
-  func currentGrade() -> Double? {
-    guard let last = seconds.last, let altitudeNow = last.altitude else { return nil }
-    let run = sport.kind == .bike ? 50.0 : 20.0
+  /// This second's speed: the GPS's own, measured on the satellites' signal
+  /// and independent of the distance. Without a recent fix, the distance
+  /// between two changes, never up to now: Apple Health's bursts would make
+  /// the speed leap with each one that enters or leaves the window.
+  private func measuredSpeed(now: Date, activeTime: TimeInterval) -> Double? {
+    if let fix = lastLocation, fix.speed >= 0, fix.speedAccuracy <= 2,
+      now.timeIntervalSince(fix.timestamp) <= 5
+    {
+      return fix.speed
+    }
+    guard activeTime - distanceChangedAt <= Self.longestBurst else { return 0 }
     guard
       let first = seconds.last(where: {
-        last.distance - $0.distance >= run && last.activeTime - $0.activeTime <= 90
-      }),
-      let altitudeThen = first.altitude
+        distanceChangedAt - $0.activeTime >= Self.longestBurst
+      }) ?? seconds.first,
+      let start = seconds.first(where: { $0.distance == first.distance }),
+      distanceChangedAt - start.activeTime >= 5
     else { return nil }
-    let distance = last.distance - first.distance
-    guard distance > 0 else { return nil }
-    return max(-0.6, min(0.6, (altitudeNow - altitudeThen) / distance))
+    return (totals.distance - start.distance) / (distanceChangedAt - start.activeTime)
+  }
+
+  /// The speed now, calm at an even pace and quick when it changes: the mean
+  /// of the last 10 s (5 s on a bike), and of the seconds before them, up to
+  /// three times as many, for as long as these were at the same speed
+  func currentSpeed() -> Double? {
+    let shortest = sport.kind == .bike ? 5 : 10
+    let speeds = seconds.suffix(shortest * 3).compactMap(\.speed)
+    guard speeds.count >= 3 else { return nil }
+    let recent = Self.mean(speeds.suffix(shortest))
+    var used = min(shortest, speeds.count)
+    while used + 5 <= speeds.count {
+      let before = Self.mean(speeds.dropLast(used).suffix(5))
+      guard abs(before - recent) <= recent * 0.12 else { break }
+      used += 5
+    }
+    return Self.mean(speeds.suffix(used))
+  }
+
+  private static func mean<C: Collection>(_ values: C) -> Double where C.Element == Double {
+    values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
+  }
+
+  /// The heights to compare: the barometer's where the watch gives them
+  private var height: KeyPath<Second, Double?> {
+    seconds.last?.barometer != nil ? \Second.barometer : \Second.altitude
+  }
+
+  /// Rate of climb over speed across the last 20 s. The rate is the slope of
+  /// a line through all the heights: two single ones would carry their noise
+  /// into the slope, and through it into the NGP.
+  func currentGrade() -> Double? {
+    let height = self.height
+    let points = seconds.suffix(20).compactMap { second -> (t: Double, h: Double, v: Double)? in
+      guard let h = second[keyPath: height], let v = second.speed else { return nil }
+      return (second.activeTime, h, v)
+    }
+    guard points.count >= 10 else { return nil }
+    let speed = Self.mean(points.map(\.v))
+    guard speed > 0.3 else { return nil }
+    let meanTime = Self.mean(points.map(\.t))
+    let meanHeight = Self.mean(points.map(\.h))
+    let spread = points.reduce(0) { $0 + ($1.t - meanTime) * ($1.t - meanTime) }
+    guard spread > 0 else { return nil }
+    let climb = points.reduce(0) { $0 + ($1.t - meanTime) * ($1.h - meanHeight) } / spread
+    return max(-0.6, min(0.6, climb / speed))
   }
 
   /// Metabolic cost of running on a slope, J/kg/m (Minetti et al. 2002)
@@ -238,8 +304,9 @@ final class MetricsEngine {
 
   /// Meters an hour, over a window of active time
   func verticalSpeed(window: TimeInterval = 60) -> Double? {
-    guard let last = seconds.last, let altitudeNow = last.altitude,
-      let first = second(before: window), let altitudeThen = first.altitude
+    let height = self.height
+    guard let last = seconds.last, let altitudeNow = last[keyPath: height],
+      let first = second(before: window), let altitudeThen = first[keyPath: height]
     else { return nil }
     let time = last.activeTime - first.activeTime
     guard time >= min(window, 10) else { return nil }
@@ -274,7 +341,7 @@ final class MetricsEngine {
     let speed = currentSpeed()
     m.speed = speed
     if let speed { m.maxSpeed = max(m.maxSpeed ?? 0, speed) }
-    m.averageSpeed = activeTime > 10 ? totals.distance / activeTime : nil
+    m.averageSpeed = totals.distanceTime > 10 ? totals.distance / totals.distanceTime : nil
     m.gradeAdjustedSpeed = gradeAdjustedSpeed()
     m.normalizedGradedSpeed =
       totals.gradedCount > 0 ? pow(totals.gradedFourth / totals.gradedCount, 0.25) : nil
@@ -320,6 +387,7 @@ final class MetricsEngine {
   private func lapMetrics() -> LapMetrics {
     let time = totals.activeTime - lapStart.activeTime
     let distance = totals.distance - lapStart.distance
+    let distanceTime = totals.distanceTime - lapStart.distanceTime
     let ascent = totals.ascent - lapStart.ascent
     let climbing = totals.climbingTime - lapStart.climbingTime
     let gradedCount = totals.gradedCount - lapStart.gradedCount
@@ -329,7 +397,7 @@ final class MetricsEngine {
       distance: distance,
       ascent: ascent,
       descent: totals.descent - lapStart.descent,
-      averageSpeed: time > 3 ? distance / time : nil,
+      averageSpeed: distanceTime > 5 ? distance / distanceTime : nil,
       averageHeartRate: average(
         totals.heartRateSum - lapStart.heartRateSum,
         totals.heartRateCount - lapStart.heartRateCount),
@@ -351,7 +419,7 @@ final class MetricsEngine {
     switch kind {
     case .heartRate: return heartRate
     case .power: return power3s() ?? power
-    // Pace targets read the 10 s NGP, the same figure as the NGP field: a
+    // Pace targets read the live NGP, the same figure as the NGP field: a
     // hill does not throw the athlete out of the target
     case .pace: return gradeAdjustedSpeed()
     case .speed: return currentSpeed()

@@ -59,4 +59,4 @@ google-services.json
 
 lab
 repomix-output.xml
-.scannerwork
+.scannerworkapps/watch/Tests/*.xcodeproj

@@ -17,6 +17,12 @@ struct RootView: View {
       }
     }
     .task {
+      #if DEBUG
+        if WorkoutManager.isDemo {
+          workout.startDemo()
+          return
+        }
+      #endif
       await workout.requestAuthorization()
       await account.refreshToday()
       await account.applyCorrections()

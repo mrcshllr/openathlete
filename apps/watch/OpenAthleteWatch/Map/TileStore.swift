@@ -56,8 +56,13 @@ final class TileStore {
   /// What the map can draw now; reading it in a view redraws on arrival
   private(set) var images: [TileKey: UIImage] = [:]
 
+  /// Why tiles are missing, in a few words for the map; nil when they load
+  private(set) var problem: String?
+
   @ObservationIgnored private var loading: Set<TileKey> = []
   @ObservationIgnored private var failed: [TileKey: Date] = [:]
+  /// When the map last drew each tile: the longest unused leaves the memory
+  @ObservationIgnored private var used: [TileKey: Date] = [:]
   @ObservationIgnored private let directory: URL
   @ObservationIgnored private let session: URLSession
   @ObservationIgnored private let disk = DispatchQueue(label: "tiles.disk", qos: .utility)
@@ -71,7 +76,7 @@ final class TileStore {
   /// Tiles kept in memory
   private static let memoryLimit = 60
   /// A tile that failed is tried again after this
-  private static let retryAfter: TimeInterval = 30
+  private static let retryAfter: TimeInterval = 10
 
   init(source: TileSource) {
     self.source = source
@@ -95,8 +100,19 @@ final class TileStore {
   /// The tile if it is at hand; otherwise it is asked for, and `images`
   /// changes when it arrives
   func image(for key: TileKey) -> UIImage? {
+    used[key] = Date()
     if let image = images[key] { return image }
     load(key)
+    return nil
+  }
+
+  /// The closest coarser tile in memory that covers this one, to show until
+  /// it arrives
+  func coarser(than key: TileKey) -> TileKey? {
+    for step in 1...4 where key.z - step >= 0 {
+      let parent = TileKey(z: key.z - step, x: key.x >> step, y: key.y >> step)
+      if images[parent] != nil { return parent }
+    }
     return nil
   }
 
@@ -129,7 +145,7 @@ final class TileStore {
   }
 
   private func fetch(_ key: TileKey, from url: URL, to file: URL, hadStored: Bool) {
-    session.dataTask(with: url) { [weak self] data, response, _ in
+    session.dataTask(with: url) { [weak self] data, response, error in
       guard let self else { return }
       if let data, (response as? HTTPURLResponse)?.statusCode == 200,
         let image = UIImage(data: data)
@@ -137,23 +153,38 @@ final class TileStore {
         self.disk.async { try? data.write(to: file, options: .atomic) }
         DispatchQueue.main.async {
           self.show(key, image, done: true)
+          self.report(nil)
         }
       } else {
         // Offline or refused: a stored tile stays on screen
-        DispatchQueue.main.async { self.finish(key, failed: !hadStored) }
+        let status = (response as? HTTPURLResponse)?.statusCode
+        let problem =
+          error != nil ? "Karte: kein Netz" : "Karte: Server meldet \(status ?? 0)"
+        DispatchQueue.main.async {
+          self.finish(key, failed: !hadStored)
+          if !hadStored { self.report(problem) }
+        }
       }
     }.resume()
   }
 
   private func show(_ key: TileKey, _ image: UIImage, done: Bool) {
     if images.count >= Self.memoryLimit {
-      // Other zooms first, then whatever came first
-      let drop =
-        images.keys.filter { $0.z != key.z }.first ?? images.keys.first
-      if let drop { images[drop] = nil }
+      // Never one on screen: it would be loaded again at once
+      let drop = images.keys.min {
+        (used[$0] ?? .distantPast) < (used[$1] ?? .distantPast)
+      }
+      if let drop {
+        images[drop] = nil
+        used[drop] = nil
+      }
     }
     images[key] = image
     if done { finish(key, failed: false) }
+  }
+
+  private func report(_ problem: String?) {
+    if self.problem != problem { self.problem = problem }
   }
 
   private func finish(_ key: TileKey, failed didFail: Bool) {

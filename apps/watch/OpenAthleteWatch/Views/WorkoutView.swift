@@ -23,6 +23,14 @@ struct WorkoutView: View {
       }
     }
     .tabViewStyle(.verticalPage)
+    #if DEBUG
+      // Tells the UI tests which page the crown turned to
+      .overlay(alignment: .topLeading) {
+        if WorkoutManager.isDemo {
+          Text("page-\(selection)").font(.system(size: 6)).allowsHitTesting(false)
+        }
+      }
+    #endif
     .overlay {
       if let result = workout.stepSummary {
         StepSummaryOverlay(
@@ -399,7 +407,6 @@ struct CountdownOverlay: View {
   }
 }
 
-/// The route so far, around the athlete
 /// The map: OpenTopoMap tiles, the track and the position, north up. A tap
 /// changes the zoom; the Digital Crown keeps turning the pages, as on the
 /// other pages.
@@ -413,7 +420,7 @@ struct MapPageView: View {
   var body: some View {
     let zoom = min(Self.zooms[zoomIndex], TileStore.shared.source.maxZoom)
     ZStack {
-      if let here = workout.route.last {
+      if let here = workout.position ?? workout.route.last {
         TileMapView(center: here, track: workout.route, zoom: zoom)
           .overlay(alignment: .topLeading) {
             GeometryReader { geometry in
@@ -438,6 +445,14 @@ struct MapPageView: View {
     .onTapGesture { zoomIndex = (zoomIndex + 1) % Self.zooms.count }
     .overlay(alignment: .bottom) {
       VStack(spacing: 1) {
+        // A grey map says why it is grey
+        if let problem = TileStore.shared.problem {
+          Text(problem)
+            .font(.system(size: 11, weight: .semibold))
+            .padding(.horizontal, 6)
+            .background(.orange, in: Capsule())
+            .foregroundStyle(.black)
+        }
         let distance = Format.distance(workout.snapshot.distance)
         Text("\(distance.text) \(distance.unit) · \(Format.duration(workout.snapshot.activeTime))")
           .font(.caption2.weight(.semibold))

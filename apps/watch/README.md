@@ -18,10 +18,15 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   Ein Feld, das zu mehreren Rubriken passt (VAM etwa zu Höhe und Geschwindigkeit), steht
   in jeder davon.
 - **NGP:** ein Begriff mit verschiedenen Fenstern. Für die steigungsbereinigte Pace gibt
-  es NGP über 10 Sekunden (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
+  es NGP aktuell (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
   wählbar), je Runde, für die letzte Runde und gesamt. Gerechnet wird überall gleich: der
   Energiebedarf am Hang nach Minetti (2002), dann 30 Sekunden geglättet und in der vierten
   Potenz gemittelt wie bei TrainingPeaks.
+- **Pace, die nicht springt:** Pace, Geschwindigkeit und NGP kommen aus der
+  Geschwindigkeit, die das GPS selbst misst, nicht aus der Distanz (Apple Health liefert
+  sie in Schüben). Gezeigt wird das Mittel der letzten 10 Sekunden (Rad: 5), bei
+  gleichmäßigem Tempo bis zu 30 (Rad: 15). Die Steigung für die NGP kommt aus dem
+  Barometer über 20 Sekunden.
 - **Runden:** Auto-Runde je Sportart und eine Rundentaste. Die Runden werden als Runden
   im Training gespeichert.
 - **Geplante Einheiten:** Die heutigen Einheiten kommen von deinem Server
@@ -38,7 +43,7 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   - In den letzten 3 Sekunden eines Schritts läuft ein Countdown.
   - Am Ende zeigt die Zusammenfassung, wie gut die Einheit umgesetzt wurde. Die Gewichtung
     folgt Garmin: Belastungen voll, Aufwärmen und Erholung halb, Auslaufen gar nicht.
-  - Pace-Ziele werden an der 10-Sekunden-NGP gemessen, Watt über 3 Sekunden.
+  - Pace-Ziele werden an der aktuellen NGP gemessen, Watt über 3 Sekunden.
 - **Alarme:** Vibration, wenn Puls, Pace oder Leistung länger als 8 Sekunden außerhalb
   des Zielbereichs liegen, aufsteigend für „schneller“ und absteigend für „langsamer“.
   Ohne geplante Einheit gelten die Puls- und Pace-Alarme der Sportart.
@@ -55,6 +60,7 @@ fremden Kacheln an, deshalb zeichnet die App die Kacheln selbst.
 Geladen wird nur, was die Karte gerade zeigt, über WLAN, iPhone oder Mobilfunk. Jede
 Kachel bleibt im Cache der App (höchstens 150 MB, die ältesten gehen zuerst) und wird
 nach 30 Tagen bei Netz erneuert. Ohne Netz erscheint, was schon einmal angezeigt wurde.
+Fehlen Kacheln, steht auf der Karte der Grund („kein Netz“ oder der Fehler des Servers).
 Bereiche im Voraus herunterzuladen erlauben die öffentlichen Kachelserver nicht; dafür
 bräuchte es Kacheln vom eigenen Server.
 
@@ -84,3 +90,8 @@ bräuchte es Kacheln vom eigenen Server.
 xcodebuild -project apps/watch/OpenAthleteWatch.xcodeproj -scheme OpenAthleteWatch \
   -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
+
+Bei jeder Änderung unter `apps/watch` baut GitHub die App und prüft im Simulator die
+Pace-Rechnung und das Blättern mit der Digital Crown (`.github/workflows/watch.yml`). Das
+Testprojekt dafür entsteht aus `apps/watch/Tests/project.yml`; das Xcode-Projekt oben
+bleibt davon unberührt.

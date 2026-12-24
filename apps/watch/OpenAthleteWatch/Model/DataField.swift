@@ -91,7 +91,7 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .speed: return "Geschwindigkeit"
     case .averageSpeed: return "Geschwindigkeit Ø"
     case .maxSpeed: return "Geschwindigkeit max"
-    case .gradeAdjustedPace: return "NGP (10 s)"
+    case .gradeAdjustedPace: return "NGP aktuell"
     case .normalizedGradedPace: return "NGP gesamt"
     case .normalizedGradedPaceRolling: return "NGP gleitend"
     case .lastLapNormalizedGradedPace: return "Letzte Runde NGP"

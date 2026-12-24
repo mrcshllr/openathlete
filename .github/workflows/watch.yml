@@ -1,0 +1,49 @@
+# Builds the watch app of this fork and runs its tests in the simulator
+name: Watch app
+
+on:
+  push:
+    branches: [selfhost, 'claude/**']
+    paths: ['apps/watch/**', '.github/workflows/watch.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Only the fork has the watch app
+    if: github.repository != 'openathleteorg/openathlete'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the app's own project
+        run: |
+          xcodebuild -project apps/watch/OpenAthleteWatch.xcodeproj -scheme OpenAthleteWatch \
+            -configuration Release -destination 'generic/platform=watchOS' \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Test in the simulator
+        run: |
+          brew install --quiet xcodegen
+          cd apps/watch/Tests && xcodegen generate
+          device=$(xcrun simctl list devices available -j | jq -r \
+            '[.devices | to_entries[] | select(.key | contains("watchOS")) | .value[]
+              | select(.name | contains("Ultra"))] | last | .udid')
+          xcodebuild test -project WatchTests.xcodeproj -scheme WatchTests \
+            -destination "id=$device" -resultBundlePath "$RUNNER_TEMP/watch.xcresult" \
+            | grep -E "error:|warning: var|Test Case|even:|\*\*|Executed"
+      - name: Take out the screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/watch.xcresult" \
+            --output-path "$RUNNER_TEMP/screenshots" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: watch-screenshots
+          path: ${{ runner.temp }}/screenshots
