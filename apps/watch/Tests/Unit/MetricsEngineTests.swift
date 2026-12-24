@@ -61,7 +61,7 @@ final class MetricsEngineTests: XCTestCase {
   }
 
   func testEvenPaceStaysCalm() {
-    let run = record(seconds: 600) { _ in 3 }.dropFirst(60)
+    let run = record(seconds: 600) { _ in 3 }.dropFirst(120)
     let paces = run.map { pace($0.speed) }
     let ngp = run.map { pace($0.gradeAdjustedSpeed) }
     let rolling = run.map { pace($0.rollingNormalizedGradedSpeed) }

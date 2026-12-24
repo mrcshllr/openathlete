@@ -24,6 +24,7 @@ final class MetricsEngine {
   private var lastLocation: CLLocation?
   /// When Apple Health or the GPS last moved the distance, in active time
   private var distanceChangedAt: TimeInterval = 0
+  private var speedNow: Double?
 
   // Per-second history, for windows over time and distance
   private struct Second {
@@ -165,6 +166,10 @@ final class MetricsEngine {
           barometer: barometer, steps: steps, power: power,
           speed: measuredSpeed(now: now, activeTime: activeTime)))
       if seconds.count > historyLength { seconds.removeFirst(seconds.count - historyLength) }
+      // Eased over a few seconds, as the window below changes its length
+      speedNow = steadySpeed().map { speed in
+        speedNow.map { $0 + 0.35 * (speed - $0) } ?? speed
+      }
       accumulate(advanced)
     }
     publish(now: now, activeTime: activeTime, elapsedTime: elapsedTime)
@@ -243,10 +248,13 @@ final class MetricsEngine {
     return (totals.distance - start.distance) / (distanceChangedAt - start.activeTime)
   }
 
-  /// The speed now, calm at an even pace and quick when it changes: the mean
+  /// The speed now, as computed once a second
+  func currentSpeed() -> Double? { speedNow }
+
+  /// Calm at an even pace and quick when it changes: the mean
   /// of the last 10 s (5 s on a bike), and of the seconds before them, up to
   /// three times as many, for as long as these were at the same speed
-  func currentSpeed() -> Double? {
+  private func steadySpeed() -> Double? {
     let shortest = sport.kind == .bike ? 5 : 10
     let speeds = seconds.suffix(shortest * 3).compactMap(\.speed)
     guard speeds.count >= 3 else { return nil }
@@ -254,7 +262,7 @@ final class MetricsEngine {
     var used = min(shortest, speeds.count)
     while used + 5 <= speeds.count {
       let before = Self.mean(speeds.dropLast(used).suffix(5))
-      guard abs(before - recent) <= recent * 0.12 else { break }
+      guard abs(before - recent) <= recent * 0.15 else { break }
       used += 5
     }
     return Self.mean(speeds.suffix(used))
