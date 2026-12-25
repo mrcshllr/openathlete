@@ -1,4 +1,4 @@
-import axios, { isAxiosError } from 'axios';
+import axios, { AxiosResponseTransformer, isAxiosError } from 'axios';
 
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -8,6 +8,7 @@ import { ApiEnvSchemaType } from '@openathlete/shared';
 
 import { AnalyticsService } from 'src/modules/analytics/analytics.service';
 
+import { StravaId } from '../../core/types/connector';
 import { PrismaService } from '../../prisma/services/prisma.service';
 import { InvalidRefreshTokenError } from '../errors/invalid-refresh-token.error';
 
@@ -30,7 +31,7 @@ export interface OAuthTokenResponse {
   token_type?: string;
   scope?: string;
   athlete?: {
-    id: number;
+    id: StravaId;
     name: string;
     email: string;
     profile: string;
@@ -65,6 +66,8 @@ export function isRefreshTokenRejected(error: unknown): boolean {
 export abstract class BaseProviderService {
   protected readonly logger: Logger;
   protected abstract readonly provider: ConnectorProvider;
+  /** How to read the token response, when plain JSON would not do */
+  protected readonly tokenResponseTransformer?: AxiosResponseTransformer;
   protected abstract readonly oauthConfig: OAuthConfig;
 
   // A property, so that the five providers keep their constructors
@@ -114,6 +117,7 @@ export abstract class BaseProviderService {
           headers: {
             'Content-Type': 'application/json',
           },
+          transformResponse: this.tokenResponseTransformer,
         },
       );
 

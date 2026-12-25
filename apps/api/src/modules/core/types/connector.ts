@@ -1,8 +1,11 @@
+/** The digits, as a string, when a number would round it: see parseStravaJson */
+export type StravaId = number | string;
+
 export interface StravaSummaryActivity {
-  id: number;
+  id: StravaId;
   resource_state: number;
   athlete: {
-    id: number;
+    id: StravaId;
     resource_state: number;
   };
   name: string;
@@ -14,7 +17,7 @@ export interface StravaSummaryActivity {
   sport_type: string;
   workout_type: string;
   external_id: string;
-  upload_id: number;
+  upload_id: StravaId;
   start_date: string;
   start_date_local: string;
   timezone: string;
@@ -64,6 +67,14 @@ export interface StravaSummaryActivity {
   total_photo_count: number;
   has_kudoed: boolean;
   suffer_score: number;
+}
+
+export interface StravaWebhookEvent {
+  object_id: StravaId;
+  owner_id: StravaId;
+  // Writing a description sends an update back: only creations import,
+  // updates only fill an effort rated after the upload
+  aspect_type: 'create' | 'update' | 'delete';
 }
 
 export interface StravaSteam {
