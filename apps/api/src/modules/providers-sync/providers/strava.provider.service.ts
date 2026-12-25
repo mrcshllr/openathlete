@@ -25,7 +25,12 @@ import {
   roundSpeed,
 } from '../../core/helpers/round-activity-values';
 import { stravaActivitySport, stravaRpe } from '../../core/helpers/strava';
-import { StravaSteam, StravaSummaryActivity } from '../../core/types/connector';
+import { transformStravaResponse } from '../../core/helpers/strava-json';
+import {
+  StravaSteam,
+  StravaSummaryActivity,
+  StravaWebhookEvent,
+} from '../../core/types/connector';
 import { PrismaService } from '../../prisma/services/prisma.service';
 import { QueueService } from '../../queue/queue.service';
 import {
@@ -68,6 +73,9 @@ export class StravaProviderService
   implements ProviderImportCapability
 {
   protected readonly provider = ConnectorProvider.STRAVA;
+  // It carries the athlete's id, which webhooks are matched with
+  protected override readonly tokenResponseTransformer =
+    transformStravaResponse;
   private static readonly stravaActivityIdAllowlist = /^\d{1,20}$/;
 
   private tryNormalizeStravaActivityId(activityId: unknown): string | null {
@@ -438,6 +446,7 @@ export class StravaProviderService
               headers: {
                 Authorization: `Bearer ${accessToken}`,
               },
+              transformResponse: transformStravaResponse,
               // Pages of 200 activities regularly took more than 15s
               timeout: 30000,
             },
@@ -756,13 +765,7 @@ export class StravaProviderService
   /**
    * Handle Strava webhook
    */
-  async handleWebhook(payload: {
-    object_id: number;
-    owner_id: number;
-    // Writing a description sends an update back: only creations import,
-    // updates only fill an effort rated after the upload
-    aspect_type: 'create' | 'update' | 'delete';
-  }): Promise<void> {
+  async handleWebhook(payload: StravaWebhookEvent): Promise<void> {
     this.logger.log(
       `Handling Strava webhook: objectId=${payload.object_id}, ownerId=${payload.owner_id}, aspectType=${payload.aspect_type}`,
     );
@@ -877,6 +880,7 @@ export class StravaProviderService
               headers: {
                 Authorization: `Bearer ${accessToken}`,
               },
+              transformResponse: transformStravaResponse,
               timeout: 15000, // 15 seconds timeout for activity details
             },
           );

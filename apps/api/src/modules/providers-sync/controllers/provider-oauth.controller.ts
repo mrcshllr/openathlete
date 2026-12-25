@@ -56,8 +56,10 @@ import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 import { QueueService } from 'src/modules/queue/queue.service';
 
+import { parseStravaJson } from '../../core/helpers/strava-json';
 import {
   PolarWebhookPayload,
+  StravaWebhookEvent,
   SuuntoWebhookPayload,
 } from '../../core/types/connector';
 import { configuredProviders } from '../base/provider-config';
@@ -1141,14 +1143,18 @@ export class ProviderOAuthController {
     description: 'Webhook event processed successfully',
   })
   async stravaWebhookPost(
-    @Body()
-    body: {
-      object_id: number;
-      owner_id: number;
-      aspect_type: 'create' | 'update' | 'delete';
-    },
+    @Req() request: RawBodyRequest<Request>,
+    @Body() body: StravaWebhookEvent,
   ) {
-    await this.stravaProviderService.handleWebhook(body);
+    // The parsed body has already rounded ids above 2^53, and Strava's
+    // events carry them as numbers only: read them again from the raw body
+    await this.stravaProviderService.handleWebhook(
+      request.rawBody
+        ? (parseStravaJson(
+            request.rawBody.toString('utf8'),
+          ) as StravaWebhookEvent)
+        : body,
+    );
   }
 
   /**
