@@ -56,18 +56,14 @@ struct GraphicCell: View {
   // MARK: - Half a row
 
   private var compact: some View {
-    // A line, a bar chart and a slope need more height than a strip of colour
-    let isTall = [
-      .heartRateTrend, .paceTrend, .gradedPaceTrend, .powerTrend, .altitudeProfile, .lapBars,
-      .gradeSlope,
-    ].contains(field)
-    let strip = max(isTall ? 12 : 7, size.height * (isTall ? 0.26 : 0.17))
+    // The same for every picture, so that the labels of a row stand level
+    let strip = max(11, size.height * 0.24)
     return VStack(spacing: 2) {
       FieldCell(
         field: field, label: name, value: FieldValue(text: value.text, unit: hasZoneName ? "" : value.unit),
         size: CGSize(width: size.width, height: size.height - strip - 6), tint: tint)
       picture(compact: true)
-        .frame(width: size.width * 0.74, height: strip)
+        .frame(width: size.width * 0.66, height: strip)
     }
   }
 
@@ -277,7 +273,8 @@ struct GraphicCell: View {
     let active = value.flatMap { value in scale?.index(value) }
     let width = (area.width - CGFloat(zones - 1) * 2) / CGFloat(zones)
     for zone in 0..<zones {
-      let height = zone == active ? area.height : area.height * 0.55
+      let full = min(12, area.height)
+      let height = zone == active ? full : full * 0.55
       let rect = CGRect(
         x: CGFloat(zone) * (width + 2), y: (area.height - height) / 2, width: width, height: height)
       context.fill(
@@ -369,11 +366,12 @@ struct GraphicCell: View {
   private func shares(_ context: GraphicsContext, _ area: CGSize) {
     let total = snapshot.zoneSeconds.reduce(0, +)
     guard total > 0 else { return }
+    let height = min(12, area.height)
     var x: CGFloat = 0
     for (zone, seconds) in snapshot.zoneSeconds.enumerated() where seconds > 0 {
       let width = area.width * seconds / total
       context.fill(
-        Path(CGRect(x: x, y: 0, width: max(1, width - 1), height: area.height)),
+        Path(CGRect(x: x, y: (area.height - height) / 2, width: max(1, width - 1), height: height)),
         with: .color(zoneColor(zone)))
       x += width
     }

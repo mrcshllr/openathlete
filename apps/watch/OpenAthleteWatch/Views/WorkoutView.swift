@@ -240,12 +240,10 @@ struct FieldCell: View {
     let labelSize = Self.labelSize(size)
     let valueSize = min(Self.valueSize(value.text, in: size), rowFigure ?? .infinity)
     VStack(spacing: 0) {
-      HStack(alignment: .firstTextBaseline, spacing: 3) {
-        Text(label).fontWeight(.semibold).foregroundStyle(.white.opacity(0.8))
-        if !value.unit.isEmpty, !field.labelNamesUnit {
-          Text(value.unit).foregroundStyle(.white.opacity(0.6))
-        }
-      }
+      // One text, so that a long name and its unit shrink together
+      (Text(label).fontWeight(.semibold).foregroundColor(.white.opacity(0.8))
+        + Text(value.unit.isEmpty || field.labelNamesUnit ? "" : " \(value.unit)")
+        .foregroundColor(.white.opacity(0.6)))
       .font(.system(size: labelSize))
       .lineLimit(1)
       .minimumScaleFactor(0.7)
