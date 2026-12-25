@@ -27,6 +27,11 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   letztes von 3 Feldern bekommt den Platz, die beiden anderen teilen sich die Zeile darüber.
 - **Farbige Werte:** je Sportart einschaltbar (Anzeige). Puls ist dann immer rot, Pace blau,
   Zeit gelb, Leistung violett und Höhe grün; ein Zielbereich färbt weiter blau, grün und rot.
+- **Einstellen in der OpenAthlete-App:** Alles unter „Datenseiten“ lässt sich auch in der App
+  und im Browser ändern (*Einstellungen → Apple Watch*). Die Uhr gleicht beim Öffnen ab und
+  kurz nach jeder Änderung; je Sportart gilt die letzte Änderung. Eine laufende Aufzeichnung
+  behält ihre Einstellungen. Neue Felder gehören auch in `watch-settings.dto.ts`, ein Test
+  vergleicht beide Listen.
 - **NGP:** ein Begriff mit verschiedenen Fenstern. Für die steigungsbereinigte Pace gibt
   es NGP aktuell (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
   wählbar), je Runde, für die letzte Runde und über das ganze Training (NGP Ø). Gerechnet wird überall gleich: der

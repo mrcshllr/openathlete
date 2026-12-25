@@ -71,6 +71,7 @@ const EXPORTED_TABLES = [
   'training_zone',
   // The profile; the inviter (referred_by_id) is exported by first name only
   'user',
+  'watch_sport_settings',
   'world_badge',
   'world_effort',
   'world_goal',

@@ -1,0 +1,84 @@
+import XCTest
+
+@testable import OpenAthleteWatch
+
+final class SettingsSyncTests: XCTestCase {
+  private let name = "SettingsSyncTests"
+  private var defaults: UserDefaults!
+
+  override func setUpWithError() throws {
+    defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+    defaults.removePersistentDomain(forName: name)
+  }
+
+  override func tearDown() {
+    defaults.removePersistentDomain(forName: name)
+  }
+
+  private func remote(_ fields: [[String]]) -> RemoteSportSettings {
+    var value = RemoteSportSettings(.defaults(for: .running))
+    value.pages = fields.map { .init(fields: $0) }
+    return value
+  }
+
+  func testTakesWhatTheAppChanged() {
+    let store = SettingsStore(defaults: defaults)
+    let firstPage = store.settings(for: .running).pages[0].id
+    var value = remote([["pace", "altitudeProfile"], ["clock"]])
+    value.autoLapMeters = nil
+    value.alarms.heartRateEnabled = true
+    store.take(value, for: .running, sent: nil)
+
+    let settings = SettingsStore(defaults: defaults).settings(for: .running)
+    XCTAssertEqual(settings.pages.map(\.fields), [[.pace, .altitudeProfile], [.clock]])
+    XCTAssertEqual(settings.pages.map(\.layout), [.two, .one])
+    XCTAssertEqual(settings.pages[0].id, firstPage)
+    XCTAssertNil(settings.autoLapMeters)
+    XCTAssertTrue(settings.alarms.heartRateEnabled)
+    XCTAssertTrue(store.unsent.isEmpty)
+  }
+
+  func testKeepsAChangeUntilItIsSent() throws {
+    let store = SettingsStore(defaults: defaults)
+    store.update(.running) { $0.showMap = false }
+    let sent = try XCTUnwrap(store.unsent[.running])
+    XCTAssertEqual(store.revision, 1)
+    // Also after a restart
+    XCTAssertNotNil(SettingsStore(defaults: defaults).unsent[.running])
+
+    // The server's older settings, fetched before the change went out
+    store.take(remote([["clock"]]), for: .running, sent: nil)
+    XCTAssertFalse(store.settings(for: .running).showMap)
+
+    store.take(RemoteSportSettings(store.settings(for: .running)), for: .running, sent: sent)
+    XCTAssertTrue(store.unsent.isEmpty)
+    XCTAssertFalse(store.settings(for: .running).showMap)
+  }
+
+  func testAFieldOfANewerVersionKeepsTheRest() throws {
+    let store = SettingsStore(defaults: defaults)
+    store.take(remote([["someNewField", "pace"]]), for: .running, sent: nil)
+    XCTAssertEqual(store.settings(for: .running).pages[0].fields, [.time, .pace])
+
+    let page = try JSONDecoder().decode(
+      DataPage.self, from: Data(#"{"layout":2,"fields":["someNewField","pace"]}"#.utf8))
+    XCTAssertEqual(page.fields, [.time, .pace])
+  }
+
+  /// The server refuses settings with a value left out
+  func testUploadNamesEveryValue() throws {
+    let upload = RemoteSettingsUpload(
+      .defaults(for: .trailRunning), changedAt: Date(timeIntervalSince1970: 0))
+    let json = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: JSONEncoder().encode(upload)) as? [String: Any])
+    XCTAssertEqual(json["changedAt"] as? String, "1970-01-01T00:00:00.000Z")
+    let settings = try XCTUnwrap(json["settings"] as? [String: Any])
+    XCTAssertEqual(
+      Set(settings.keys),
+      ["pages", "autoLapMeters", "showMap", "intervalAlerts", "ngpWindow", "colouredValues",
+       "alarms"])
+    XCTAssertTrue(settings["autoLapMeters"] is NSNull)
+    XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
+    XCTAssertEqual((settings["alarms"] as? [String: Any])?.count, 6)
+  }
+}

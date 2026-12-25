@@ -1,0 +1,78 @@
+import Foundation
+
+/// A sport's settings as the server keeps them (watch-settings.dto.ts): the
+/// pages by their fields' names, everything else as on the watch
+struct RemoteSportSettings: Codable, Equatable {
+  struct Page: Codable, Equatable { var fields: [String] }
+
+  var pages: [Page]
+  var autoLapMeters: Double?
+  var showMap: Bool
+  var intervalAlerts: Bool
+  var ngpWindow: Int
+  var colouredValues: Bool
+  var alarms: AlarmSettings
+
+  init(_ settings: SportSettings) {
+    pages = settings.pages.map { Page(fields: $0.fields.map(\.rawValue)) }
+    autoLapMeters = settings.autoLapMeters
+    showMap = settings.showMap
+    intervalAlerts = settings.intervalAlerts
+    ngpWindow = settings.ngpMinutes
+    colouredValues = settings.colouredValues ?? false
+    alarms = settings.alarms
+  }
+
+  /// The server wants the automatic lap named also when it is off (null)
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(pages, forKey: .pages)
+    try container.encode(autoLapMeters, forKey: .autoLapMeters)
+    try container.encode(showMap, forKey: .showMap)
+    try container.encode(intervalAlerts, forKey: .intervalAlerts)
+    try container.encode(ngpWindow, forKey: .ngpWindow)
+    try container.encode(colouredValues, forKey: .colouredValues)
+    try container.encode(alarms, forKey: .alarms)
+  }
+
+  /// These settings on the watch. The pages keep their ids, by which an open
+  /// page editor finds its page; a field only a newer watch app knows shows
+  /// the time
+  func applied(to current: SportSettings) -> SportSettings {
+    var value = current
+    let received = pages.prefix(SportSettings.maxPages).enumerated().map { index, page -> DataPage in
+      var new = DataPage(page.fields.map { DataField(rawValue: $0) ?? .time })
+      if index < current.pages.count { new.id = current.pages[index].id }
+      return new
+    }
+    if !received.isEmpty { value.pages = received }
+    value.autoLapMeters = autoLapMeters
+    value.showMap = showMap
+    value.intervalAlerts = intervalAlerts
+    value.ngpWindow = ngpWindow
+    value.colouredValues = colouredValues
+    value.alarms = alarms
+    return value
+  }
+}
+
+/// GET /watch/settings, and the answer to each PUT
+struct RemoteSettingsEntry: Decodable {
+  var sport: String
+  var settings: RemoteSportSettings
+}
+
+struct RemoteSettingsList: Decodable { var sports: [RemoteSettingsEntry] }
+
+struct RemoteSettingsUpload: Encodable {
+  var settings: RemoteSportSettings
+  /// When they changed, which may be hours before the watch has network
+  var changedAt: String
+
+  init(_ settings: SportSettings, changedAt: Date) {
+    self.settings = RemoteSportSettings(settings)
+    let format = ISO8601DateFormatter()
+    format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    self.changedAt = format.string(from: changedAt)
+  }
+}
