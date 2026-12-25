@@ -5,7 +5,15 @@ import WatchKit
 /// first (above), then the data pages, the planned session and the map.
 struct WorkoutView: View {
   @Environment(WorkoutManager.self) private var workout
-  @State private var selection = 1
+  @State private var selection = Self.firstPage
+
+  /// The first data page; the UI tests start on the one they look at
+  private static var firstPage: Int {
+    #if DEBUG
+      if WorkoutManager.isDemo { return max(1, UserDefaults.standard.integer(forKey: "demoPage")) }
+    #endif
+    return 1
+  }
 
   var body: some View {
     let settings = workout.settings
