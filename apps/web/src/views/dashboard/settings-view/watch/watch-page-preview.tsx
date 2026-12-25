@@ -1,28 +1,10 @@
 import { m } from '@/paraglide/messages';
 import { cn } from '@/utils/shadcn';
-import {
-  AreaChart,
-  ChartColumn,
-  ChartLine,
-  Gauge,
-  LucideIcon,
-  Triangle,
-} from 'lucide-react';
 
 import { isGraphicWatchField, watchPageRows } from '@openathlete/shared';
 
+import { WatchGraphic } from './watch-graphic';
 import { watchFieldLabel, watchFieldSample } from './watch-labels';
-
-const GRAPHIC_ICONS: Record<string, LucideIcon> = {
-  heartRateZoneArc: Gauge,
-  powerZoneArc: Gauge,
-  paceAgainstAverage: Gauge,
-  cadenceBand: Gauge,
-  timeInZones: ChartColumn,
-  lapBars: ChartColumn,
-  altitudeProfile: AreaChart,
-  gradeSlope: Triangle,
-};
 
 /**
  * The page laid out as on the watch, on its black display in either theme,
@@ -51,7 +33,6 @@ export function WatchPagePreview({
             >
               {slots.map((slot) => {
                 const field = fields[slot];
-                const Icon = GRAPHIC_ICONS[field] ?? ChartLine;
                 return (
                   // role: the settings page gives plain buttons a fixed height
                   <div key={slot} className="flex min-w-0 flex-1">
@@ -67,7 +48,13 @@ export function WatchPagePreview({
                         {watchFieldLabel(field)}
                       </span>
                       {isGraphicWatchField(field) ? (
-                        <Icon aria-hidden className="size-7" />
+                        <WatchGraphic
+                          field={field}
+                          halfRow={slots.length > 1}
+                          className={
+                            slots.length > 1 ? 'h-11 w-full' : 'h-16 w-full'
+                          }
+                        />
                       ) : (
                         <span
                           className={cn(

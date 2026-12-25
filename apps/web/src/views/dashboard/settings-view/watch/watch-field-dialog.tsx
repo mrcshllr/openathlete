@@ -20,8 +20,10 @@ import {
   WATCH_FIELD_CATEGORIES,
   WatchField,
   WatchFieldCategory,
+  isGraphicWatchField,
 } from '@openathlete/shared';
 
+import { WatchGraphic } from './watch-graphic';
 import { WATCH_CATEGORY_LABELS, watchFieldLabel } from './watch-labels';
 
 const fieldsOf = (category: WatchFieldCategory) =>
@@ -66,6 +68,12 @@ export function WatchFieldDialog({
                       onSelect={() => onPick(field)}
                       className="min-h-9 max-md:min-h-11"
                     >
+                      {isGraphicWatchField(field) && (
+                        // size-: the list shrinks every other svg to an icon
+                        <span className="h-15 w-28 shrink-0 rounded-lg bg-black p-1.5">
+                          <WatchGraphic field={field} className="size-full" />
+                        </span>
+                      )}
                       <span className="flex-1">{watchFieldLabel(field)}</span>
                       {field === selected && <Check className="size-4" />}
                     </CommandItem>
