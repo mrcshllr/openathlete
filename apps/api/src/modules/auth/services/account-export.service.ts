@@ -357,6 +357,10 @@ export class AccountExportService {
       select: {
         createdAt: true,
         settings: true,
+        watchSportSettings: {
+          select: { sport: true, settings: true, changedAt: true },
+          orderBy: { sport: 'asc' },
+        },
         metrics: { orderBy: { date: 'asc' } },
         sleepNights: { orderBy: [{ date: 'asc' }, { source: 'asc' }] },
         // Measures the athlete's coaches defined, with the athlete's values

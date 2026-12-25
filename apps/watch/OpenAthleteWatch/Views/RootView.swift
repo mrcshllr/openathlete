@@ -5,6 +5,8 @@ import SwiftUI
 struct RootView: View {
   @Environment(WorkoutManager.self) private var workout
   @Environment(Account.self) private var account
+  @Environment(SettingsStore.self) private var settings
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
     Group {
@@ -26,6 +28,16 @@ struct RootView: View {
       await workout.requestAuthorization()
       await account.refreshToday()
       await account.applyCorrections()
+    }
+    // Each time the app opens, for what changed in the OpenAthlete app
+    .onChange(of: scenePhase, initial: true) { _, phase in
+      if phase == .active { Task { await account.syncSettings() } }
+    }
+    // After a change on the watch, once the fingers rest
+    .task(id: settings.revision) {
+      guard settings.revision > 0 else { return }
+      do { try await Task.sleep(for: .seconds(2)) } catch { return }
+      Task { await account.syncSettings() }
     }
   }
 }

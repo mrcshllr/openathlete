@@ -23,10 +23,12 @@ import { ProfileTab } from './profile-tab';
 import { SettingsNav } from './settings-nav';
 import { TrainingZonesTab } from './training-zones-tab';
 import { useSettingsTabs } from './use-settings-tabs';
+import { WatchTab } from './watch/watch-tab';
 
 const TAB_PAGES: Record<string, ComponentType> = {
   connectors: ConnectorsTab,
   import: ImportTab,
+  watch: WatchTab,
   profile: ProfileTab,
   equipment: EquipmentTab,
   training_zones: TrainingZonesTab,

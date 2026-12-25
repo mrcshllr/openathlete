@@ -144,7 +144,6 @@ describe('MCP tools (PostgreSQL)', () => {
         abilities,
         new TrainingLoadService(prisma, abilities),
       ),
-      new TrainingPlanLibraryService(prisma, abilities, events),
       new CustomExerciseService(prisma),
       new CoachService(
         prisma,
@@ -263,9 +262,6 @@ describe('MCP tools (PostgreSQL)', () => {
           'delete_injury',
           'log_metrics',
           'update_training_zone',
-          'apply_plan',
-          'shift_plan',
-          'remove_plan',
           'set_training_zones',
           'apply_zone_model',
           'save_coach_note',

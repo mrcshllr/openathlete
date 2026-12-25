@@ -1,18 +1,33 @@
 import { ZodValidationPipe } from 'nestjs-zod';
 
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 
 import {
+  SaveWatchSportSettingsDto,
+  WatchSettingsResponse,
+  WatchSport,
+  WatchSportSettingsEntry,
   WatchTodayQuery,
   WatchTodayResponse,
+  saveWatchSportSettingsSchema,
+  watchSportSchema,
   watchTodayQuerySchema,
 } from '@openathlete/shared';
 
@@ -41,5 +56,36 @@ export class WatchController {
     @Query(new ZodValidationPipe(watchTodayQuerySchema)) query: WatchTodayQuery,
   ): Promise<WatchTodayResponse> {
     return this.service.today(user, query.date);
+  }
+
+  @Get('settings')
+  @ApiOperation({
+    summary: 'How the watch app records each sport',
+    description:
+      'Data pages, automatic lap, map, alerts and alarms of the sports the athlete set up, on the watch or in the app. A sport left out is on its defaults.',
+  })
+  @ApiResponse({ status: 200, description: 'The settings by sport' })
+  @ApiResponse({ status: 403, description: 'The user is not an athlete' })
+  settings(@JwtUser() user: AuthUser): Promise<WatchSettingsResponse> {
+    return this.service.settings(user);
+  }
+
+  @Put('settings/:sport')
+  @ApiOperation({
+    summary: "Saves a sport's watch settings",
+    description:
+      'The latest change wins: settings older than the stored ones (changedAt) are not saved. The answer holds those that stand.',
+  })
+  @ApiParam({ name: 'sport', example: 'trailRunning' })
+  @ApiResponse({ status: 200, description: 'The settings that stand' })
+  @ApiResponse({ status: 400, description: 'Unknown sport or bad settings' })
+  @ApiResponse({ status: 403, description: 'The user is not an athlete' })
+  saveSettings(
+    @JwtUser() user: AuthUser,
+    @Param('sport', new ZodValidationPipe(watchSportSchema)) sport: WatchSport,
+    @Body(new ZodValidationPipe(saveWatchSportSettingsSchema))
+    body: SaveWatchSportSettingsDto,
+  ): Promise<WatchSportSettingsEntry> {
+    return this.service.saveSettings(user, sport, body);
   }
 }

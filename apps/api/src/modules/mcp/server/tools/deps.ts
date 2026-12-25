@@ -46,7 +46,6 @@ export type ToolDeps = {
   zones: TrainingZoneService;
   records: RecordService;
   statistics: StatisticsService;
-  plans: TrainingPlanLibraryService;
   customExercises: CustomExerciseService;
   coach: CoachService;
   coachNotes: CoachNoteService;

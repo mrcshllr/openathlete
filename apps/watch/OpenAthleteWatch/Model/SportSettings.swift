@@ -21,6 +21,16 @@ struct DataPage: Codable, Identifiable, Hashable {
     fit()
   }
 
+  /// A field this version does not know shows the time: one of them must not
+  /// make every setting unreadable
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+    layout = try container.decode(PageLayout.self, forKey: .layout)
+    fields = try container.decode([String].self, forKey: .fields)
+      .map { DataField(rawValue: $0) ?? .time }
+  }
+
   /// As many fields as the layout holds, filled with the time if short
   mutating func fit() {
     if fields.count > layout.rawValue {
@@ -111,7 +121,8 @@ struct SportSettings: Codable, Hashable {
   }
 }
 
-/// The settings of every sport, kept on the watch
+/// The settings of every sport, kept on the watch and shared with the server,
+/// where the OpenAthlete app changes them too (see Account.syncSettings)
 @Observable
 final class SettingsStore {
   static let shared = SettingsStore()
@@ -121,6 +132,12 @@ final class SettingsStore {
   private let key = "sportSettings.v2"
   /// Up to here the single field of 5 and 7 was the first of its page
   private let singleFirstKey = "sportSettings.v1"
+
+  /// When the sports changed on this watch that the server does not have yet
+  private(set) var unsent: [Sport: Date] = [:]
+  private let unsentKey = "sportSettings.unsent"
+  /// Counts the changes made on the watch, to send them once they settle
+  private(set) var revision = 0
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
@@ -139,6 +156,9 @@ final class SettingsStore {
     // its pages new ids, and the page editor finds its page by id
     for sport in Sport.allCases where settings[sport] == nil {
       settings[sport] = .defaults(for: sport)
+    }
+    for (raw, date) in defaults.dictionary(forKey: unsentKey) as? [String: Date] ?? [:] {
+      if let sport = Sport(rawValue: raw) { unsent[sport] = date }
     }
   }
 
@@ -165,11 +185,26 @@ final class SettingsStore {
     if value.pages.isEmpty { value.pages = [SportSettings.defaults(for: sport).pages[0]] }
     for index in value.pages.indices { value.pages[index].fit() }
     settings[sport] = value
-    save()
+    changed(sport)
   }
 
   func reset(_ sport: Sport) {
     settings[sport] = .defaults(for: sport)
+    changed(sport)
+  }
+
+  private func changed(_ sport: Sport) {
+    unsent[sport] = Date()
+    revision += 1
+    save()
+  }
+
+  /// Takes the server's settings of a sport, unless it changed on the watch
+  /// since `sent`: that change is still to be sent
+  func take(_ remote: RemoteSportSettings, for sport: Sport, sent: Date?) {
+    guard unsent[sport] == sent else { return }
+    unsent[sport] = nil
+    settings[sport] = remote.applied(to: settings(for: sport))
     save()
   }
 
@@ -178,5 +213,8 @@ final class SettingsStore {
     if let data = try? JSONEncoder().encode(stored) {
       defaults.set(data, forKey: key)
     }
+    defaults.set(
+      Dictionary(uniqueKeysWithValues: unsent.map { ($0.key.rawValue, $0.value) }),
+      forKey: unsentKey)
   }
 }

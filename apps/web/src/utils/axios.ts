@@ -150,6 +150,10 @@ export const routes = {
     deleteRecordExclusion: (recordExclusionId: number) =>
       `/record/exclusions/${recordExclusionId}`,
   },
+  watch: {
+    getSettings: '/watch/settings',
+    saveSettings: (sport: string) => `/watch/settings/${sport}`,
+  },
   equipment: {
     getMyEquipment: '/equipment',
     createEquipment: '/equipment',

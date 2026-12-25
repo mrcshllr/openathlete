@@ -642,56 +642,56 @@ export function CoachDashboardView() {
     </Select>
   );
   const columnsControl = columnsTool.locked ? (
-  // The columns already chosen stay; choosing is a coach tool
-  <Button
-    variant="outline"
-    data-coach-columns
-    onClick={() => paywall.open(Feature.COACH_COLUMNS, 'coach_dashboard')}
-  >
-    <Columns3 className="h-4 w-4" />
-    {m.coach_columns()}
-    <ButtonLock feature={Feature.COACH_COLUMNS} />
-  </Button>
-) : columnsTool.hidden ? null : (
-  <Popover>
-    <PopoverTrigger asChild>
-      <Button variant="outline" data-coach-columns>
-        <Columns3 className="h-4 w-4" />
-        {m.coach_columns()}
-      </Button>
-    </PopoverTrigger>
-    <PopoverContent align="end" className="w-64 space-y-1">
-      {offeredColumns.map((column) =>
-        column === 'readiness' && readinessTool.locked ? (
-          // Choosing it is the readiness tool; a click explains it
-          <button
-            key={column}
-            type="button"
-            className="flex min-h-9 w-full items-center justify-between gap-2 text-left text-sm"
-            onClick={() =>
-              paywall.open(Feature.COACH_READINESS, 'coach_columns')
-            }
-            data-locked-column={column}
-          >
-            {columnLabel(column, customColumns.get(column))}
-            <ButtonLock feature={Feature.COACH_READINESS} />
-          </button>
-        ) : (
-          <label
-            key={column}
-            className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"
-          >
-            <Checkbox
-              checked={settings.columns.includes(column)}
-              onCheckedChange={() => toggleColumn(column)}
-            />
-            {columnLabel(column, customColumns.get(column))}
-          </label>
-        ),
-      )}
-    </PopoverContent>
-  </Popover>
-);
+    // The columns already chosen stay; choosing is a coach tool
+    <Button
+      variant="outline"
+      data-coach-columns
+      onClick={() => paywall.open(Feature.COACH_COLUMNS, 'coach_dashboard')}
+    >
+      <Columns3 className="h-4 w-4" />
+      {m.coach_columns()}
+      <ButtonLock feature={Feature.COACH_COLUMNS} />
+    </Button>
+  ) : columnsTool.hidden ? null : (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" data-coach-columns>
+          <Columns3 className="h-4 w-4" />
+          {m.coach_columns()}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 space-y-1">
+        {offeredColumns.map((column) =>
+          column === 'readiness' && readinessTool.locked ? (
+            // Choosing it is the readiness tool; a click explains it
+            <button
+              key={column}
+              type="button"
+              className="flex min-h-9 w-full items-center justify-between gap-2 text-left text-sm"
+              onClick={() =>
+                paywall.open(Feature.COACH_READINESS, 'coach_columns')
+              }
+              data-locked-column={column}
+            >
+              {columnLabel(column, customColumns.get(column))}
+              <ButtonLock feature={Feature.COACH_READINESS} />
+            </button>
+          ) : (
+            <label
+              key={column}
+              className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"
+            >
+              <Checkbox
+                checked={settings.columns.includes(column)}
+                onCheckedChange={() => toggleColumn(column)}
+              />
+              {columnLabel(column, customColumns.get(column))}
+            </label>
+          ),
+        )}
+      </PopoverContent>
+    </Popover>
+  );
   // Buttons side by side on a large screen, a list in a sheet on a phone
   const tools = (
     <>

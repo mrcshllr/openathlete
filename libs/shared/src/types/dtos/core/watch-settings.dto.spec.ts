@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  WATCH_SPORTS,
+  defaultWatchSportSettings,
+  resizeWatchPage,
+  watchPageRows,
+  watchSportSettingsSchema,
+} from './watch-settings.dto';
+
+describe('watch settings', () => {
+  it('has valid defaults for every sport', () => {
+    for (const sport of WATCH_SPORTS) {
+      const settings = defaultWatchSportSettings(sport);
+      expect(watchSportSettingsSchema.parse(settings)).toEqual(settings);
+    }
+    expect(defaultWatchSportSettings('trailRunning').autoLapMeters).toBeNull();
+  });
+
+  it('keeps a field only a newer watch knows, and refuses no page', () => {
+    const settings = defaultWatchSportSettings('running');
+    const newer = { ...settings, pages: [{ fields: ['someNewField'] }] };
+    expect(watchSportSettingsSchema.parse(newer)).toEqual(newer);
+    expect(
+      watchSportSettingsSchema.safeParse({ ...settings, pages: [] }).success,
+    ).toBe(false);
+  });
+
+  it('lays a page out as the watch does', () => {
+    const page = (count: number) => Array<string>(count).fill('time');
+    expect(watchPageRows(page(3))).toEqual([[0], [1], [2]]);
+    expect(watchPageRows(['time', 'pace', 'altitudeProfile'])).toEqual([
+      [0, 1],
+      [2],
+    ]);
+    // The single field of 5 and 7 is the last one, at the bottom
+    expect(watchPageRows(page(5))).toEqual([[0, 1], [2, 3], [4]]);
+    expect(watchPageRows(page(8))).toHaveLength(4);
+  });
+
+  it('cuts a page, or fills it with the time', () => {
+    expect(resizeWatchPage(['pace', 'power'], 1)).toEqual(['pace']);
+    expect(resizeWatchPage(['pace'], 3)).toEqual(['pace', 'time', 'time']);
+  });
+});

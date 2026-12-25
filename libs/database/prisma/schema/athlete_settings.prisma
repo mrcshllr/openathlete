@@ -34,3 +34,27 @@ model AthleteSettings {
 
   @@map("athlete_settings")
 }
+
+/// How the watch app records one sport: data pages, laps, alarms. Edited on
+/// the watch and in the app; the latest change wins.
+model WatchSportSettings {
+  // fields
+  /// The watch's own name of the sport (see WATCH_SPORTS)
+  sport     String
+  /// See watchSportSettingsSchema
+  settings  Json
+  /// When it was changed, which on a watch without network is before it was
+  /// saved here
+  changedAt DateTime @map("changed_at")
+
+  // relationships
+  athlete   Athlete @relation(fields: [athleteId], references: [athleteId], onDelete: Cascade)
+  athleteId Int     @map("athlete_id")
+
+  // timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@id([athleteId, sport])
+  @@map("watch_sport_settings")
+}
