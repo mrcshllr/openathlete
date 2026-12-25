@@ -26,12 +26,18 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
   case stepRemaining, stepTarget
   // Added later: kept at the end, as the raw values are stored
   case normalizedGradedPaceRolling, lastLapNormalizedGradedPace
+  // Graphic fields
+  case heartRateZoneArc, powerZoneArc
+  case heartRateTrend, paceTrend, gradedPaceTrend, powerTrend
+  case paceAgainstAverage, timeInZones, altitudeProfile, lapBars, lapProgress
+  case gradeSlope, cadenceBand
 
   var id: String { rawValue }
 
   /// The groups of the field picker. A field that belongs to several (VAM:
   /// altitude and speed) is listed in each
   enum Category: String, CaseIterable, Identifiable {
+    case graphic = "Grafik"
     case time = "Zeit"
     case distance = "Distanz"
     case pace = "Pace"
@@ -74,6 +80,13 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lapPower: return [.lap, .power]
     case .lapAscent: return [.lap, .altitude]
     case .lapAscentSpeed: return [.lap, .altitude, .speed]
+    case .heartRateZoneArc, .heartRateTrend, .timeInZones: return [.graphic, .heartRate]
+    case .powerZoneArc, .powerTrend: return [.graphic, .power]
+    case .paceTrend, .paceAgainstAverage: return [.graphic, .pace, .speed]
+    case .gradedPaceTrend: return [.graphic, .pace]
+    case .altitudeProfile, .gradeSlope: return [.graphic, .altitude]
+    case .lapBars, .lapProgress: return [.graphic, .lap]
+    case .cadenceBand: return [.graphic, .form]
     case .stepRemaining: return [.session, .time, .distance]
     case .stepTarget: return [.session]
     }
@@ -137,6 +150,19 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lastLapSpeed: return "Letzte Runde Geschw. Ø"
     case .stepRemaining: return "Schritt verbleibend"
     case .stepTarget: return "Schritt Ziel"
+    case .heartRateZoneArc: return "Puls Zonenbogen"
+    case .powerZoneArc: return "Leistung Zonenbogen"
+    case .heartRateTrend: return "Puls Verlauf"
+    case .paceTrend: return "Pace/Geschw. Verlauf"
+    case .gradedPaceTrend: return "NGP Verlauf"
+    case .powerTrend: return "Leistung Verlauf"
+    case .paceAgainstAverage: return "Pace/Geschw. gegen Ø"
+    case .timeInZones: return "Zeit in Zonen"
+    case .altitudeProfile: return "Höhenprofil"
+    case .lapBars: return "Rundenvergleich"
+    case .lapProgress: return "Runde Fortschritt"
+    case .gradeSlope: return "Steigung Bild"
+    case .cadenceBand: return "Kadenz gegen Ø"
     }
   }
 
@@ -194,6 +220,17 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lastLapSpeed: return "LR-KM/H Ø"
     case .stepRemaining: return "REST"
     case .stepTarget: return "ZIEL"
+    case .heartRateZoneArc, .heartRateTrend: return "PULS"
+    case .powerZoneArc, .powerTrend: return "WATT"
+    // On a bike or skis the cell writes KM/H
+    case .paceTrend, .paceAgainstAverage: return "PACE"
+    case .gradedPaceTrend: return "NGP"
+    case .timeInZones: return "ZEIT IN ZONEN"
+    case .altitudeProfile: return "HÖHE"
+    case .lapBars: return "RUNDEN Ø"
+    case .lapProgress: return "RUNDE"
+    case .gradeSlope: return "STEIGUNG"
+    case .cadenceBand: return "KADENZ"
     }
   }
 
@@ -207,11 +244,14 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     switch self {
     case .speed, .averageSpeed, .maxSpeed, .lapSpeed, .lastLapSpeed,
       .power, .power3s, .averagePower, .maxPower, .lapPower,
-      .heartRatePercentMax, .calories:
+      .heartRatePercentMax, .calories, .powerZoneArc, .powerTrend:
       return true
     default: return false
     }
   }
+
+  /// Drawn as a figure with a picture
+  var isGraphic: Bool { categories.first == .graphic }
 
   /// The fields of a category, in the picker's order
   static func fields(in category: Category) -> [DataField] {
@@ -293,6 +333,22 @@ extension DataField {
     case .stepTarget:
       guard let interval, let target = interval.target else { return FieldValue(text: "--") }
       return FieldValue(text: target.rangeText, unit: target.unit, status: interval.status)
+    case .heartRateZoneArc, .heartRateTrend: return DataField.heartRate.value(m, interval: interval)
+    case .powerZoneArc, .powerTrend: return DataField.power3s.value(m, interval: interval)
+    case .paceTrend, .paceAgainstAverage:
+      return (m.showsPace ? DataField.pace : .speed).value(m, interval: interval)
+    case .gradedPaceTrend: return DataField.gradeAdjustedPace.value(m, interval: interval)
+    case .timeInZones: return DataField.heartRateZone.value(m, interval: interval)
+    case .altitudeProfile: return DataField.altitude.value(m, interval: interval)
+    case .lapBars: return (m.showsPace ? DataField.lapPace : .lapSpeed).value(m, interval: interval)
+    case .lapProgress:
+      // A step of a planned session counts down, a lap counts up
+      if let interval, !interval.finished {
+        return FieldValue(text: interval.remainingText, unit: interval.remainingUnit)
+      }
+      return DataField.lapDistance.value(m, interval: interval)
+    case .gradeSlope: return DataField.grade.value(m, interval: interval)
+    case .cadenceBand: return DataField.cadence.value(m, interval: interval)
     }
   }
 }

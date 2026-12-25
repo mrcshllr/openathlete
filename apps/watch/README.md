@@ -11,15 +11,22 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 
 - **Sportarten:** Laufen, Trailrunning, Skitour, Langlauf klassisch und Skating, Rennrad,
   Gravel, Mountainbike, Wandern, Bergsteigen.
-- **Datenseiten:** 1 bis 5 Seiten je Sportart, jede mit 3 bis 8 Feldern. Eingestellt
+- **Datenseiten:** 1 bis 5 Seiten je Sportart, jede mit 1 bis 8 Feldern. Eingestellt
   werden sie auf der Uhr unter „Datenseiten“: Seite antippen, dann ein Feld in der Vorschau
-  lange drücken. Die Auswahl ist nach Rubriken gruppiert (Zeit, Distanz, Pace,
+  lange drücken. Die Auswahl ist nach Rubriken gruppiert (Grafik, Zeit, Distanz, Pace,
   Geschwindigkeit, Höhe, Puls, Leistung, Kadenz & Laufstil, Runde, Intervall, Sonstiges).
   Ein Feld, das zu mehreren Rubriken passt (VAM etwa zu Höhe und Geschwindigkeit), steht
   in jeder davon. Die Ziffern werden so groß gezeichnet, wie es die Zahl der Felder zulässt;
   bei 5 und 7 Feldern steht das einzelne Feld groß unten in der Mitte.
 - **Bezeichnungen:** Ø steht an jedem Durchschnitt, auch an den gewichteten (NGP Ø, NP Ø).
   Ohne Zusatz ist es der aktuelle Wert, „R-“ ist die laufende Runde, „LR-“ die letzte.
+- **Grafische Felder:** Zonenbogen (Puls, Leistung), Verlauf der letzten 5 Minuten (Puls,
+  Pace oder Geschwindigkeit, NGP, Leistung), Pace gegen Ø, Zeit in Zonen, Höhenprofil,
+  Rundenvergleich, Fortschritt der Runde, Steigung und Kadenz gegen Ø. In einer ganzen Zeile
+  sind sie groß, in einer halben steht das Bild als Streifen unter der Zahl. Eine Grafik als
+  letztes von 3 Feldern bekommt den Platz, die beiden anderen teilen sich die Zeile darüber.
+- **Farbige Werte:** je Sportart einschaltbar (Anzeige). Puls ist dann immer rot, Pace blau,
+  Zeit gelb, Leistung violett und Höhe grün; ein Zielbereich färbt weiter blau, grün und rot.
 - **NGP:** ein Begriff mit verschiedenen Fenstern. Für die steigungsbereinigte Pace gibt
   es NGP aktuell (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
   wählbar), je Runde, für die letzte Runde und über das ganze Training (NGP Ø). Gerechnet wird überall gleich: der

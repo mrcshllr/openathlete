@@ -59,6 +59,66 @@ struct MetricsSnapshot {
   var lapNumber: Int = 1
   var lap = LapMetrics()
   var lastLap: LapMetrics?
+
+  // Graphic fields
+  /// Pace (min/km) rather than speed (km/h), as the sport reads it
+  var showsPace = true
+  var heartRateScale: ZoneScale?
+  var powerScale: ZoneScale?
+  /// The last 5 minutes, a point every 5 s of active time
+  var trend: [TrendPoint] = []
+  /// Active seconds in each heart rate zone, from zone 1
+  var zoneSeconds: [TimeInterval] = []
+  /// Heights along the way so far, evenly spaced
+  var terrain: [Double] = []
+  /// The laps before the current one, the latest last
+  var pastLaps: [PastLap] = []
+  /// Where the automatic lap ends, meters
+  var lapGoal: Double?
+}
+
+struct TrendPoint {
+  var heartRate: Double?
+  var speed: Double?
+  var gradeAdjustedSpeed: Double?
+  var power: Double?
+}
+
+struct PastLap {
+  var number: Int
+  var averageSpeed: Double?
+}
+
+/// The borders between an athlete's zones
+struct ZoneScale {
+  /// Where zones 2, 3, … begin, ascending
+  var limits: [Double]
+
+  init?(_ limits: [Double]) {
+    guard limits.count > 1 else { return nil }
+    self.limits = limits
+  }
+
+  var count: Int { limits.count + 1 }
+
+  /// 0-based zone of a value
+  func index(_ value: Double) -> Int { limits.lastIndex { value >= $0 }.map { $0 + 1 } ?? 0 }
+
+  /// The outer zones have no end of their own: drawn as wide as their neighbour
+  func bounds(_ zone: Int) -> (low: Double, high: Double) {
+    let last = limits.count - 1
+    if zone <= 0 { return (limits[0] - (limits[1] - limits[0]), limits[0]) }
+    if zone > last { return (limits[last], limits[last] + limits[last] - limits[last - 1]) }
+    return (limits[zone - 1], limits[zone])
+  }
+
+  /// Where a value stands on a scale of equally wide zones, 0...1
+  func position(_ value: Double) -> Double {
+    let zone = index(value)
+    let (low, high) = bounds(zone)
+    let within = high > low ? min(1, max(0, (value - low) / (high - low))) : 0.5
+    return (Double(zone) + within) / Double(count)
+  }
 }
 
 /// The figures of one lap
@@ -120,6 +180,23 @@ extension MetricsSnapshot {
       startActiveTime: 2140, time: 310, distance: 1000, ascent: 35, descent: 12,
       averageSpeed: 3.23, averageHeartRate: 149, averagePower: 271,
       normalizedGradedSpeed: 3.41, averageAscentSpeed: 575)
+    m.heartRateScale = ZoneScale([120, 137, 155, 168])
+    m.powerScale = ZoneScale([180, 230, 275, 320, 365, 450])
+    m.trend = (0..<60).map { i in
+      let t = Double(i - 59)
+      return TrendPoint(
+        heartRate: 152 + 7 * sin(t / 8) + t * 0.12, speed: 3.45 + 0.25 * sin(t / 6),
+        gradeAdjustedSpeed: 3.62 + 0.2 * sin(t / 9), power: 286 + 22 * sin(t / 5))
+    }
+    m.zoneSeconds = [210, 894, 1284, 312, 35]
+    m.terrain = (0...80).map { i in
+      let x = Double(i) / 80
+      return 640 + 70 * sin(x * 7.5) + 25 * sin(x * 15) + x * 110
+    }
+    m.pastLaps = [324, 318, 309, 331, 310].enumerated().map { index, seconds in
+      PastLap(number: index + 4, averageSpeed: 1000 / seconds)
+    }
+    m.lapGoal = 1000
     return m
   }
 }

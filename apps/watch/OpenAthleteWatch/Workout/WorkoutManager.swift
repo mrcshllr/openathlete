@@ -135,6 +135,7 @@ final class WorkoutManager: NSObject {
     settings = SettingsStore.shared.settings(for: sport)
     let profile = AthleteProfile(today: Account.shared.today, sport: sport)
     metrics = MetricsEngine(sport: sport, profile: profile, rollingMinutes: settings.ngpMinutes)
+    metrics?.autoLapMeters = settings.autoLapMeters
     runner = planned.map { IntervalRunner(session: $0, profile: profile) }
     hasSession = runner?.steps.isEmpty == false
     plannedName = planned?.name
@@ -518,6 +519,24 @@ final class WorkoutManager: NSObject {
         settings.pages = PageLayout.allCases.map { layout in
           DataPage(Array(fields.prefix(layout.rawValue - 1)) + [.elapsedTime])
         }
+      }
+      if ProcessInfo.processInfo.arguments.contains("-demoGraphics") {
+        settings.colouredValues = true
+        settings.pages = [
+          DataPage([.pace, .distance, .time, .lapPace, .heartRateZoneArc]),
+          DataPage([.pace, .time, .heartRateTrend]),
+          DataPage([.heartRate, .time, .paceAgainstAverage]),
+          DataPage([.timeInZones]),
+          DataPage([.ascent, .grade, .altitudeProfile]),
+          DataPage([.lapPace, .lastLapPace, .lapBars]),
+          DataPage([.lapProgress, .heartRateZoneArc, .gradeSlope, .cadenceBand]),
+          DataPage([.time, .distance, .lapProgress]),
+          // The small form of every graphic
+          DataPage([
+            .heartRateTrend, .paceTrend, .paceAgainstAverage, .timeInZones, .altitudeProfile,
+            .lapBars, .powerZoneArc, .gradedPaceTrend,
+          ]),
+        ]
       }
       snapshot = .preview
       if ProcessInfo.processInfo.arguments.contains("-demoLayouts") {

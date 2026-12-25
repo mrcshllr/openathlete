@@ -43,7 +43,9 @@ struct SportSettingsView: View {
           } label: {
             VStack(alignment: .leading, spacing: 2) {
               Text("Seite \(index + 1) · \(page.layout.title)")
-              Text(page.fields.map { $0.label(ngpMinutes: settings.ngpMinutes) }.joined(separator: ", "))
+              Text(page.fields.map {
+                $0.isGraphic ? $0.title : $0.label(ngpMinutes: settings.ngpMinutes)
+              }.joined(separator: ", "))
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
             }
           }
@@ -77,6 +79,11 @@ struct SportSettingsView: View {
       }
 
       Section("Anzeige") {
+        Toggle(
+          "Farbige Werte",
+          isOn: Binding(
+            get: { settings.colouredValues ?? false },
+            set: { value in store.update(sport) { $0.colouredValues = value } }))
         Toggle(
           "Karte",
           isOn: Binding(
@@ -136,6 +143,7 @@ struct PageEditorView: View {
         VStack(spacing: 8) {
           DataPageGrid(
             page: page, snapshot: .preview, interval: nil, ngpMinutes: settings.ngpMinutes,
+            coloured: settings.colouredValues ?? false,
             onLongPress: { slot in editingSlot = slot }
           )
           .frame(height: 170)

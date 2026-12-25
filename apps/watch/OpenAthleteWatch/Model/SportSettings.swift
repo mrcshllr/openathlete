@@ -3,9 +3,9 @@ import Observation
 
 /// How many fields a page shows, and how they are arranged
 enum PageLayout: Int, CaseIterable, Codable, Identifiable {
-  case three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8
+  case one = 1, two = 2, three = 3, four = 4, five = 5, six = 6, seven = 7, eight = 8
   var id: Int { rawValue }
-  var title: String { "\(rawValue) Felder" }
+  var title: String { rawValue == 1 ? "1 Feld" : "\(rawValue) Felder" }
 }
 
 /// One data page: a layout and its fields, in reading order
@@ -64,6 +64,9 @@ struct SportSettings: Codable, Hashable {
   var ngpWindow: Int?
 
   var ngpMinutes: Int { ngpWindow ?? 5 }
+
+  /// Each quantity in its own colour; optional for the same reason
+  var colouredValues: Bool?
 
   /// Pages like a Suunto or Garmin default for the sport
   static func defaults(for sport: Sport) -> SportSettings {

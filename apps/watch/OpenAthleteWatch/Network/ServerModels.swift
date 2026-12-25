@@ -121,10 +121,29 @@ struct AthleteProfile {
   func powerZone(_ watts: Double) -> Int? {
     if !powerZones.isEmpty { return Self.zoneIndex(watts, powerZones) }
     guard let ftp, ftp > 0 else { return nil }
-    // Coggan's seven zones, in % of FTP
-    let limits = [0.55, 0.75, 0.90, 1.05, 1.20, 1.50]
+    let limits = Self.cogganLimits
     return (limits.firstIndex { watts / ftp < $0 } ?? limits.count) + 1
   }
+
+  /// The borders of the zones above, for the graphic fields
+  var heartRateScale: ZoneScale? {
+    if !heartRateZones.isEmpty { return Self.scale(heartRateZones) }
+    guard let max = heartRateMax, max > 0 else { return nil }
+    return ZoneScale([0.6, 0.7, 0.8, 0.9].map { $0 * max })
+  }
+
+  var powerScale: ZoneScale? {
+    if !powerZones.isEmpty { return Self.scale(powerZones) }
+    guard let ftp, ftp > 0 else { return nil }
+    return ZoneScale(Self.cogganLimits.map { $0 * ftp })
+  }
+
+  private static func scale(_ zones: [Zone]) -> ZoneScale? {
+    ZoneScale(Array(zones.map { Double($0.min) }.sorted().dropFirst()))
+  }
+
+  /// Coggan's seven zones, in parts of FTP
+  private static let cogganLimits = [0.55, 0.75, 0.90, 1.05, 1.20, 1.50]
 
   private static func zoneIndex(_ value: Double, _ zones: [Zone]) -> Int {
     let sorted = zones.sorted { $0.min < $1.min }

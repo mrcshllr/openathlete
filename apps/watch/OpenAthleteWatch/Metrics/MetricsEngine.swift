@@ -10,6 +10,9 @@ final class MetricsEngine {
   /// Seconds of the rolling NGP (3, 5 or 10 minutes)
   let rollingWindow: Int
 
+  /// Where the automatic lap ends, for the lap's progress
+  var autoLapMeters: Double?
+
   private(set) var snapshot = MetricsSnapshot()
 
   // Latest values of the sensors
@@ -77,6 +80,12 @@ final class MetricsEngine {
   private var gradedFourthHistory: [Double] = []
   private var powerWindow: [Double] = []
 
+  // Graphic fields: their history, kept small however long the recording
+  private var nextTrend: TimeInterval = 0
+  private var terrainStep = 10.0
+  private var nextTerrain = 0.0
+  private static let terrainPoints = 160
+
   // Ascent with a 2 m dead band, against the altimeter's noise
   private var altitudeReference: Double?
   private let altitudeBand = 2.0
@@ -134,6 +143,9 @@ final class MetricsEngine {
   /// Closes the current lap at this second and starts the next one
   func newLap() {
     snapshot.lastLap = snapshot.lap
+    snapshot.pastLaps.append(
+      PastLap(number: snapshot.lapNumber, averageSpeed: snapshot.lap.averageSpeed))
+    if snapshot.pastLaps.count > 5 { snapshot.pastLaps.removeFirst() }
     snapshot.lapNumber += 1
     lapStart = totals
     lapStartTime = totals.activeTime
@@ -171,6 +183,7 @@ final class MetricsEngine {
         speedNow.map { $0 + 0.35 * (speed - $0) } ?? speed
       }
       accumulate(advanced)
+      record(advanced)
     }
     publish(now: now, activeTime: activeTime, elapsedTime: elapsedTime)
   }
@@ -208,6 +221,33 @@ final class MetricsEngine {
     }
     if let vertical = verticalSpeed(window: 15), vertical > 90 {
       totals.climbingTime += dt
+    }
+  }
+
+  /// What the graphic fields draw
+  private func record(_ dt: TimeInterval) {
+    if totals.activeTime >= nextTrend {
+      nextTrend = totals.activeTime + 5
+      snapshot.trend.append(
+        TrendPoint(
+          heartRate: heartRate, speed: currentSpeed(), gradeAdjustedSpeed: gradeAdjustedSpeed(),
+          power: power3s()))
+      if snapshot.trend.count > 60 { snapshot.trend.removeFirst() }
+    }
+    if let heartRate, let scale = profile?.heartRateScale {
+      if snapshot.zoneSeconds.count != scale.count {
+        snapshot.zoneSeconds = Array(repeating: 0, count: scale.count)
+      }
+      snapshot.zoneSeconds[scale.index(heartRate)] += dt
+    }
+    if let altitude, totals.distance >= nextTerrain {
+      snapshot.terrain.append(altitude)
+      // Full: every second point goes, and the next ones come half as often
+      if snapshot.terrain.count >= Self.terrainPoints {
+        snapshot.terrain = snapshot.terrain.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
+        terrainStep *= 2
+      }
+      nextTerrain = totals.distance + terrainStep
     }
   }
 
@@ -387,6 +427,11 @@ final class MetricsEngine {
     m.verticalSpeed = verticalSpeed()
     m.averageAscentSpeed =
       totals.climbingTime > 30 ? totals.ascent / totals.climbingTime * 3600 : nil
+
+    m.showsPace = sport.showsPace
+    m.heartRateScale = profile?.heartRateScale
+    m.powerScale = profile?.powerScale
+    m.lapGoal = autoLapMeters
 
     m.lap = lapMetrics()
     snapshot = m

@@ -52,7 +52,7 @@ struct DataPageView: View {
       StatusLine()
       DataPageGrid(
         page: page, snapshot: workout.snapshot, interval: workout.interval,
-        ngpMinutes: workout.settings.ngpMinutes, cornerInset: 14)
+        ngpMinutes: workout.settings.ngpMinutes, coloured: workout.settings.colouredValues ?? false, cornerInset: 14)
     }
     .ignoresSafeArea(edges: .bottom)
     // Variant C: on every page of a planned session, the frame says whether
@@ -77,6 +77,7 @@ struct DataPageGrid: View {
   let snapshot: MetricsSnapshot
   let interval: IntervalStatus?
   let ngpMinutes: Int
+  var coloured = false
   /// Room the display's round corners take from the outer sides of a last
   /// row of two; a single last field sits between them
   var cornerInset: CGFloat = 0
@@ -85,13 +86,15 @@ struct DataPageGrid: View {
   var body: some View {
     let fields = page.fields
     GeometryReader { geometry in
-      let rows = Self.rows(page.layout)
-      let weights = Self.weights(rows)
+      let rows = Self.rows(page)
+      let weights = Self.weights(rows, fields: fields)
       let unit = geometry.size.height / weights.reduce(0, +)
       VStack(spacing: 0) {
         ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, columns in
           let isLast = rowIndex == rows.count - 1
-          let inset = isLast && columns.count > 1 ? cornerInset : 0
+          let isGraphic = columns.contains { $0 < fields.count && fields[$0].isGraphic }
+          let inset = isLast && (columns.count > 1 || isGraphic) ? cornerInset : 0
+          let bottom = isGraphic && columns.count == 1 ? inset : inset / 3
           let height = unit * weights[rowIndex]
           HStack(spacing: 0) {
             ForEach(columns, id: \.self) { slot in
@@ -99,13 +102,13 @@ struct DataPageGrid: View {
                 cell(
                   slot: slot, field: fields[slot],
                   size: CGSize(
-                    width: geometry.size.width / CGFloat(columns.count) - inset,
-                    height: height - inset / 3))
+                    width: (geometry.size.width - 2 * inset) / CGFloat(columns.count),
+                    height: height - bottom))
               }
             }
           }
           .padding(.horizontal, inset)
-          .padding(.bottom, inset / 3)
+          .padding(.bottom, bottom)
           .frame(height: height)
           .overlay(alignment: .bottom) {
             if !isLast {
@@ -119,10 +122,18 @@ struct DataPageGrid: View {
 
   @ViewBuilder
   private func cell(slot: Int, field: DataField, size: CGSize) -> some View {
-    let content = FieldCell(
-      field: field, label: field.label(ngpMinutes: ngpMinutes),
-      value: field.value(snapshot, interval: interval),
-      size: size)
+    let label = field.label(ngpMinutes: ngpMinutes)
+    let value = field.value(snapshot, interval: interval)
+    let tint = coloured ? field.tint : .primary
+    let content = Group {
+      if field.isGraphic {
+        GraphicCell(
+          field: field, label: label, value: value, snapshot: snapshot, interval: interval,
+          size: size, tint: tint)
+      } else {
+        FieldCell(field: field, label: label, value: value, size: size, tint: tint)
+      }
+    }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .contentShape(Rectangle())
     if let onLongPress {
@@ -134,9 +145,18 @@ struct DataPageGrid: View {
     }
   }
 
+  /// Three fields stand one above the other; under a graphic as the last,
+  /// the two others share a row, so that it gets the height
+  static func rows(_ page: DataPage) -> [[Int]] {
+    if page.layout == .three, page.fields.last?.isGraphic == true { return [[0, 1], [2]] }
+    return rows(page.layout)
+  }
+
   /// The slots of each row, in reading order
   static func rows(_ layout: PageLayout) -> [[Int]] {
     switch layout {
+    case .one: return [[0]]
+    case .two: return [[0], [1]]
     case .three: return [[0], [1], [2]]
     case .four: return [[0, 1], [2, 3]]
     case .five: return [[0, 1], [2, 3], [4]]
@@ -148,8 +168,13 @@ struct DataPageGrid: View {
 
   /// The single field under rows of two (5 and 7 fields) is the page's
   /// large one: it has the width for it, and gets the height
-  static func weights(_ rows: [[Int]]) -> [CGFloat] {
-    rows.map { $0.count == 1 && (rows.first?.count ?? 1) > 1 ? 1.3 : 1 }
+  static func weights(_ rows: [[Int]], fields: [DataField]) -> [CGFloat] {
+    rows.map {
+      if $0.count == 1, $0[0] < fields.count, fields[$0[0]].isGraphic {
+        return rows.count == 2 ? 2 : 1.8
+      }
+      return $0.count == 1 && (rows.first?.count ?? 1) > 1 ? 1.3 : 1
+    }
   }
 }
 
@@ -181,6 +206,7 @@ struct FieldCell: View {
   let label: String
   let value: FieldValue
   let size: CGSize
+  var tint: Color = .primary
 
   var body: some View {
     let labelSize = Self.labelSize(size)
@@ -198,7 +224,7 @@ struct FieldCell: View {
       Text(value.text)
         .font(.system(size: valueSize, weight: .semibold, design: .rounded))
         .monospacedDigit()
-        .foregroundStyle(statusColor(value.status))
+        .foregroundStyle(value.status == nil ? tint : statusColor(value.status))
         .lineLimit(1)
         .minimumScaleFactor(0.5)
         // Digits have no descenders: the line's empty rim goes to the figure
