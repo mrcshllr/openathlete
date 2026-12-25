@@ -1,0 +1,76 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import {
+  WATCH_FIELDS,
+  WATCH_SPORTS,
+  defaultWatchSportSettings,
+} from '@openathlete/shared';
+
+const swift = (file: string) =>
+  readFileSync(
+    resolve(
+      import.meta.dirname,
+      '../../../../../../watch/OpenAthleteWatch/Model',
+      file,
+    ),
+    'utf8',
+  );
+
+/** The cases of an enum, up to its first property */
+const cases = (source: string, name: string) =>
+  source
+    .split(`enum ${name}:`)[1]
+    .split('var id')[0]
+    .split('\n')
+    .filter((line) => line.trim().startsWith('case '))
+    .flatMap((line) => line.trim().slice(5).split(/,\s*/));
+
+// The app offers what the watch app knows, by the same names
+describe('watch app sources', () => {
+  it('knows the sports and fields of the watch app', () => {
+    expect(cases(swift('Sport.swift'), 'Sport')).toEqual([...WATCH_SPORTS]);
+    expect(cases(swift('DataField.swift'), 'DataField')).toEqual(
+      Object.keys(WATCH_FIELDS),
+    );
+  });
+
+  it('lists each field in the groups of the watch', () => {
+    const body = swift('DataField.swift')
+      .split('var categories: [Category] {')[1]
+      .split('var title')[0];
+    const groups: Record<string, string[]> = {};
+    for (const [, names, list] of body.matchAll(
+      /case ([^:]+):\s*return \[([^\]]+)\]/g,
+    )) {
+      for (const name of names.matchAll(/\.(\w+)/g)) {
+        groups[name[1]] = [...list.matchAll(/\.(\w+)/g)].map((m) => m[1]);
+      }
+    }
+    expect(groups).toEqual(WATCH_FIELDS);
+  });
+
+  it('starts from the default pages of the watch', () => {
+    const body = swift('SportSettings.swift').split(
+      'static func defaults(for sport: Sport)',
+    )[1];
+    const pagesOf = (kind: string) =>
+      [
+        ...body
+          .split(`case .${kind}:`)[1]
+          .split('autoLapMeters')[0]
+          .matchAll(/DataPage\(\[([^\]]+)\]\)/g),
+      ].map(([, list]) => ({
+        fields: [...list.matchAll(/\.(\w+)/g)].map((m) => m[1]),
+      }));
+    for (const [sport, kind] of [
+      ['running', 'run'],
+      ['roadBike', 'bike'],
+      ['skiTouring', 'ski'],
+      ['hiking', 'walk'],
+    ] as const) {
+      expect(defaultWatchSportSettings(sport).pages).toEqual(pagesOf(kind));
+    }
+  });
+});

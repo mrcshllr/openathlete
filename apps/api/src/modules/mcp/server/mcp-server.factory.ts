@@ -44,6 +44,7 @@ import {
   registerEquipmentWriteTools,
 } from './tools/equipment.tools';
 import { registerExerciseTools } from './tools/exercise.tools';
+import { registerInjuryWriteTools } from './tools/injury-write.tools';
 import { registerLoadTools } from './tools/load.tools';
 import {
   registerPlanReadTools,
@@ -73,7 +74,6 @@ export class McpServerFactory {
     zones: TrainingZoneService,
     records: RecordService,
     statistics: StatisticsService,
-    plans: TrainingPlanLibraryService,
     customExercises: CustomExerciseService,
     coach: CoachService,
     coachNotes: CoachNoteService,
@@ -82,6 +82,7 @@ export class McpServerFactory {
     messages: MessageService,
     equipment: EquipmentService,
     config: ConfigService<ApiEnvSchemaType, true>,
+    plans: TrainingPlanLibraryService,
   ) {
     this.deps = {
       prisma,
@@ -96,7 +97,6 @@ export class McpServerFactory {
       zones,
       records,
       statistics,
-      plans,
       customExercises,
       coach,
       coachNotes,
@@ -105,6 +105,7 @@ export class McpServerFactory {
       messages,
       equipment,
       config,
+      plans,
     };
   }
 
@@ -126,7 +127,6 @@ export class McpServerFactory {
       registerAthleteTools(server, ctx, this.deps);
       registerCalendarReadTools(server, ctx, this.deps);
       registerLoadTools(server, ctx, this.deps);
-      registerPlanReadTools(server, ctx, this.deps);
       // Questionnaires ask about pain and soreness in free words, which no
       // filter removes reliably: the health-free profile goes without them
       if (!ctx.healthFree) registerQuestionnaireTools(server, ctx, this.deps);
@@ -135,6 +135,8 @@ export class McpServerFactory {
       // is in OpenAI's review, for the reason given for the write tools below
       if (!ctx.healthFree) registerEquipmentTools(server, ctx, this.deps);
       registerCoachTools(server, ctx, this.deps);
+      // Not in the ChatGPT profile, whose tools stay as reviewed by OpenAI
+      if (!ctx.healthFree) registerPlanReadTools(server, ctx, this.deps);
     }
     if (ctx.can('write')) {
       // Changing or deleting recorded activities stays out of the health-free
@@ -143,9 +145,12 @@ export class McpServerFactory {
       if (!ctx.healthFree) registerActivityWriteTools(server, ctx, this.deps);
       registerCalendarWriteTools(server, ctx, this.deps);
       registerAthleteWriteTools(server, ctx, this.deps);
-      registerPlanWriteTools(server, ctx, this.deps);
+      // The injury log stays out of the health-free profile: its tools name a
+      // body part and a pain score, which is health data
+      if (!ctx.healthFree) registerInjuryWriteTools(server, ctx, this.deps);
       if (!ctx.healthFree) registerEquipmentWriteTools(server, ctx, this.deps);
       registerCoachWriteTools(server, ctx, this.deps);
+      if (!ctx.healthFree) registerPlanWriteTools(server, ctx, this.deps);
     }
     registerPrompts(server, ctx.can('write'), ctx.healthFree);
     return server;

@@ -34,9 +34,6 @@ model Event {
   /// Shared by the sessions a coach planned for several athletes at once,
   /// to undo the whole operation
   batchId       String?      @map("batch_id")
-  /// When the athlete or coach changed a session that came from a training
-  /// plan: moving or updating the plan leaves it as they made it
-  planModifiedAt DateTime?    @map("plan_modified_at")
   /// The club session this occurrence comes from; the club creates and
   /// removes these events
   clubSession   ClubSession? @relation(fields: [clubSessionId], references: [clubSessionId], onDelete: SetNull)
@@ -46,6 +43,9 @@ model Event {
   /// it was recorded
   createdBy     User?        @relation("EventsCreated", fields: [createdById], references: [userId], onDelete: SetNull)
   createdById   Int?         @map("created_by_id")
+  /// When the athlete or coach changed a session that came from a training
+  /// plan: moving or updating the plan leaves it as they made it
+  planModifiedAt DateTime? @map("plan_modified_at")
 
   // relationships
   activityChatNotices ActivityChatNotice[]
@@ -244,6 +244,8 @@ model EventActivity {
   /// ("Forerunner 965"); null when the provider doesn't say. Garmin requires
   /// it in the attribution of its data
   deviceName             String?            @map("device_name")
+  /// Optional recording provenance explicitly declared in the FIT file.
+  recordingMetadata      Json?              @map("recording_metadata")
   /// Total distance in meters
   distance               Float
   /// Total elevation gain in meters

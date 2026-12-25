@@ -308,6 +308,21 @@ export class AccountExportService {
         orderBy: { customExerciseId: 'asc' },
       }),
     );
+    // The blocks of steps the user kept for the session editor
+    write(
+      'workoutBlocks',
+      await this.prisma.workoutBlock.findMany({
+        where: { userId },
+        select: {
+          name: true,
+          sport: true,
+          steps: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+        orderBy: { workoutBlockId: 'asc' },
+      }),
+    );
     // What the images in notes and messages are; their ids are those the
     // texts reference
     write(
@@ -342,6 +357,10 @@ export class AccountExportService {
       select: {
         createdAt: true,
         settings: true,
+        watchSportSettings: {
+          select: { sport: true, settings: true, changedAt: true },
+          orderBy: { sport: 'asc' },
+        },
         metrics: { orderBy: { date: 'asc' } },
         sleepNights: { orderBy: [{ date: 'asc' }, { source: 'asc' }] },
         // Measures the athlete's coaches defined, with the athlete's values

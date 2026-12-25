@@ -315,8 +315,8 @@ export class AccountDeletionService {
     await tx.cycle.deleteMany({ where: ofAthlete });
     // Cascades too; the coach was told this athlete lacked a target
     await tx.clubSessionTargetNotice.deleteMany({ where: ofAthlete });
-    // Metrics, sleep nights, availability, training plans and load
-    // calculations cascade
+    // Metrics, sleep nights, availability, training plans, load
+    // calculations and watch settings cascade
   }
 
   private async deleteUserData(tx: Tx, userId: number) {
@@ -341,5 +341,7 @@ export class AccountDeletionService {
     await tx.coachSearchRequest.deleteMany({ where: { userId } });
     // Cascades too; the exercises a coach created go with their account
     await tx.customExercise.deleteMany({ where: { userId } });
+    // Cascades too; the blocks kept for the session editor
+    await tx.workoutBlock.deleteMany({ where: { userId } });
   }
 }

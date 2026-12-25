@@ -98,6 +98,13 @@ export const useDeleteThreadMutation = (
     ...opt,
     mutationFn: MessagesAPI.deleteThread,
     onSuccess: (data, variables, onMutateResult, context) => {
+      // Gone from the list at once: the page would otherwise open it again,
+      // as the first conversation there is, until the list is read anew
+      queryClient.setQueryData<
+        Awaited<ReturnType<typeof MessagesAPI.getUserThreads>>
+      >(messagesKeys.getUserThreads, (threads) =>
+        threads?.filter((thread) => thread.messageThreadId !== variables),
+      );
       if (opt?.onSuccess)
         opt.onSuccess(data, variables, onMutateResult, context);
       queryClient.invalidateQueries({

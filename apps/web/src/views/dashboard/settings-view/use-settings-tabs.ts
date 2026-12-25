@@ -20,12 +20,14 @@ import {
   Sparkles,
   UserRound,
   Users,
+  Watch,
   Zap,
 } from 'lucide-react';
 
 export const SETTINGS_TAB_ICONS: Record<string, LucideIcon> = {
   connectors: Plug,
   import: Download,
+  watch: Watch,
   profile: UserRound,
   equipment: Bike,
   training_zones: Zap,
@@ -43,6 +45,7 @@ export const SETTINGS_TAB_ICONS: Record<string, LucideIcon> = {
 const TRAINING_TABS = [
   'connectors',
   'import',
+  'watch',
   'training_zones',
   'equipment',
   'coaches',
@@ -56,7 +59,7 @@ const TRAINING_TABS = [
 const TASK_GROUPS: { id: string; tabs: string[] }[] = [
   { id: 'account', tabs: ['subscription', 'contribute'] },
   { id: 'training', tabs: ['training_zones', 'equipment', 'ai', 'agents'] },
-  { id: 'connections', tabs: ['connectors', 'import'] },
+  { id: 'connections', tabs: ['connectors', 'import', 'watch'] },
   { id: 'team', tabs: ['coaches', 'athletes', 'clubs', 'invitations'] },
   { id: 'administration', tabs: ['administration'] },
 ];
@@ -83,6 +86,8 @@ export function useSettingsTabs() {
     'connectors',
     // By task, the imports leave the connectors for a page of their own
     ...(byTask ? ['import'] : []),
+    // Only an athlete records with a watch
+    ...(roles?.includes('ATHLETE') ? ['watch'] : []),
     'profile',
     'equipment',
     'training_zones',
@@ -100,6 +105,7 @@ export function useSettingsTabs() {
   const tabLabels: Record<string, string> = {
     connectors: term.connectors(),
     import: m.settings_import(),
+    watch: m.watch_tab(),
     profile: m.profile(),
     equipment: m.equipment(),
     training_zones: m.training_zones(),
@@ -116,6 +122,7 @@ export function useSettingsTabs() {
   const tabDescriptions: Record<string, string> = {
     connectors: m.connect_activity_tracking_services(),
     import: m.settings_import_description(),
+    watch: m.watch_tab_description(),
     profile: m.update_profile_information(),
     equipment: m.equipment_tab_description(),
     training_zones: m.training_zones_tab_description(),

@@ -1,5 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 
+import { defaultWatchSportSettings } from '@openathlete/shared';
+
 import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
 import {
   DELETED_ATHLETE_ID,
@@ -175,5 +177,61 @@ describe('watch sessions (PostgreSQL)', () => {
     await expect(service.today(coachOnly, '2026-03-10')).rejects.toThrow(
       ForbiddenException,
     );
+  });
+
+  describe('settings', () => {
+    const running = defaultWatchSportSettings('running');
+    const withField = (field: string) => ({
+      ...running,
+      pages: [{ fields: [field] }],
+    });
+
+    beforeEach(() => prisma.watchSportSettings.deleteMany());
+
+    it('are empty until a sport is saved, then hold it', async () => {
+      expect(await service.settings(athlete)).toEqual({ sports: [] });
+      const settings = withField('someNewField');
+      const saved = await service.saveSettings(athlete, 'running', {
+        settings,
+      });
+      expect(saved).toMatchObject({ sport: 'running', settings });
+      expect(await service.settings(athlete)).toEqual({ sports: [saved] });
+    });
+
+    it('keep the latest change, whichever arrives last', async () => {
+      const newer = await service.saveSettings(athlete, 'running', {
+        settings: withField('pace'),
+        changedAt: '2026-03-10T12:00:00Z',
+      });
+      // A watch that was offline since the morning
+      const answer = await service.saveSettings(athlete, 'running', {
+        settings: withField('power'),
+        changedAt: '2026-03-10T08:00:00Z',
+      });
+      expect(answer).toEqual(newer);
+
+      const latest = await service.saveSettings(athlete, 'running', {
+        settings: withField('clock'),
+      });
+      expect(latest.settings.pages[0].fields).toEqual(['clock']);
+    });
+
+    it('do not trust a watch ahead of time', async () => {
+      await service.saveSettings(athlete, 'running', {
+        settings: withField('pace'),
+        changedAt: '2999-01-01T00:00:00Z',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const later = await service.saveSettings(athlete, 'running', {
+        settings: withField('clock'),
+      });
+      expect(later.settings.pages[0].fields).toEqual(['clock']);
+    });
+
+    it('are refused to a user who is not an athlete', async () => {
+      await expect(service.settings(coachOnly)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
   });
 });

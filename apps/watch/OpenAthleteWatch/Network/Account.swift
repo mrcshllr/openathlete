@@ -71,6 +71,7 @@ final class Account {
       let (data, _) = try await send("auth/login", method: "POST", body: body, authorized: false)
       store(try JSONDecoder().decode(Tokens.self, from: data))
       await refreshToday()
+      await syncSettings()
     } catch {
       lastError = error.localizedDescription
     }
@@ -163,6 +164,55 @@ final class Account {
     } catch {
       lastError = error.localizedDescription
     }
+  }
+
+  // MARK: - Settings
+
+  @ObservationIgnored private var isSyncingSettings = false
+  @ObservationIgnored private var syncsSettingsAgain = false
+
+  /// Sends what changed on the watch and takes what changed in the app. The
+  /// server decides by the time of each change and answers with the settings
+  /// that stand. Without network, or with a server that does not know the
+  /// watch's settings yet, everything stays as it is until the next time.
+  @MainActor
+  func syncSettings(_ store: SettingsStore = .shared) async {
+    guard isSignedIn else { return }
+    // A change made while one runs goes out right after it
+    if isSyncingSettings {
+      syncsSettingsAgain = true
+      return
+    }
+    isSyncingSettings = true
+    defer { isSyncingSettings = false }
+    repeat {
+      syncsSettingsAgain = false
+      await exchangeSettings(store)
+    } while syncsSettingsAgain
+  }
+
+  @MainActor
+  private func exchangeSettings(_ store: SettingsStore) async {
+    do {
+      let (data, _) = try await send("watch/settings")
+      let known = try JSONDecoder().decode(RemoteSettingsList.self, from: data).sports
+      for sport in Sport.allCases {
+        let remote = known.first { $0.sport == sport.rawValue }?.settings
+        let changedAt = store.unsent[sport]
+        if let remote, changedAt == nil {
+          store.take(remote, for: sport, sent: nil)
+          continue
+        }
+        // Set up before the server kept the settings: sent as very old, so
+        // that a change made in the app meanwhile stands
+        let upload = RemoteSettingsUpload(
+          store.settings(for: sport), changedAt: changedAt ?? Date(timeIntervalSince1970: 0))
+        let (answer, _) = try await send(
+          "watch/settings/\(sport.rawValue)", method: "PUT", body: try JSONEncoder().encode(upload))
+        let entry = try JSONDecoder().decode(RemoteSettingsEntry.self, from: answer)
+        store.take(entry.settings, for: sport, sent: changedAt)
+      }
+    } catch {}
   }
 
   // MARK: - Corrections after the import
