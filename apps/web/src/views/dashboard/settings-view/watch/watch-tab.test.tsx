@@ -6,8 +6,10 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  WATCH_FIELDS,
   WatchSportSettings,
   defaultWatchSportSettings,
+  isGraphicWatchField,
 } from '@openathlete/shared';
 
 import { formatPace, parsePace } from './watch-limits';
@@ -107,6 +109,17 @@ describe('Apple Watch settings', () => {
     ]);
     expect({ ...settings, pages: [] }).toEqual({ ...running, pages: [] });
     expect(document.querySelector('[cmdk-item]')).toBeNull();
+  });
+
+  it('shows a picture of every graphic field to choose from', async () => {
+    await render();
+    await click(element.querySelector('[data-watch-slot="0"]'));
+    const pictured = [...document.querySelectorAll('[data-watch-graphic]')].map(
+      (picture) => picture.getAttribute('data-watch-graphic'),
+    );
+    expect(new Set(pictured)).toEqual(
+      new Set(Object.keys(WATCH_FIELDS).filter(isGraphicWatchField)),
+    );
   });
 
   it('builds quick changes on one another', async () => {
