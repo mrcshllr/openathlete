@@ -13,10 +13,10 @@ import { isPlausibleRecord } from '../helpers/record-plausibility';
  * computed with an older version are recomputed in the background
  * (RecordsBackfillService).
  */
-// Selfhost: 11. This instance computed 5 to 10 with earlier climbing speed,
+// Selfhost: 12. This instance computed 5 to 11 with earlier climbing speed,
 // grade-adjusted pace and recorded distance rules; main's own bumps start
-// from 3 (main is at 6: virtual rides and GPS-free distance records)
-export const RECORDS_VERSION = 11;
+// from 3 (main is at 7: implausible distance jumps during pauses)
+export const RECORDS_VERSION = 12;
 
 @Injectable()
 export class ActivityRecordsService {

@@ -32,6 +32,7 @@ import { TrainingLoadController } from './controllers/training-load.controller';
 import { TrainingPlanController } from './controllers/training-plan.controller';
 import { TrainingZoneController } from './controllers/training-zone.controller';
 import { WatchController } from './controllers/watch.controller';
+import { WorkoutBlockController } from './controllers/workout-block.controller';
 import { YearReviewController } from './controllers/year-review.controller';
 import { ActivityFileParserService } from './helpers/activity-file-parser.service';
 import {
@@ -95,6 +96,7 @@ import { TrainingZoneService } from './services/training-zone.service';
 import { WatchService } from './services/watch.service';
 import { OpenMeteoWeatherProvider } from './services/weather/providers/openmeteo.provider';
 import { WeatherService } from './services/weather/weather.service';
+import { WorkoutBlockService } from './services/workout-block.service';
 import { YearReviewService } from './services/year-review.service';
 
 @Module({
@@ -111,6 +113,7 @@ import { YearReviewService } from './services/year-review.service';
   controllers: [
     MonitoringViewController,
     ExerciseController,
+    WorkoutBlockController,
     ActivityDuplicatesController,
     ActivityFeedbackController,
     EventController,
@@ -137,6 +140,7 @@ import { YearReviewService } from './services/year-review.service';
   providers: [
     LabTeaserService,
     CustomExerciseService,
+    WorkoutBlockService,
     StrengthSessionService,
     EventService,
     ActivityDuplicateService,

@@ -3,6 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import {
   CreateTrainingPlanTemplateDto,
+  SEOPlanData,
   SPORT_TYPE,
   TRAINING_PLAN_CONFLICT_MODE,
   TrainingPlanContent,
@@ -24,6 +25,7 @@ import {
 } from 'src/modules/auth/services/account-deletion.fixture';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
+import { MissingAthleteTargetsException } from '../helpers/athlete-targets';
 import { EventService } from './event.service';
 import { TrainingPlanLibraryService } from './training-plan-library.service';
 import { TrainingPlanService } from './training-plan.service';
@@ -195,7 +197,7 @@ describe('training plan library (PostgreSQL)', () => {
     const dto = applyTrainingPlanSchema.parse(body);
     const plan = await library.checkApply(user, templateId, dto);
     const { targets, ...options } = dto;
-    return library.applyToAthlete(plan, targets[0], options, user.userId);
+    return library.applyToAthlete(plan, targets[0], options);
   };
 
   const sessionsOf = (trainingPlanId: number) =>
@@ -451,13 +453,7 @@ describe('training plan library (PostgreSQL)', () => {
       dto,
     );
     const { targets, ...options } = dto;
-    await library.applyToAthlete(
-      plan,
-      targets[0],
-      options,
-      athlete.userId,
-      'job-1',
-    );
+    await library.applyToAthlete(plan, targets[0], options, 'job-1');
     const missed = await missedRun(`${Y}-03-04T07:00:00Z`);
     const coming = await missedRun(`${Y}-03-06T07:00:00Z`);
 
@@ -465,7 +461,6 @@ describe('training plan library (PostgreSQL)', () => {
       plan,
       targets[0],
       options,
-      athlete.userId,
       'job-1',
     );
 
@@ -666,7 +661,6 @@ describe('training plan library (PostgreSQL)', () => {
       plan,
       targets[0],
       options,
-      athlete.userId,
       'job-1',
     );
     const leftover = await prisma.event.create({
@@ -684,7 +678,6 @@ describe('training plan library (PostgreSQL)', () => {
       plan,
       targets[0],
       options,
-      athlete.userId,
       'job-1',
     );
     expect(retried).toEqual({
@@ -711,7 +704,6 @@ describe('training plan library (PostgreSQL)', () => {
       plan,
       targets[0],
       options,
-      athlete.userId,
       'job-2',
     );
     expect(second.trainingPlanId).not.toBe(first.trainingPlanId);
@@ -762,16 +754,18 @@ describe('training plan library (PostgreSQL)', () => {
 
   it('lets a coach apply their plan to an athlete, and nobody else', async () => {
     const template = await newTemplate(coach);
-    // The intervals target % of a running FTP the athlete has not entered:
-    // sent to another athlete, the plan is refused and nothing is written
+    const body = {
+      targets: [{ athleteId: DELETED_ATHLETE_ID, date: `${Y}-03-04` }],
+    };
+    // Sent to another athlete, a % FTP target needs their FTP: nothing is
+    // written until it is entered
+    const plans = () =>
+      prisma.trainingPlan.count({ where: { athleteId: DELETED_ATHLETE_ID } });
+    const before = await plans();
     await expect(
-      apply(
-        template.trainingPlanTemplateId,
-        { targets: [{ athleteId: DELETED_ATHLETE_ID, date: `${Y}-03-04` }] },
-        coach,
-      ),
-    ).rejects.toMatchObject({ status: 422 });
-    expect(await prisma.trainingPlan.count()).toBe(0);
+      apply(template.trainingPlanTemplateId, body, coach),
+    ).rejects.toBeInstanceOf(MissingAthleteTargetsException);
+    expect(await plans()).toBe(before);
     await prisma.athleteMetric.create({
       data: {
         athleteId: DELETED_ATHLETE_ID,
@@ -781,16 +775,8 @@ describe('training plan library (PostgreSQL)', () => {
       },
     });
 
-    const result = await apply(
-      template.trainingPlanTemplateId,
-      { targets: [{ athleteId: DELETED_ATHLETE_ID, date: `${Y}-03-04` }] },
-      coach,
-    );
+    const result = await apply(template.trainingPlanTemplateId, body, coach);
     expect(result.sessions).toBe(3);
-    // The coach, not the athlete, planned them
-    expect(
-      (await sessionsOf(result.trainingPlanId)).map((e) => e.createdById),
-    ).toEqual([COACH_USER_ID, COACH_USER_ID, COACH_USER_ID]);
 
     // Someone else's library plan does not exist for the athlete
     await expect(
@@ -829,38 +815,58 @@ describe('training plan library (PostgreSQL)', () => {
 
   it('imports the website plans through the same path', async () => {
     const service = new TrainingPlanService(prisma, library);
+    const website: SEOPlanData = {
+      plan: {
+        name: 'Marathon',
+        description: '',
+        goal: 'Sub 3:30',
+        sportType: SPORT_TYPE.RUNNING,
+        distance: 42195,
+        duration: 1,
+      },
+      cycles: [
+        {
+          name: 'Base',
+          description: '',
+          phase: 'BASE' as never,
+          weeks: [
+            {
+              weekNumber: 1,
+              sessions: [
+                {
+                  dayOfWeek: 1,
+                  name: 'Easy',
+                  sport: SPORT_TYPE.RUNNING,
+                  description: '',
+                  // A % FTP target, without the athlete's FTP: a website
+                  // plan on their own calendar keeps it and resolves once
+                  // FTP is entered, it never refuses the import
+                  workout: {
+                    steps: [
+                      {
+                        stepType: WORKOUT_STEP_TYPE.STEADY,
+                        durationType: WORKOUT_DURATION_TYPE.TIME,
+                        durationValue: 1200,
+                        targets: [
+                          {
+                            targetType: WORKOUT_TARGET_TYPE.POWER,
+                            targetValue: 0.9,
+                            metricType: 'FTP_RUNNING',
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
     const imported = await service.importSeoPlan(
       athlete,
-      {
-        plan: {
-          name: 'Marathon',
-          description: '',
-          goal: 'Sub 3:30',
-          sportType: SPORT_TYPE.RUNNING,
-          distance: 42195,
-          duration: 1,
-        },
-        cycles: [
-          {
-            name: 'Base',
-            description: '',
-            phase: 'BASE' as never,
-            weeks: [
-              {
-                weekNumber: 1,
-                sessions: [
-                  {
-                    dayOfWeek: 1,
-                    name: 'Easy',
-                    sport: SPORT_TYPE.RUNNING,
-                    description: '',
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
+      website,
       // Wednesday, March 6, local midnight in Berlin as the app sends it
       new Date(`${Y}-03-05T23:00:00Z`),
     );
@@ -868,5 +874,23 @@ describe('training plan library (PostgreSQL)', () => {
     // Weeks start on the chosen Wednesday: Monday ends the week
     const [session] = await sessionsOf(imported!.trainingPlanId);
     expect(session.startDate).toEqual(new Date(`${Y}-03-11T08:00:00Z`));
+    expect(session.createdById).toBe(athlete.userId);
+    expect(session.training?.workout?.steps[0].targets[0]).toMatchObject({
+      metricType: 'FTP_RUNNING',
+    });
+
+    // A coach imports it into an athlete's calendar: their session, planned
+    // by the coach
+    const forAthlete = await service.importSeoPlan(
+      coach,
+      website,
+      new Date(`${Y}-03-05T23:00:00Z`),
+      DELETED_ATHLETE_ID,
+    );
+    const [coached] = await sessionsOf(forAthlete!.trainingPlanId);
+    expect(coached).toMatchObject({
+      athleteId: DELETED_ATHLETE_ID,
+      createdById: coach.userId,
+    });
   });
 });

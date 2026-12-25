@@ -46,7 +46,6 @@ export type ToolDeps = {
   zones: TrainingZoneService;
   records: RecordService;
   statistics: StatisticsService;
-  plans: TrainingPlanLibraryService;
   customExercises: CustomExerciseService;
   coach: CoachService;
   coachNotes: CoachNoteService;
@@ -56,6 +55,7 @@ export type ToolDeps = {
   equipment: EquipmentService;
   /** Server config, for the secrets destructive tools seal their tokens with */
   config: ConfigService<ApiEnvSchemaType, true>;
+  plans: TrainingPlanLibraryService;
 };
 
 export type ToolRegistrar = (
