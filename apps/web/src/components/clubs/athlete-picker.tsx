@@ -65,6 +65,8 @@ export function AthletePicker({ athletes, selected, onChange }: Props) {
                 {clubGroups.map((group) => (
                   <Button
                     key={group.value}
+                    // Some dialogs show the picker inside their form
+                    type="button"
                     variant="outline"
                     size="sm"
                     className="max-md:h-11"
@@ -89,6 +91,7 @@ export function AthletePicker({ athletes, selected, onChange }: Props) {
           </p>
           {selected.size > 0 && (
             <Button
+              type="button"
               variant="ghost"
               size="sm"
               className="max-md:h-11"
