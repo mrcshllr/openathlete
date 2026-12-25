@@ -2,10 +2,16 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 
 import { MetricType, SportType } from '@openathlete/database';
 import {
+  SaveWatchSportSettingsDto,
   WatchSession,
+  WatchSettingsResponse,
+  WatchSport,
+  WatchSportSettingsEntry,
   WatchTodayResponse,
   WatchWorkoutStep,
   mapPrismaWorkoutToDto,
+  watchSportSchema,
+  watchSportSettingsSchema,
 } from '@openathlete/shared';
 
 import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
@@ -40,11 +46,65 @@ const WATCH_METRICS: MetricType[] = [
 export class WatchService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async today(user: AuthUser, date: string): Promise<WatchTodayResponse> {
+  private athleteId(user: AuthUser): number {
     const athleteId = user.athlete?.athleteId;
     if (!athleteId) {
       throw new ForbiddenException('Only an athlete records sessions');
     }
+    return athleteId;
+  }
+
+  /** The sports set up so far, on the watch or in the app */
+  async settings(user: AuthUser): Promise<WatchSettingsResponse> {
+    const rows = await this.prisma.watchSportSettings.findMany({
+      where: { athleteId: this.athleteId(user) },
+      orderBy: { sport: 'asc' },
+    });
+    return { sports: rows.flatMap((row) => toSettingsEntry(row) ?? []) };
+  }
+
+  /**
+   * Saves a sport's settings unless newer ones are stored, and answers with
+   * those that stand: a watch that was offline learns that way that the app
+   * changed them since.
+   */
+  async saveSettings(
+    user: AuthUser,
+    sport: WatchSport,
+    { settings, changedAt }: SaveWatchSportSettingsDto,
+  ): Promise<WatchSportSettingsEntry> {
+    const athleteId = this.athleteId(user);
+    const now = new Date();
+    const claimed = changedAt ? new Date(changedAt) : now;
+    // A watch ahead of time must not win over every later change
+    const changed = claimed > now ? now : claimed;
+
+    const created = await this.prisma.watchSportSettings.createMany({
+      data: { athleteId, sport, settings, changedAt: changed },
+      skipDuplicates: true,
+    });
+    if (created.count === 0) {
+      // The condition is in the write itself, so two devices saving at once
+      // cannot leave the older settings
+      await this.prisma.watchSportSettings.updateMany({
+        where: { athleteId, sport, changedAt: { lt: changed } },
+        data: { settings, changedAt: changed },
+      });
+    }
+    const stored = await this.prisma.watchSportSettings.findUniqueOrThrow({
+      where: { athleteId_sport: { athleteId, sport } },
+    });
+    return (
+      toSettingsEntry(stored) ?? {
+        sport,
+        settings,
+        changedAt: changed.toISOString(),
+      }
+    );
+  }
+
+  async today(user: AuthUser, date: string): Promise<WatchTodayResponse> {
+    const athleteId = this.athleteId(user);
     // Planned sessions are stored at UTC midnight of their day
     const start = new Date(`${date}T00:00:00.000Z`);
     const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
@@ -156,6 +216,22 @@ export class WatchService {
       zones,
     };
   }
+}
+
+/** Null for what this version cannot read: the watch keeps its own then */
+function toSettingsEntry(row: {
+  sport: string;
+  settings: unknown;
+  changedAt: Date;
+}): WatchSportSettingsEntry | null {
+  const sport = watchSportSchema.safeParse(row.sport);
+  const settings = watchSportSettingsSchema.safeParse(row.settings);
+  if (!sport.success || !settings.success) return null;
+  return {
+    sport: sport.data,
+    settings: settings.data,
+    changedAt: row.changedAt.toISOString(),
+  };
 }
 
 type GarminStep = ReturnType<

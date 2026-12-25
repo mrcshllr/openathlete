@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { type Root, createRoot } from 'react-dom/client';
+import { toast } from 'sonner';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  WatchSportSettings,
+  defaultWatchSportSettings,
+} from '@openathlete/shared';
+
+import { formatPace, parsePace } from './watch-limits';
+import { WatchTab } from './watch-tab';
+
+const api = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }));
+vi.mock('@/api/watch/watch.api', () => ({ WatchAPI: api }));
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
+vi.mock('@/paraglide/messages', () => ({
+  m: new Proxy(
+    {},
+    {
+      get: (_, key) => (params?: Record<string, unknown>) =>
+        [String(key), ...Object.values(params ?? {})].join(' '),
+    },
+  ),
+}));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+// What cmdk needs that jsdom lacks
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.scrollIntoView ??= () => {};
+
+const entry = (settings: WatchSportSettings) => ({
+  sport: 'running' as const,
+  settings,
+  changedAt: '2026-03-10T08:00:00.000Z',
+});
+// React Query tells its observers in a later task
+const settled = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+const running = defaultWatchSportSettings('running');
+
+describe('Apple Watch settings', () => {
+  let element: HTMLDivElement;
+  let root: Root;
+  const render = async () => {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider
+          client={
+            new QueryClient({ defaultOptions: { queries: { retry: false } } })
+          }
+        >
+          <WatchTab />
+        </QueryClientProvider>,
+      );
+    });
+    await settled();
+  };
+  const click = async (target: Element | null | undefined) => {
+    expect(target).toBeTruthy();
+    await act(async () => (target as HTMLElement).click());
+    await settled();
+  };
+  const button = (name: string) =>
+    [...document.querySelectorAll('button')].find(
+      (item) => item.textContent === name,
+    );
+
+  beforeEach(() => {
+    element = document.body.appendChild(document.createElement('div'));
+    root = createRoot(element);
+    api.getSettings.mockResolvedValue({ sports: [entry(running)] });
+    api.saveSettings.mockImplementation(({ sport, settings }) =>
+      Promise.resolve({ ...entry(settings), sport }),
+    );
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    element.remove();
+    vi.clearAllMocks();
+  });
+
+  it('changes one field of a page and keeps the rest', async () => {
+    await render();
+    await click(element.querySelector('[data-watch-slot="1"]'));
+    await click(
+      [...document.querySelectorAll('[cmdk-item]')].find((item) =>
+        item.textContent?.includes('watch_field_altitude_profile'),
+      ),
+    );
+    const [{ sport, settings }] = api.saveSettings.mock.calls[0];
+    expect(sport).toBe('running');
+    expect(settings.pages[0].fields).toEqual([
+      'heartRate',
+      'altitudeProfile',
+      ...running.pages[0].fields.slice(2),
+    ]);
+    expect({ ...settings, pages: [] }).toEqual({ ...running, pages: [] });
+    expect(document.querySelector('[cmdk-item]')).toBeNull();
+  });
+
+  it('builds quick changes on one another', async () => {
+    await render();
+    await click(element.querySelector('#watch-map'));
+    await click(element.querySelector('#watch-coloured'));
+    expect(api.saveSettings.mock.lastCall![0].settings).toMatchObject({
+      showMap: false,
+      colouredValues: true,
+    });
+  });
+
+  it('shows the settings the server kept, when the watch had newer ones', async () => {
+    api.saveSettings.mockResolvedValue(
+      entry({ ...running, pages: [{ fields: ['clock'] }] }),
+    );
+    await render();
+    await click(element.querySelector('#watch-map'));
+    expect(element.querySelectorAll('[data-watch-slot]')).toHaveLength(1);
+  });
+
+  it('goes back to what is saved when saving fails', async () => {
+    api.saveSettings.mockRejectedValue(new Error('synthetic failure'));
+    await render();
+    await click(element.querySelector('#watch-map'));
+    expect(toast.error).toHaveBeenCalledWith('watch_save_failed');
+    expect(
+      element.querySelector('#watch-map')?.getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
+  it('adds and removes a page', async () => {
+    await render();
+    await click(button('watch_page_add'));
+    expect(api.saveSettings.mock.lastCall![0].settings.pages).toHaveLength(5);
+    expect(button('watch_page_add')).toBeUndefined();
+    await click(button('watch_page_remove'));
+    expect(api.saveSettings.mock.lastCall![0].settings.pages).toEqual(
+      running.pages,
+    );
+  });
+
+  it('says so while the watch has sent nothing', async () => {
+    api.getSettings.mockResolvedValue({ sports: [] });
+    await render();
+    expect(element.textContent).toContain('watch_not_synced');
+  });
+
+  it('reads and writes a pace', () => {
+    expect(formatPace(330)).toBe('5:30');
+    expect(parsePace('5:30')).toBe(330);
+    expect(parsePace('5:75')).toBeNull();
+    expect(parsePace('fast')).toBeNull();
+  });
+});

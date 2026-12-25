@@ -1,0 +1,81 @@
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { m } from '@/paraglide/messages';
+import { Check } from 'lucide-react';
+
+import {
+  WATCH_FIELDS,
+  WATCH_FIELD_CATEGORIES,
+  WatchField,
+  WatchFieldCategory,
+} from '@openathlete/shared';
+
+import { WATCH_CATEGORY_LABELS, watchFieldLabel } from './watch-labels';
+
+const fieldsOf = (category: WatchFieldCategory) =>
+  (Object.keys(WATCH_FIELDS) as WatchField[]).filter((field) =>
+    (WATCH_FIELDS[field] as readonly WatchFieldCategory[]).includes(category),
+  );
+
+/** All fields by group; a field of several groups is listed in each */
+export function WatchFieldDialog({
+  selected,
+  onPick,
+  onClose,
+}: {
+  selected: string | null;
+  onPick: (field: WatchField) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog
+      open={selected !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent mobileFullscreen aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{m.watch_field_choose()}</DialogTitle>
+        </DialogHeader>
+        <Command className="h-auto bg-transparent">
+          <CommandInput placeholder={m.watch_field_search()} />
+          <CommandList className="max-h-[60vh] max-md:max-h-none">
+            <CommandEmpty>{m.watch_field_none()}</CommandEmpty>
+            {WATCH_FIELD_CATEGORIES.map((category) => {
+              const group = WATCH_CATEGORY_LABELS[category]();
+              return (
+                <CommandGroup key={category} heading={group}>
+                  {fieldsOf(category).map((field) => (
+                    <CommandItem
+                      key={field}
+                      // Unique per group, and found by the group's name too
+                      value={`${group} ${watchFieldLabel(field)} ${field}`}
+                      onSelect={() => onPick(field)}
+                      className="min-h-9 max-md:min-h-11"
+                    >
+                      <span className="flex-1">{watchFieldLabel(field)}</span>
+                      {field === selected && <Check className="size-4" />}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              );
+            })}
+          </CommandList>
+        </Command>
+      </DialogContent>
+    </Dialog>
+  );
+}

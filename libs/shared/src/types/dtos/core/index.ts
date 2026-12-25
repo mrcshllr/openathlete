@@ -64,3 +64,4 @@ export * from './questionnaire.dto';
 export * from './race-course.dto';
 export * from './missing-targets.dto';
 export * from './watch.dto';
+export * from './watch-settings.dto';
