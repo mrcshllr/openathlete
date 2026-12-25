@@ -3,16 +3,16 @@ import XCTest
 @testable import OpenAthleteWatch
 
 final class SettingsSyncTests: XCTestCase {
-  private let name = "SettingsSyncTests"
+  private let suiteName = "SettingsSyncTests"
   private var defaults: UserDefaults!
 
   override func setUpWithError() throws {
-    defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-    defaults.removePersistentDomain(forName: name)
+    defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    defaults.removePersistentDomain(forName: suiteName)
   }
 
   override func tearDown() {
-    defaults.removePersistentDomain(forName: name)
+    defaults.removePersistentDomain(forName: suiteName)
   }
 
   private func remote(_ fields: [[String]]) -> RemoteSportSettings {
