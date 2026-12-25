@@ -153,12 +153,18 @@ export const useStatisticsEfficiencyQuery = (
     queryKey: [statisticsKeys.efficiency, ...paramsKey(params)],
   });
 
+/** The maps fill up while the worker reads the history: look again */
+const mapsRefetch = (query: {
+  state: { data?: { pending: number } };
+}): number | false => (query.state.data?.pending ? 5000 : false);
+
 export const useStatisticsTilesQuery = (
   params: StatisticsSectionParams,
   enabled: boolean,
 ) =>
   useQuery({
     ...sectionOptions(enabled),
+    refetchInterval: mapsRefetch,
     queryFn: () => StatisticsAPI.getTiles(params),
     queryKey: [statisticsKeys.tiles, ...paramsKey(params)],
   });
@@ -169,6 +175,7 @@ export const useStatisticsHeatmapQuery = (
 ) =>
   useQuery({
     ...sectionOptions(enabled),
+    refetchInterval: mapsRefetch,
     queryFn: () => StatisticsAPI.getHeatmap(params),
     queryKey: [statisticsKeys.heatmap, ...paramsKey(params)],
   });

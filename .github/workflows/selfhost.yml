@@ -151,6 +151,9 @@ jobs:
           file: apps/${{ matrix.image }}/Dockerfile
           platforms: linux/amd64
           push: true
+          # The satellite base map of the statistics maps, off unless asked for
+          build-args: |
+            VITE_SATELLITE_MAP=true
           tags: |
             ${{ steps.names.outputs.image }}:selfhost
             ${{ steps.names.outputs.image }}:selfhost-${{ needs.source.outputs.date }}-${{ needs.source.outputs.short }}

@@ -5050,6 +5050,9 @@
   "heatmap_more": "and {count} more",
   "heatmap_pending": "Still being read: {count} recordings. More lines will appear.",
   "heatmap_empty": "No recording with a position in this period.",
-  "feature_heatmap_title": "The heatmap, first for Supporters",
-  "feature_heatmap_body": "All your recordings on one map, brighter where you went most often."
+  "feature_activity_maps_title": "Tile Explorer and heatmap, first for Supporters",
+  "feature_activity_maps_body": "The tiles you have visited, and all your recordings on one map, brighter where you went most often.",
+  "maps_preparing_title": "Your map is being prepared",
+  "maps_preparing_body": "Your past recordings are being read, {count} to go. The map appears here by itself.",
+  "heatmap_capped": "The map shows the latest {shown} of {total} recordings. Choose a shorter period to see the others."
 }

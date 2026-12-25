@@ -106,9 +106,9 @@ export const FEATURE_TEXTS: Record<Feature, FeatureTexts> = {
     title: m.feature_training_check_title,
     body: m.feature_training_check_body,
   },
-  [Feature.HEATMAP]: {
-    title: m.feature_heatmap_title,
-    body: m.feature_heatmap_body,
+  [Feature.ACTIVITY_MAPS]: {
+    title: m.feature_activity_maps_title,
+    body: m.feature_activity_maps_body,
   },
 };
 
