@@ -58,10 +58,13 @@ struct GraphicCell: View {
   private var compact: some View {
     // The same for every picture, so that the labels of a row stand level
     let strip = max(11, size.height * 0.24)
+    let figure = CGSize(width: size.width, height: size.height - strip - 6)
     return VStack(spacing: 2) {
       FieldCell(
         field: field, label: name, value: FieldValue(text: value.text, unit: hasZoneName ? "" : value.unit),
-        size: CGSize(width: size.width, height: size.height - strip - 6), tint: tint)
+        size: figure, tint: tint,
+        // As high as the cell allows, for level labels beside a shorter figure
+        rowFigure: FieldCell.valueSize("0", in: figure))
       picture(compact: true)
         .frame(width: size.width * 0.66, height: strip)
     }
