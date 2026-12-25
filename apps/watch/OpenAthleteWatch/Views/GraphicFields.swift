@@ -388,10 +388,14 @@ struct GraphicCell: View {
     let large = area.height > 24
     let end: CGFloat = large ? 6 : 3
     let margin: CGFloat = large ? 7 : 3
-    let points = heights.enumerated().map { index, height in
-      CGPoint(
-        x: (area.width - end) * CGFloat(index) / CGFloat(heights.count - 1),
-        y: area.height - 1 - (area.height - margin) * (height - low + range * 0.05) / range)
+    // In steps with their types: as one expression, older compilers give up on it
+    let step: CGFloat = (area.width - end) / CGFloat(heights.count - 1)
+    let bottom: CGFloat = area.height - 1
+    let scale: CGFloat = (area.height - margin) / CGFloat(range)
+    let base: Double = low - range * 0.05
+    let points: [CGPoint] = heights.enumerated().map { index, height -> CGPoint in
+      let above = CGFloat(height - base)
+      return CGPoint(x: step * CGFloat(index), y: bottom - scale * above)
     }
     var line = Path()
     line.addLines(points)
