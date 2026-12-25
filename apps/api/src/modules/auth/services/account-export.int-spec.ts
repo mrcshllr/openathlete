@@ -71,6 +71,7 @@ const EXPORTED_TABLES = [
   'training_zone',
   // The profile; the inviter (referred_by_id) is exported by first name only
   'user',
+  'workout_block',
   'world_badge',
   'world_effort',
   'world_goal',
@@ -130,6 +131,7 @@ interface ExportDocument {
   coachNotes: { title: string }[];
   questionnaires: { title: string; questions: { label: string }[] }[];
   customExercises: { name: string }[];
+  workoutBlocks: { name: string }[];
   aiSettings: { keys: unknown[]; instructions: unknown[] };
   messages: unknown[];
   events: {
@@ -224,6 +226,9 @@ describe('AccountExportService (PostgreSQL)', () => {
     ]);
     expect(data.customExercises).toEqual([
       expect.objectContaining({ name: 'Pistol squat' }),
+    ]);
+    expect(data.workoutBlocks).toEqual([
+      expect.objectContaining({ name: 'My warm-up' }),
     ]);
     expect(data.aiAssistant[0].messages[0].blocks[0].content).toBe('hi');
     // The notes the user wrote, never those their coach wrote about them

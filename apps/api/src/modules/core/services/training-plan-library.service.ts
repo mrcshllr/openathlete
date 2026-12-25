@@ -99,17 +99,19 @@ export interface PlanToApply {
   goal: string;
   content: TrainingPlanContent;
   templateId: number | null;
+  /** Who applies it, recorded on each session. Optional: jobs queued before it */
+  createdById?: number;
+  /**
+   * The athlete whose own plan this is: on their calendar a missing zone or
+   * threshold resolves once entered; on anyone else's it refuses the apply
+   */
+  ownerAthleteId?: number | null;
 }
 
 export interface ApplyOptions {
   anchor: PLAN_ANCHOR;
   weekStartsOn: number;
   conflictMode: TrainingPlanConflictMode;
-  /**
-   * A generic plan, not another athlete's sessions: a missing threshold
-   * resolves once entered and never refuses the plan, whoever applies it
-   */
-  generic?: boolean;
 }
 
 interface DatedSession {
@@ -413,14 +415,12 @@ export class TrainingPlanLibraryService {
   /**
    * Applies a plan to one athlete: the plan, its cycles, weeks and sessions
    * in one transaction, so a failure leaves nothing behind. The caller has
-   * checked that the user may plan for the athlete; `createdById` is that
-   * user, kept on each session as its author, as events planned elsewhere.
+   * checked that the user may plan for the athlete.
    */
   async applyToAthlete(
     plan: PlanToApply,
     target: TrainingPlanApplyTarget,
     options: ApplyOptions,
-    createdById: number,
     applyJobId?: string,
   ): Promise<TrainingPlanApplyResult> {
     if (applyJobId) {
@@ -433,7 +433,7 @@ export class TrainingPlanLibraryService {
     }
     const athlete = await this.prisma.athlete.findUnique({
       where: { athleteId: target.athleteId },
-      select: { userId: true, user: { select: { timeZone: true } } },
+      select: { user: { select: { timeZone: true } } },
     });
     // Deleted since the job was queued: a refusal of its own, which the job
     // records for this athlete, rather than a Prisma "record not found"
@@ -448,35 +448,27 @@ export class TrainingPlanLibraryService {
     );
     const athleteId = target.athleteId;
 
-    // Each workout takes the athlete's own zones and thresholds, as a
-    // template does: on their own calendar the plan is theirs and resolves
-    // once a threshold is entered; sent to another athlete, a missing one
-    // refuses the whole plan before anything is written
-    const placed = sessions.map(({ session }) => {
+    // The athlete's own zones and thresholds, resolved before any write
+    const placed = sessions.flatMap(({ session }, index) => {
       const steps = session.workout?.steps;
-      if (!steps?.length || session.kind === 'NOTE') return null;
+      if (!steps?.length || session.kind === 'NOTE') return [];
       const parsed = createWorkoutSchema.safeParse({ steps });
-      return parsed.success ? { session, steps: parsed.data.steps } : null;
+      return parsed.success
+        ? [{ index, session, steps: parsed.data.steps }]
+        : [];
     });
-    const origin =
-      options.generic || athlete.userId === createdById
-        ? OWN_SESSION
-        : copiedFrom(null);
-    const placements = placed.flatMap((entry) =>
-      entry
-        ? [
-            {
-              athleteId,
-              sport: entry.session.sport,
-              steps: entry.steps,
-              origin,
-            },
-          ]
-        : [],
+    const resolved = await resolveTargetsOrRefuse(
+      this.prisma,
+      placed.map(({ session, steps }) => ({
+        athleteId,
+        sport: session.sport,
+        steps,
+        origin:
+          plan.ownerAthleteId === athleteId ? OWN_SESSION : copiedFrom(null),
+      })),
     );
-    const resolved = await resolveTargetsOrRefuse(this.prisma, placements);
-    let next = 0;
-    const workouts = placed.map((entry) => (entry ? resolved[next++] : null));
+    const workouts = sessions.map(() => null as CreateWorkoutStepDto[] | null);
+    placed.forEach(({ index }, i) => (workouts[index] = resolved[i]));
 
     const conflicts =
       options.conflictMode === TRAINING_PLAN_CONFLICT_MODE.REPLACE
@@ -566,7 +558,7 @@ export class TrainingPlanLibraryService {
                   athleteId,
                   trainingPlan.trainingPlanId,
                   week.trainingWeekId,
-                  createdById,
+                  plan.createdById ?? null,
                 ),
                 select: { eventId: true },
               });
@@ -668,26 +660,34 @@ export class TrainingPlanLibraryService {
     };
   }
 
-  /** The website import: same path, weeks starting on the chosen day */
+  /**
+   * The website import: same path, weeks starting on the chosen day. The
+   * caller checks that the user may plan for `athleteId` when it is not their
+   * own calendar
+   */
   async applyWebsitePlan(
     user: AuthUser,
     planData: SEOPlanData,
     startDate: string,
-    /** Whose calendar: checked by the caller when it is not the user's own */
     athleteId: number | undefined = user.athlete?.athleteId,
   ) {
     if (!athleteId) throw new BadRequestException('Athlete ID is required');
     const website = this.fromWebsitePlan(planData);
     return this.applyToAthlete(
-      { ...website, templateId: null },
+      {
+        ...website,
+        templateId: null,
+        createdById: user.userId,
+        // A generic website plan, not another athlete's sessions: a missing
+        // threshold resolves once entered, it never refuses the import
+        ownerAthleteId: athleteId,
+      },
       { athleteId, date: startDate },
       {
         anchor: PLAN_ANCHOR.START,
         weekStartsOn: weekdayOfDateKey(startDate),
         conflictMode: TRAINING_PLAN_CONFLICT_MODE.KEEP,
-        generic: true,
       },
-      user.userId,
     );
   }
 
@@ -702,6 +702,8 @@ export class TrainingPlanLibraryService {
       goal: template.goal,
       content: this.readContent(template.content),
       templateId: template.trainingPlanTemplateId,
+      createdById: user.userId,
+      ownerAthleteId: user.athlete?.athleteId ?? null,
     };
   }
 
@@ -1261,7 +1263,7 @@ export class TrainingPlanLibraryService {
     athleteId: number,
     trainingPlanId: number,
     trainingWeekId: number,
-    createdById: number,
+    createdById: number | null,
   ): Prisma.EventUncheckedCreateInput {
     const startDate = zonedInstant(
       date,
@@ -1274,9 +1276,9 @@ export class TrainingPlanLibraryService {
         : session.goalDuration || DEFAULT_SESSION_SECONDS;
     const base = {
       athleteId,
-      createdById,
       trainingPlanId,
       trainingWeekId,
+      createdById,
       name: session.name,
       startDate,
       endDate: new Date(startDate.getTime() + seconds * 1000),

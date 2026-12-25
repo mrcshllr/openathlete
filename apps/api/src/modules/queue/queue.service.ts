@@ -156,15 +156,53 @@ export class QueueService {
     private readonly duplicateActivitiesQueue: Queue<DuplicateActivitiesJobData>,
     @InjectQueue('strava-description')
     private readonly stravaDescriptionQueue: Queue<StravaDescriptionJobData>,
+    @InjectQueue('training-plan-apply')
+    private readonly trainingPlanApplyQueue: Queue<TrainingPlanApplyJobData>,
     @InjectQueue('strava-upload')
     private readonly stravaUploadQueue: Queue<StravaUploadJobData>,
     @InjectQueue('training-load-recalc')
     private readonly trainingLoadRecalcQueue: Queue<TrainingLoadRecalcJobData>,
-    @InjectQueue('training-plan-apply')
-    private readonly trainingPlanApplyQueue: Queue<TrainingPlanApplyJobData>,
     @InjectQueue('tiles-backfill')
     private readonly tilesBackfillQueue: Queue<TilesBackfillJobData>,
   ) {}
+
+  async addTrainingPlanApplyJob(
+    data: Omit<TrainingPlanApplyJobData, 'results' | 'failures'>,
+  ): Promise<string> {
+    const job = await this.trainingPlanApplyQueue.add(
+      'apply',
+      { ...data, results: [], failures: [] },
+      // Not BullMQ's counter: it starts again if Redis loses its data, and
+      // a plan saved with an old id would then pass for this job's work
+      { jobId: randomUUID() },
+    );
+    return String(job.id);
+  }
+
+  /** Null when the job is unknown, or someone else's */
+  async getTrainingPlanApplyJob(
+    jobId: string,
+    userId: number,
+  ): Promise<TrainingPlanApplyJobStatus | null> {
+    // The state first: read after the data, it could say "completed" next to
+    // results that still miss the last athlete, and the app stops asking then
+    const state = await this.trainingPlanApplyQueue.getJobState(jobId);
+    const job = await this.trainingPlanApplyQueue.getJob(jobId);
+    if (!job || job.data.userId !== userId) return null;
+    return {
+      jobId,
+      state: (['waiting', 'active', 'completed', 'failed'] as const).includes(
+        state as 'waiting',
+      )
+        ? (state as TrainingPlanApplyJobStatus['state'])
+        : state === 'delayed' || state === 'prioritized'
+          ? 'waiting'
+          : 'unknown',
+      results: job.data.results,
+      failures: job.data.failures ?? [],
+      error: job.failedReason ?? null,
+    };
+  }
 
   /**
    * Waits a minute so that HR max and resting HR typed one after the other
@@ -241,44 +279,6 @@ export class QueueService {
       plannedOnly ? { athleteId, plannedOnly } : { athleteId },
       { jobId: ids[free], delay: 60_000 },
     );
-  }
-
-  async addTrainingPlanApplyJob(
-    data: Omit<TrainingPlanApplyJobData, 'results' | 'failures'>,
-  ): Promise<string> {
-    const job = await this.trainingPlanApplyQueue.add(
-      'apply',
-      { ...data, results: [], failures: [] },
-      // Not BullMQ's counter: it starts again if Redis loses its data, and
-      // a plan saved with an old id would then pass for this job's work
-      { jobId: randomUUID() },
-    );
-    return String(job.id);
-  }
-
-  /** Null when the job is unknown, or someone else's */
-  async getTrainingPlanApplyJob(
-    jobId: string,
-    userId: number,
-  ): Promise<TrainingPlanApplyJobStatus | null> {
-    // The state first: read after the data, it could say "completed" next to
-    // results that still miss the last athlete, and the app stops asking then
-    const state = await this.trainingPlanApplyQueue.getJobState(jobId);
-    const job = await this.trainingPlanApplyQueue.getJob(jobId);
-    if (!job || job.data.userId !== userId) return null;
-    return {
-      jobId,
-      state: (['waiting', 'active', 'completed', 'failed'] as const).includes(
-        state as 'waiting',
-      )
-        ? (state as TrainingPlanApplyJobStatus['state'])
-        : state === 'delayed' || state === 'prioritized'
-          ? 'waiting'
-          : 'unknown',
-      results: job.data.results,
-      failures: job.data.failures ?? [],
-      error: job.failedReason ?? null,
-    };
   }
 
   /**

@@ -39,6 +39,7 @@ import {
   createWorkoutSchema,
   mapPrismaWorkoutToDto,
   mapWorkoutDtoToPrisma,
+  readRecordingMetadata,
   startOfDay,
   updateWorkoutSchema,
 } from '@openathlete/shared';
@@ -198,6 +199,9 @@ export class EventService {
       ...(activity
         ? {
             ...activityFields,
+            recordingMetadata: readRecordingMetadata(
+              activity.recordingMetadata,
+            ),
             // Null until the activity is processed
             trainingLoad: trainingLoadEntries?.length
               ? trainingLoadEntries.reduce((sum, entry) => sum + entry.value, 0)

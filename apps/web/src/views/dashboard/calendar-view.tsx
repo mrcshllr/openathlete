@@ -3,6 +3,7 @@ import { useGetMyEventsQuery } from '@/api/event';
 import { ActivityFeedbackDialog } from '@/components/activity-feedback/activity-feedback-dialog';
 import { findUnratedActivity } from '@/components/activity-feedback/unrated-activity';
 import { Calendar } from '@/components/calendar/calendar';
+import { TeamCalendar } from '@/components/calendar/team-calendar';
 import { AthleteDashboardHeader } from '@/components/dashboard/athlete-dashboard-header';
 import { SupportCampaignBanner } from '@/components/supporter/support-campaign-banner';
 import { SupporterValueCard } from '@/components/supporter/supporter-value-card';
@@ -15,6 +16,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityEvent } from '@openathlete/shared';
 
 export function CalendarView() {
+  const isMobile = useIsMobile();
+  const { space } = useSpaceContext();
+  // A coach has no calendar of their own: on a phone the tab is the team's
+  return isMobile && space === 'COACH' ? <TeamCalendar /> : <OwnCalendar />;
+}
+
+function OwnCalendar() {
   const isMobile = useIsMobile();
   // By task, Today is the home and the calendar is only the calendar
   const byTask = useTaskNavigation();

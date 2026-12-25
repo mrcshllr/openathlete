@@ -2,17 +2,13 @@ import {
   useCoachDashboardQuery,
   useCoachGettingStartedQuery,
 } from '@/api/coach';
-import { useCustomMetricsQuery } from '@/api/custom-metric';
-import { useSupporterBadges } from '@/api/subscription';
+import { useCurrentSubscription, useSupporterBadges } from '@/api/subscription';
 import { useGetMeQuery } from '@/api/user';
 import {
   GroupFilterOption,
   useGroupFilterOptions,
 } from '@/components/clubs/use-group-filter';
-import {
-  ColumnCell,
-  LastActivity,
-} from '@/components/coach-dashboard/coach-dashboard-cells';
+import { ColumnCell } from '@/components/coach-dashboard/coach-dashboard-cells';
 import {
   alertText,
   columnLabel,
@@ -22,6 +18,7 @@ import {
   formatSeconds,
   readinessLevelLabel,
 } from '@/components/coach-dashboard/coach-dashboard-format';
+import { CoachHomeMobile } from '@/components/coach-dashboard/coach-home-mobile';
 import { CoachToolsMenu } from '@/components/coach-dashboard/coach-tools-menu';
 import { CompareAthletesDialog } from '@/components/coach-dashboard/compare-athletes-dialog';
 import { ConnectReminder } from '@/components/coach-dashboard/connect-reminder';
@@ -31,12 +28,9 @@ import {
   readinessLevelOf,
   summarizeGroup,
 } from '@/components/coach-dashboard/group-summary';
-import {
-  ReadinessCell,
-  ReadinessDetails,
-} from '@/components/coach-dashboard/readiness';
+import { ReadinessDetails } from '@/components/coach-dashboard/readiness';
 import { ThresholdsDialog } from '@/components/coach-dashboard/thresholds-dialog';
-import { useCoachDashboardSettings } from '@/components/coach-dashboard/use-coach-dashboard-settings';
+import { useCoachColumns } from '@/components/coach-dashboard/use-coach-columns';
 import {
   CoachChecklist,
   CoachStartCards,
@@ -65,6 +59,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { ScreenSkeleton } from '@/components/ui/screen-skeleton';
 import {
   Select,
   SelectContent,
@@ -76,6 +71,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Switch } from '@/components/ui/switch';
 import { useFeature } from '@/hooks/use-feature';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
@@ -94,6 +90,7 @@ import {
   MessageCircle,
   NotebookPen,
   Ruler,
+  SlidersHorizontal,
   TableProperties,
   UserPlus,
 } from 'lucide-react';
@@ -101,10 +98,8 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import {
-  COACH_DASHBOARD_COLUMNS,
   CoachDashboardAthleteRowDto,
   CoachDashboardColumn,
-  CustomMetricDto,
   Feature,
   gettingStartedDone,
 } from '@openathlete/shared';
@@ -204,7 +199,7 @@ function Actions({ row }: { row: Row }) {
         <Link to={getPath(['dashboard', 'messages'])} aria-label={m.messages()}>
           <MessageCircle className="h-4 w-4" />
           {row.unreadMessages > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 text-primary-foreground">
+            <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-2xs leading-4 text-primary-foreground">
               {row.unreadMessages}
             </span>
           )}
@@ -214,7 +209,6 @@ function Actions({ row }: { row: Row }) {
   );
 }
 
-/** The athletes to look at first, each alert in one line. */
 /** How the athletes shown did over the period, all together */
 function GroupTiles({ rows, label }: { rows: Row[]; label: string }) {
   const summary = summarizeGroup(rows);
@@ -338,10 +332,10 @@ function ReadinessSummary({
   return (
     <section
       aria-label={m.readiness_group_title()}
-      className="flex flex-wrap items-center gap-2"
+      className="flex items-center gap-2 max-md:scrollbar-hide max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-0.5 md:flex-wrap"
       data-readiness-summary
     >
-      <h2 className="text-muted-foreground text-sm font-medium">
+      <h2 className="text-muted-foreground text-sm font-medium max-md:sr-only">
         {m.readiness_group_title()}
       </h2>
       {READINESS_ORDER.map((level) => (
@@ -352,7 +346,7 @@ function ReadinessSummary({
           disabled={counts[level] === 0 && filter !== level}
           onClick={() => onFilter(filter === level ? null : level)}
           className={cn(
-            'focus-visible:ring-ring inline-flex min-h-11 items-center rounded-full focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 md:min-h-8',
+            'focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center rounded-full focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 md:min-h-8',
             filter === level && 'ring-foreground/40 ring-2',
           )}
           data-readiness-filter={level}
@@ -480,10 +474,17 @@ function Watchlist({ rows }: { rows: Row[] }) {
   );
 }
 
+const PERIOD_LABEL: Record<PeriodType, () => string> = {
+  week: m.week,
+  month: m.month,
+  year: m.year,
+};
+
 export function CoachDashboardView() {
+  const isMobile = useIsMobile();
+  const byTask = useTaskNavigation();
   const [period, setPeriod] = useState<PeriodType>('week');
   const { start, end } = getPeriodDates(period);
-  const byTask = useTaskNavigation();
   const [comparePrevious, setComparePrevious] = useState(false);
   const columnsFeature = useFeature(Feature.COACH_COLUMNS);
   const compareFeature = useFeature(Feature.COACH_COMPARE);
@@ -499,25 +500,8 @@ export function CoachDashboardView() {
     undefined,
     comparePrevious && compareFeature.available,
   );
-  const { settings, updateSettings } = useCoachDashboardSettings();
-  // Kept in the order of the full list, whatever the order of the clicks
-  // Hidden where the tool is not sold: no column, no lock
-  const { data: customMetrics = [] } = useCustomMetricsQuery();
-  // The coach's measures follow the built-in columns; archived ones leave
-  const customColumns = new Map<CoachDashboardColumn, CustomMetricDto>(
-    customMetrics
-      .filter((metric) => !metric.archived)
-      .map((metric) => [`custom:${metric.customMetricId}`, metric]),
-  );
-  const offeredColumns: CoachDashboardColumn[] = [
-    ...COACH_DASHBOARD_COLUMNS.filter(
-      (column) => column !== 'readiness' || !readinessTool.hidden,
-    ),
-    ...customColumns.keys(),
-  ];
-  const columns = offeredColumns.filter((column) =>
-    settings.columns.includes(column),
-  );
+  const { settings, updateSettings, offeredColumns, customColumns, columns } =
+    useCoachColumns();
   const toggleColumn = (column: CoachDashboardColumn) =>
     updateSettings((current) => ({
       ...current,
@@ -534,6 +518,7 @@ export function CoachDashboardView() {
       return next;
     });
   const [comparing, setComparing] = useState(false);
+  const [showingTools, setShowingTools] = useState(false);
   const [editingThresholds, setEditingThresholds] = useState(false);
   const [editingMeasures, setEditingMeasures] = useState(false);
   const groupOptions = useGroupFilterOptions();
@@ -578,6 +563,7 @@ export function CoachDashboardView() {
   const rows = readinessFilter
     ? groupRows.filter((row) => readinessLevelOf(row) === readinessFilter)
     : groupRows;
+  const { isPending: subscriptionPending } = useCurrentSubscription();
   const { data: me } = useGetMeQuery();
   const currentTool = me?.coachCurrentTool ?? null;
   const startDialogs = useCoachStartDialogs(currentTool);
@@ -596,7 +582,11 @@ export function CoachDashboardView() {
       { replace: true },
     );
   }, [openParam, openInvite, openHelp, setSearchParams]);
-  const { data: steps, isLoading: stepsLoading } = useCoachGettingStartedQuery({
+  const {
+    data: steps,
+    isLoading: stepsLoading,
+    isPending: stepsPending,
+  } = useCoachGettingStartedQuery({
     enabled: !isLoading,
   });
   // Stays until every step is done, then leaves for good
@@ -626,6 +616,12 @@ export function CoachDashboardView() {
     />
   );
 
+  const inviteButton = !startCards && (
+    <Button onClick={startDialogs.openInvite} data-coach-invite>
+      <UserPlus className="h-4 w-4" />
+      {m.coach_start_invite_action()}
+    </Button>
+  );
   const groupSelect = groupOptions.length > 0 && (
     <Select value={groupFilter} onValueChange={setGroupFilter}>
       <SelectTrigger
@@ -646,55 +642,135 @@ export function CoachDashboardView() {
     </Select>
   );
   const columnsControl = columnsTool.locked ? (
-    // The columns already chosen stay; choosing is a coach tool
-    <Button
-      variant="outline"
-      data-coach-columns
-      onClick={() => paywall.open(Feature.COACH_COLUMNS, 'coach_dashboard')}
-    >
-      <Columns3 className="h-4 w-4" />
-      {m.coach_columns()}
-      <ButtonLock feature={Feature.COACH_COLUMNS} />
-    </Button>
-  ) : columnsTool.hidden ? null : (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" data-coach-columns>
-          <Columns3 className="h-4 w-4" />
-          {m.coach_columns()}
+  // The columns already chosen stay; choosing is a coach tool
+  <Button
+    variant="outline"
+    data-coach-columns
+    onClick={() => paywall.open(Feature.COACH_COLUMNS, 'coach_dashboard')}
+  >
+    <Columns3 className="h-4 w-4" />
+    {m.coach_columns()}
+    <ButtonLock feature={Feature.COACH_COLUMNS} />
+  </Button>
+) : columnsTool.hidden ? null : (
+  <Popover>
+    <PopoverTrigger asChild>
+      <Button variant="outline" data-coach-columns>
+        <Columns3 className="h-4 w-4" />
+        {m.coach_columns()}
+      </Button>
+    </PopoverTrigger>
+    <PopoverContent align="end" className="w-64 space-y-1">
+      {offeredColumns.map((column) =>
+        column === 'readiness' && readinessTool.locked ? (
+          // Choosing it is the readiness tool; a click explains it
+          <button
+            key={column}
+            type="button"
+            className="flex min-h-9 w-full items-center justify-between gap-2 text-left text-sm"
+            onClick={() =>
+              paywall.open(Feature.COACH_READINESS, 'coach_columns')
+            }
+            data-locked-column={column}
+          >
+            {columnLabel(column, customColumns.get(column))}
+            <ButtonLock feature={Feature.COACH_READINESS} />
+          </button>
+        ) : (
+          <label
+            key={column}
+            className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"
+          >
+            <Checkbox
+              checked={settings.columns.includes(column)}
+              onCheckedChange={() => toggleColumn(column)}
+            />
+            {columnLabel(column, customColumns.get(column))}
+          </label>
+        ),
+      )}
+    </PopoverContent>
+  </Popover>
+);
+  // Buttons side by side on a large screen, a list in a sheet on a phone
+  const tools = (
+    <>
+      {columnsControl}
+      {/* What is set keeps running and shows inside; adding is a coach
+              tool, and the lock says so before the click */}
+      {!thresholdsTool.hidden && (
+        <Button
+          variant="outline"
+          onClick={() => setEditingThresholds(true)}
+          data-coach-thresholds
+        >
+          <Bell className="h-4 w-4" />
+          {m.coach_thresholds_button()}
+          {thresholdsTool.locked && (
+            <ButtonLock feature={Feature.COACH_THRESHOLDS} />
+          )}
         </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 space-y-1">
-        {offeredColumns.map((column) =>
-          column === 'readiness' && readinessTool.locked ? (
-            // Choosing it is the readiness tool; a click explains it
-            <button
-              key={column}
-              type="button"
-              className="flex min-h-9 w-full items-center justify-between gap-2 text-left text-sm"
-              onClick={() =>
-                paywall.open(Feature.COACH_READINESS, 'coach_columns')
-              }
-              data-locked-column={column}
-            >
-              {columnLabel(column, customColumns.get(column))}
-              <ButtonLock feature={Feature.COACH_READINESS} />
-            </button>
-          ) : (
-            <label
-              key={column}
-              className="flex min-h-9 cursor-pointer items-center gap-2 text-sm"
-            >
-              <Checkbox
-                checked={settings.columns.includes(column)}
-                onCheckedChange={() => toggleColumn(column)}
-              />
-              {columnLabel(column, customColumns.get(column))}
-            </label>
-          ),
-        )}
-      </PopoverContent>
-    </Popover>
+      )}
+      {!measuresTool.hidden && (
+        <Button
+          variant="outline"
+          onClick={() => setEditingMeasures(true)}
+          data-custom-metrics-button
+        >
+          <Ruler className="h-4 w-4" />
+          {m.custom_metrics_button()}
+          {measuresTool.locked && (
+            <ButtonLock feature={Feature.CUSTOM_METRICS} />
+          )}
+        </Button>
+      )}
+      {bulkTool.locked ? (
+        <Button
+          variant="outline"
+          data-bulk-measures-button
+          onClick={() =>
+            paywall.open(Feature.COACH_BULK_MEASURES, 'coach_dashboard')
+          }
+        >
+          <TableProperties className="h-4 w-4" />
+          {m.bulk_button()}
+          <ButtonLock feature={Feature.COACH_BULK_MEASURES} />
+        </Button>
+      ) : bulkTool.hidden ? null : (
+        <Button variant="outline" asChild data-bulk-measures-button>
+          <Link to={getPath(['dashboard', 'coachMeasures'])}>
+            <TableProperties className="h-4 w-4" />
+            {m.bulk_button()}
+          </Link>
+        </Button>
+      )}
+      {reportTool.locked ? (
+        <Button
+          variant="outline"
+          data-staff-report-button
+          onClick={() =>
+            paywall.open(Feature.COACH_READINESS, 'coach_dashboard')
+          }
+        >
+          <ClipboardList className="h-4 w-4" />
+          {m.staff_report_button()}
+          <ButtonLock feature={Feature.COACH_READINESS} />
+        </Button>
+      ) : reportTool.hidden ? null : (
+        <Button variant="outline" asChild data-staff-report-button>
+          <Link to={getPath(['dashboard', 'coachReport'])}>
+            <ClipboardList className="h-4 w-4" />
+            {m.staff_report_button()}
+          </Link>
+        </Button>
+      )}
+      <Button variant="outline" asChild>
+        <Link to={getPath(['dashboard', 'notes'])}>
+          <NotebookPen className="h-4 w-4" />
+          {term.coachNotes()}
+        </Link>
+      </Button>
+    </>
   );
   const periodSelect = (
     <Select
@@ -711,178 +787,171 @@ export function CoachDashboardView() {
       </SelectContent>
     </Select>
   );
+  const compareSwitch = !compareTool.hidden && (
+    <label className="flex items-center gap-2 text-sm">
+      <Switch
+        checked={comparePrevious && compareTool.available}
+        onCheckedChange={(next) =>
+          compareTool.available
+            ? setComparePrevious(next)
+            : paywall.open(Feature.COACH_COMPARE, 'coach_dashboard')
+        }
+        data-compare-previous
+      />
+      {m.coach_compare_previous()}
+      {compareTool.locked && <SupporterMark feature={Feature.COACH_COMPARE} />}
+    </label>
+  );
+
+  const readinessSummary = (
+    <ReadinessSummary
+      rows={groupRows}
+      filter={readinessFilter}
+      onFilter={setReadinessFilter}
+    />
+  );
+  const groupsOverview = !selectedGroup && groupOptions.length > 0 && (
+    <GroupsOverview
+      rows={allRows}
+      groups={groupOptions}
+      onSelect={setGroupFilter}
+    />
+  );
+
+  // Shown whole on a phone: each part arriving late would push the list down
+  if (isMobile && (isLoading || stepsPending || subscriptionPending)) {
+    return <ScreenSkeleton />;
+  }
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <CoachLimitNotice />
       <DemoAthleteNotice rows={allRows} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <PageTitle>{m.coach_dashboard()}</PageTitle>
-          <p className="text-muted-foreground">{m.coach_dashboard_title()}</p>
-          <CoachRosterLine />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* One click away once the start cards left: most coaches stop
-              at their first athlete */}
-          {!startCards && (
-            <Button onClick={startDialogs.openInvite} data-coach-invite>
-              <UserPlus className="h-4 w-4" />
-              {m.coach_start_invite_action()}
-            </Button>
-          )}
-          {byTask ? (
-            // By task, one main action; the rest waits in one menu
-            <CoachToolsMenu
-              onThresholds={() => setEditingThresholds(true)}
-              onMeasures={() => setEditingMeasures(true)}
-              thresholdsTool={thresholdsTool}
-              measuresTool={measuresTool}
-              bulkTool={bulkTool}
-              reportTool={reportTool}
-            />
-          ) : (
-            <>
-              {groupSelect}
-              {columnsControl}
-              {/* What is set keeps running and shows inside; adding is a coach
-              tool, and the lock says so before the click */}
-              {!thresholdsTool.hidden && (
-                <Button
-                  variant="outline"
-                  onClick={() => setEditingThresholds(true)}
-                  data-coach-thresholds
-                >
-                  <Bell className="h-4 w-4" />
-                  {m.coach_thresholds_button()}
-                  {thresholdsTool.locked && (
-                    <ButtonLock feature={Feature.COACH_THRESHOLDS} />
-                  )}
-                </Button>
-              )}
-              {!measuresTool.hidden && (
-                <Button
-                  variant="outline"
-                  onClick={() => setEditingMeasures(true)}
-                  data-custom-metrics-button
-                >
-                  <Ruler className="h-4 w-4" />
-                  {m.custom_metrics_button()}
-                  {measuresTool.locked && (
-                    <ButtonLock feature={Feature.CUSTOM_METRICS} />
-                  )}
-                </Button>
-              )}
-              {bulkTool.locked ? (
-                <Button
-                  variant="outline"
-                  data-bulk-measures-button
-                  onClick={() =>
-                    paywall.open(Feature.COACH_BULK_MEASURES, 'coach_dashboard')
-                  }
-                >
-                  <TableProperties className="h-4 w-4" />
-                  {m.bulk_button()}
-                  <ButtonLock feature={Feature.COACH_BULK_MEASURES} />
-                </Button>
-              ) : bulkTool.hidden ? null : (
-                <Button variant="outline" asChild data-bulk-measures-button>
-                  <Link to={getPath(['dashboard', 'coachMeasures'])}>
-                    <TableProperties className="h-4 w-4" />
-                    {m.bulk_button()}
-                  </Link>
-                </Button>
-              )}
-              {reportTool.locked ? (
-                <Button
-                  variant="outline"
-                  data-staff-report-button
-                  onClick={() =>
-                    paywall.open(Feature.COACH_READINESS, 'coach_dashboard')
-                  }
-                >
-                  <ClipboardList className="h-4 w-4" />
-                  {m.staff_report_button()}
-                  <ButtonLock feature={Feature.COACH_READINESS} />
-                </Button>
-              ) : reportTool.hidden ? null : (
-                <Button variant="outline" asChild data-staff-report-button>
-                  <Link to={getPath(['dashboard', 'coachReport'])}>
-                    <ClipboardList className="h-4 w-4" />
-                    {m.staff_report_button()}
-                  </Link>
-                </Button>
-              )}
-              <Button variant="outline" asChild>
-                <Link to={getPath(['dashboard', 'notes'])}>
-                  <NotebookPen className="h-4 w-4" />
-                  {term.coachNotes()}
-                </Link>
-              </Button>
-              {periodSelect}
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* By task, what narrows the table sits right above it */}
-        {byTask && (
-          <div className="flex flex-wrap items-center gap-2" data-coach-filters>
-            {periodSelect}
-            {groupSelect}
-            {columnsControl}
-          </div>
-        )}
-        {!compareTool.hidden && (
-          <label className="flex items-center gap-2 text-sm">
-            <Switch
-              checked={comparePrevious && compareTool.available}
-              onCheckedChange={(next) =>
-                compareTool.available
-                  ? setComparePrevious(next)
-                  : paywall.open(Feature.COACH_COMPARE, 'coach_dashboard')
-              }
-              data-compare-previous
-            />
-            {m.coach_compare_previous()}
-            {compareTool.locked && (
-              <SupporterMark feature={Feature.COACH_COMPARE} />
-            )}
-          </label>
-        )}
-        {picked.size > 0 && (
-          <div className="flex items-center gap-2">
-            {!compareTool.hidden && (
-              <Button
-                size="sm"
-                disabled={picked.size < 2}
-                onClick={() =>
-                  compareTool.available
-                    ? setComparing(true)
-                    : paywall.open(
-                        Feature.COACH_COMPARE,
-                        'coach_compare_athletes',
-                      )
-                }
-                data-compare-athletes-button
-              >
-                {m.coach_compare_athletes({ count: picked.size })}
-                {compareTool.locked && (
-                  <ButtonLock feature={Feature.COACH_COMPARE} />
-                )}
-              </Button>
-            )}
+      {isMobile ? (
+        <>
+          <div className="flex items-center gap-2" data-coach-phone-bar>
+            {groupSelect || <div className="flex-1" />}
+            {inviteButton}
             <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setPicked(new Set())}
+              variant="outline"
+              size="icon"
+              className="size-11 shrink-0"
+              aria-label={m.coach_tools()}
+              title={m.coach_tools()}
+              onClick={() => setShowingTools(true)}
+              data-coach-tools
             >
-              {m.plan_for_athletes_clear()}
+              <SlidersHorizontal className="size-5" />
             </Button>
           </div>
-        )}
-      </div>
+          <Dialog open={showingTools} onOpenChange={setShowingTools}>
+            <DialogContent data-coach-tools-sheet>
+              <DialogTitle>{m.coach_tools()}</DialogTitle>
+              <div className="flex items-center justify-between gap-3">
+                {periodSelect}
+                {compareSwitch}
+              </div>
+              {/* A tool opens its own window over the list, not over this one.
+                  The columns are picked right here */}
+              <div
+                className="flex flex-col gap-2 [&>a]:justify-start [&>button]:justify-start"
+                onClick={(event) => {
+                  const target = event.target as HTMLElement;
+                  if (
+                    event.currentTarget.contains(target) &&
+                    target.closest('a,button') &&
+                    !target.closest('[data-coach-columns]')
+                  ) {
+                    setShowingTools(false);
+                  }
+                }}
+              >
+                {tools}
+              </div>
+            </DialogContent>
+          </Dialog>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <PageTitle>{m.coach_dashboard()}</PageTitle>
+              <p className="text-muted-foreground">
+                {m.coach_dashboard_title()}
+              </p>
+              <CoachRosterLine />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {/* One click away once the start cards left: most coaches stop
+              at their first athlete */}
+              {inviteButton}
+              {byTask ? (
+                // By task, one main action; the rest waits in one menu
+                <CoachToolsMenu
+                  onThresholds={() => setEditingThresholds(true)}
+                  onMeasures={() => setEditingMeasures(true)}
+                  thresholdsTool={thresholdsTool}
+                  measuresTool={measuresTool}
+                  bulkTool={bulkTool}
+                  reportTool={reportTool}
+                />
+              ) : (
+                <>
+                  {groupSelect}
+                  {tools}
+                  {periodSelect}
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {/* By task, what narrows the table sits right above it */}
+            {byTask && (
+              <div
+                className="flex flex-wrap items-center gap-2"
+                data-coach-filters
+              >
+                {periodSelect}
+                {groupSelect}
+                {columnsControl}
+              </div>
+            )}
+            {compareSwitch}
+            {picked.size > 0 && (
+              <div className="flex items-center gap-2">
+                {!compareTool.hidden && (
+                  <Button
+                    size="sm"
+                    disabled={picked.size < 2}
+                    onClick={() =>
+                      compareTool.available
+                        ? setComparing(true)
+                        : paywall.open(
+                            Feature.COACH_COMPARE,
+                            'coach_compare_athletes',
+                          )
+                    }
+                    data-compare-athletes-button
+                  >
+                    {m.coach_compare_athletes({ count: picked.size })}
+                    {compareTool.locked && (
+                      <ButtonLock feature={Feature.COACH_COMPARE} />
+                    )}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setPicked(new Set())}
+                >
+                  {m.plan_for_athletes_clear()}
+                </Button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
       <CompareAthletesDialog
         open={comparing}
         onClose={() => setComparing(false)}
@@ -930,151 +999,113 @@ export function CoachDashboardView() {
           {/* The demo athlete is no reason to stop inviting the real ones */}
           {noRealAthlete && startCards}
           {checklist}
-          {groupOptions.length > 0 && (
-            <GroupTiles
-              rows={groupRows}
-              label={selectedGroup?.label ?? m.groups_filter_all()}
-            />
-          )}
-          {!selectedGroup && groupOptions.length > 0 && (
-            <GroupsOverview
-              rows={allRows}
-              groups={groupOptions}
-              onSelect={setGroupFilter}
-            />
-          )}
-          <ReadinessSummary
-            rows={groupRows}
-            filter={readinessFilter}
-            onFilter={setReadinessFilter}
-          />
-          <Watchlist rows={rows} />
+          {isMobile ? (
+            <>
+              <CoachHomeMobile
+                rows={rows}
+                groupRows={groupRows}
+                periodLabel={PERIOD_LABEL[period]()}
+                filters={readinessSummary}
+                badges={badges}
+              />
+              {groupsOverview}
+              <CoachRosterLine />
+            </>
+          ) : (
+            <>
+              {groupOptions.length > 0 && (
+                <GroupTiles
+                  rows={groupRows}
+                  label={selectedGroup?.label ?? m.groups_filter_all()}
+                />
+              )}
+              {groupsOverview}
+              {readinessSummary}
+              <Watchlist rows={rows} />
 
-          {/* Wide screens: one row per athlete, no horizontal scroll */}
-          <div className="hidden md:block rounded-lg border">
-            <table className="w-full table-fixed text-sm" data-coach-table>
-              <colgroup>
-                <col className="w-10" />
-                <col />
-                {columns.map((column) => (
-                  <col key={column} className="w-28" />
-                ))}
-                {/* Four 36px icon buttons and the cell padding */}
-                <col className="w-40" />
-              </colgroup>
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="px-2 py-3 font-medium">
-                    <span className="sr-only">{m.coach_compare_select()}</span>
-                  </th>
-                  <th className="px-2 py-3 font-medium">{m.athlete()}</th>
-                  {columns.map((column) => (
-                    <th
-                      key={column}
-                      className="px-2 py-3 font-medium"
-                      data-coach-column={column}
-                    >
-                      {columnLabel(column, customColumns.get(column))}
-                    </th>
-                  ))}
-                  <th className="px-2 py-3 font-medium sr-only">
-                    {m.actions()}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.athleteId}
-                    className="border-b last:border-0 hover:bg-muted/40"
-                    data-coach-row={name(row)}
-                  >
-                    <td className="px-2 py-3">
-                      <Checkbox
-                        checked={picked.has(row.athleteId)}
-                        onCheckedChange={() => togglePicked(row.athleteId)}
-                        aria-label={m.coach_compare_pick({ name: name(row) })}
-                      />
-                    </td>
-                    <td className="px-2 py-3">
-                      <div className="flex min-w-0 items-center gap-1 font-medium">
-                        <span className="truncate">{name(row)}</span>
-                        <SupporterBadge
-                          show={!!row.userId && badges.has(row.userId)}
-                        />
-                        {row.demo && <DemoBadge />}
-                        <NewAthleteBadge row={row} />
-                      </div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {row.email}
-                      </div>
-                      <FirstSessionLink row={row} />
-                    </td>
+              {/* Wide screens: one row per athlete, no horizontal scroll */}
+              <div className="rounded-lg border">
+                <table className="w-full table-fixed text-sm" data-coach-table>
+                  <colgroup>
+                    <col className="w-10" />
+                    <col />
                     {columns.map((column) => (
-                      <td key={column} className="px-2 py-3">
-                        <ColumnCell
-                          column={column}
-                          row={row}
-                          custom={customColumns.get(column)}
-                        />
-                      </td>
+                      <col key={column} className="w-28" />
                     ))}
-                    <td className="px-2 py-3">
-                      <Actions row={row} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Phones: a card per athlete */}
-          <div className="grid gap-3 md:hidden">
-            {rows.map((row) => (
-              <Card key={row.athleteId}>
-                <CardContent className="space-y-3 pt-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1 font-medium">
-                        {name(row)}
-                        <SupporterBadge
-                          show={!!row.userId && badges.has(row.userId)}
-                        />
-                        {row.demo && <DemoBadge />}
-                        <NewAthleteBadge row={row} />
-                      </div>
-                      <LastActivity row={row} />
-                      <FirstSessionLink row={row} />
-                      {columns.includes('readiness') &&
-                        !('locked' in row.readiness) && (
-                          <ReadinessCell row={row} />
-                        )}
-                    </div>
-                    <Actions row={row} />
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-sm">
-                    {columns
-                      .filter(
-                        (column) =>
-                          column !== 'lastActivity' && column !== 'readiness',
-                      )
-                      .map((column) => (
-                        <div key={column}>
-                          <div className="text-xs text-muted-foreground">
-                            {columnLabel(column, customColumns.get(column))}
-                          </div>
-                          <ColumnCell
-                            column={column}
-                            row={row}
-                            custom={customColumns.get(column)}
-                          />
-                        </div>
+                    {/* Four 36px icon buttons and the cell padding */}
+                    <col className="w-40" />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b text-left text-xs text-muted-foreground">
+                      <th className="px-2 py-3 font-medium">
+                        <span className="sr-only">
+                          {m.coach_compare_select()}
+                        </span>
+                      </th>
+                      <th className="px-2 py-3 font-medium">{m.athlete()}</th>
+                      {columns.map((column) => (
+                        <th
+                          key={column}
+                          className="px-2 py-3 font-medium"
+                          data-coach-column={column}
+                        >
+                          {columnLabel(column, customColumns.get(column))}
+                        </th>
                       ))}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                      <th className="px-2 py-3 font-medium sr-only">
+                        {m.actions()}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr
+                        key={row.athleteId}
+                        className="border-b last:border-0 hover:bg-muted/40"
+                        data-coach-row={name(row)}
+                      >
+                        <td className="px-2 py-3">
+                          <Checkbox
+                            checked={picked.has(row.athleteId)}
+                            onCheckedChange={() => togglePicked(row.athleteId)}
+                            aria-label={m.coach_compare_pick({
+                              name: name(row),
+                            })}
+                          />
+                        </td>
+                        <td className="px-2 py-3">
+                          <div className="flex min-w-0 items-center gap-1 font-medium">
+                            <span className="truncate">{name(row)}</span>
+                            <SupporterBadge
+                              show={!!row.userId && badges.has(row.userId)}
+                            />
+                            {row.demo && <DemoBadge />}
+                            <NewAthleteBadge row={row} />
+                          </div>
+                          <div className="text-xs text-muted-foreground truncate">
+                            {row.email}
+                          </div>
+                          <FirstSessionLink row={row} />
+                        </td>
+                        {columns.map((column) => (
+                          <td key={column} className="px-2 py-3">
+                            <ColumnCell
+                              column={column}
+                              row={row}
+                              custom={customColumns.get(column)}
+                            />
+                          </td>
+                        ))}
+                        <td className="px-2 py-3">
+                          <Actions row={row} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </>
       )}
       <GarminAttribution athleteId="any" />

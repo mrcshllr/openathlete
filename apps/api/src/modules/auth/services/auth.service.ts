@@ -44,6 +44,18 @@ function deriveNames(params: { name?: string; email: string }): {
   return { firstName: emailLocalPart, lastName: '' };
 }
 
+/**
+ * Whether a session token predates the last password reset: whoever holds
+ * it signs in again. Token times are in whole seconds.
+ */
+export function isRevokedByPasswordReset(
+  issuedAt: number | undefined,
+  passwordChangedAt: Date | null,
+): boolean {
+  if (!passwordChangedAt) return false;
+  return (issuedAt ?? 0) < Math.floor(passwordChangedAt.getTime() / 1000);
+}
+
 /** Who a sign-in provider says the user is */
 export type ProviderIdentity = {
   email: string;
@@ -149,10 +161,16 @@ export class AuthService {
         userId: true,
         email: true,
         disabledAt: true,
+        passwordChangedAt: true,
       },
     });
     // A locked account's session ends: the app signs out
-    if (!user || user.disabledAt) throw new UnauthorizedException();
+    if (
+      !user ||
+      user.disabledAt ||
+      isRevokedByPasswordReset(payload.iat, user.passwordChangedAt)
+    )
+      throw new UnauthorizedException();
     this.seen(user.userId);
 
     return {
@@ -250,7 +268,7 @@ export class AuthService {
       throw new UnauthorizedException();
     }
     try {
-      const user = await this.prisma.user.findUnique({
+      const found = await this.prisma.user.findUnique({
         where: {
           email: payload.email,
         },
@@ -258,6 +276,7 @@ export class AuthService {
           userId: true,
           email: true,
           disabledAt: true,
+          passwordChangedAt: true,
           athlete: {
             select: {
               athleteId: true,
@@ -272,13 +291,18 @@ export class AuthService {
         },
       });
 
-      // A token outliving its account (deleted, email changed): the client
-      // signs in again, nothing is broken
-      if (!user || user.userId !== payload.userId) {
+      // A token outliving its account (deleted, email changed) or its
+      // password: the client signs in again, nothing is broken
+      if (
+        !found ||
+        found.userId !== payload.userId ||
+        isRevokedByPasswordReset(payload.iat, found.passwordChangedAt)
+      ) {
         throw new UnauthorizedException();
       }
       // Locked by the administrator: the token it still holds opens nothing
-      if (user.disabledAt) throw new UnauthorizedException();
+      if (found.disabledAt) throw new UnauthorizedException();
+      const user = found;
 
       return {
         userId: user.userId,

@@ -56,6 +56,7 @@ export type ToolDeps = {
   equipment: EquipmentService;
   /** Server config, for the secrets destructive tools seal their tokens with */
   config: ConfigService<ApiEnvSchemaType, true>;
+  plans: TrainingPlanLibraryService;
 };
 
 export type ToolRegistrar = (
