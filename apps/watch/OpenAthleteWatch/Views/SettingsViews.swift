@@ -183,6 +183,26 @@ struct PageEditorView: View {
   }
 }
 
+/// A graphic field in small, with the editor's sample values
+private struct FieldPicture: View {
+  let field: DataField
+  // Drawn at the size of a whole row, where the picture leads, then shrunk
+  private static let size = CGSize(width: 150, height: 100)
+  private static let scale: CGFloat = 0.44
+
+  var body: some View {
+    GraphicCell(
+      field: field, label: field.label, value: field.value(.preview, interval: nil),
+      snapshot: .preview, interval: nil, size: Self.size
+    )
+    .frame(width: Self.size.width, height: Self.size.height)
+    .scaleEffect(Self.scale)
+    .frame(width: Self.size.width * Self.scale, height: Self.size.height * Self.scale)
+    .background(.black, in: RoundedRectangle(cornerRadius: 6))
+    .accessibilityHidden(true)
+  }
+}
+
 /// All fields by rubric; a field of several rubrics is listed in each
 struct FieldPickerView: View {
   let selected: DataField
@@ -200,6 +220,7 @@ struct FieldPickerView: View {
               dismiss()
             } label: {
               HStack {
+                if field.isGraphic { FieldPicture(field: field) }
                 Text(field == .normalizedGradedPaceRolling ? "NGP Ø \(ngpMinutes) min" : field.title)
                 Spacer()
                 if field == selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
