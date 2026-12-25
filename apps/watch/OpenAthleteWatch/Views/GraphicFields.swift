@@ -56,13 +56,17 @@ struct GraphicCell: View {
   // MARK: - Half a row
 
   private var compact: some View {
-    let strip = max(7, size.height * 0.17)
+    // The same for every picture, so that the labels of a row stand level
+    let strip = max(11, size.height * 0.24)
+    let figure = CGSize(width: size.width, height: size.height - strip - 6)
     return VStack(spacing: 2) {
       FieldCell(
-        field: field, label: name, value: value,
-        size: CGSize(width: size.width, height: size.height - strip - 6), tint: tint)
+        field: field, label: name, value: FieldValue(text: value.text, unit: hasZoneName ? "" : value.unit),
+        size: figure, tint: tint,
+        // As high as the cell allows, for level labels beside a shorter figure
+        rowFigure: FieldCell.valueSize("0", in: figure))
       picture(compact: true)
-        .frame(width: size.width * 0.74, height: strip)
+        .frame(width: size.width * 0.66, height: strip)
     }
   }
 
@@ -105,6 +109,9 @@ struct GraphicCell: View {
     return max(14, min(height / 0.94, width))
   }
 
+  /// "PULS Z3" says enough: the unit would not fit beside it
+  private var hasZoneName: Bool { field == .heartRateZoneArc || field == .powerZoneArc }
+
   private var name: String {
     switch field {
     case .paceTrend, .paceAgainstAverage: return snapshot.showsPace ? label : "KM/H"
@@ -135,8 +142,8 @@ struct GraphicCell: View {
     case .lapProgress:
       if let interval, !interval.finished { return "Rest" }
       guard let goal = snapshot.lapGoal else { return value.unit }
-      let text = Format.distance(goal)
-      return "von \(text.text) \(text.unit)"
+      return value.unit == "m"
+        ? "m von \(Format.integer(goal))" : "km von \(Format.decimal(goal / 1000, digits: 2))"
     case .cadenceBand:
       return snapshot.averageCadence.map { "Ø \(Format.integer($0))" } ?? value.unit
     default: return value.unit
@@ -269,7 +276,8 @@ struct GraphicCell: View {
     let active = value.flatMap { value in scale?.index(value) }
     let width = (area.width - CGFloat(zones - 1) * 2) / CGFloat(zones)
     for zone in 0..<zones {
-      let height = zone == active ? area.height : area.height * 0.55
+      let full = min(12, area.height)
+      let height = zone == active ? full : full * 0.55
       let rect = CGRect(
         x: CGFloat(zone) * (width + 2), y: (area.height - height) / 2, width: width, height: height)
       context.fill(
@@ -361,11 +369,12 @@ struct GraphicCell: View {
   private func shares(_ context: GraphicsContext, _ area: CGSize) {
     let total = snapshot.zoneSeconds.reduce(0, +)
     guard total > 0 else { return }
+    let height = min(12, area.height)
     var x: CGFloat = 0
     for (zone, seconds) in snapshot.zoneSeconds.enumerated() where seconds > 0 {
       let width = area.width * seconds / total
       context.fill(
-        Path(CGRect(x: x, y: 0, width: max(1, width - 1), height: area.height)),
+        Path(CGRect(x: x, y: (area.height - height) / 2, width: max(1, width - 1), height: height)),
         with: .color(zoneColor(zone)))
       x += width
     }
@@ -376,11 +385,13 @@ struct GraphicCell: View {
     guard heights.count > 1, let low = heights.min(), let high = heights.max() else { return }
     // Flat ground stays flat: at least 30 m from bottom to top
     let range = max(30, high - low) * 1.15
-    let end: CGFloat = 6
+    let large = area.height > 24
+    let end: CGFloat = large ? 6 : 3
+    let margin: CGFloat = large ? 7 : 3
     let points = heights.enumerated().map { index, height in
       CGPoint(
         x: (area.width - end) * CGFloat(index) / CGFloat(heights.count - 1),
-        y: area.height - 2 - (area.height - 8) * (height - low + range * 0.05) / range)
+        y: area.height - 1 - (area.height - margin) * (height - low + range * 0.05) / range)
     }
     var line = Path()
     line.addLines(points)
@@ -389,7 +400,6 @@ struct GraphicCell: View {
     ground.addLine(to: CGPoint(x: 0, y: area.height))
     ground.closeSubpath()
     context.fill(ground, with: .color(accent.opacity(0.35)))
-    let large = area.height > 24
     context.stroke(
       line, with: .color(accent),
       style: StrokeStyle(lineWidth: large ? 2.5 : 1.5, lineCap: .round, lineJoin: .round))
@@ -449,10 +459,10 @@ struct GraphicCell: View {
       with: .color(accent))
   }
 
-  /// The ground as it rises or falls to the right; 20 % fills the height
+  /// The ground as it rises or falls to the right; 12 % fills the height
   private func slope(_ context: GraphicsContext, _ area: CGSize) {
     let grade = snapshot.grade ?? 0
-    let rise = area.height * min(1, abs(grade) / 0.2)
+    let rise = area.height * min(1, abs(grade) / 0.12)
     var ground = Path()
     if abs(grade) < 0.005 {
       ground.addRect(CGRect(x: 0, y: area.height - 2, width: area.width, height: 2))

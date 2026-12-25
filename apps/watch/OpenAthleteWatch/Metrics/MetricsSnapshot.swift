@@ -158,7 +158,7 @@ extension MetricsSnapshot {
     m.averagePower = 268
     m.normalizedPower = 279
     m.maxPower = 412
-    m.powerZone = 3
+    m.powerZone = 4
     m.cadence = 172
     m.averageCadence = 168
     m.strideLength = 1.21

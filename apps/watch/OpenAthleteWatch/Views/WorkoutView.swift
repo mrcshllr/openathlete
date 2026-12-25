@@ -5,7 +5,15 @@ import WatchKit
 /// first (above), then the data pages, the planned session and the map.
 struct WorkoutView: View {
   @Environment(WorkoutManager.self) private var workout
-  @State private var selection = 1
+  @State private var selection = Self.firstPage
+
+  /// The first data page; the UI tests start on the one they look at
+  private static var firstPage: Int {
+    #if DEBUG
+      if WorkoutManager.isDemo { return max(1, UserDefaults.standard.integer(forKey: "demoPage")) }
+    #endif
+    return 1
+  }
 
   var body: some View {
     let settings = workout.settings
@@ -48,11 +56,17 @@ struct DataPageView: View {
   @Environment(WorkoutManager.self) private var workout
 
   var body: some View {
-    VStack(spacing: 0) {
-      StatusLine()
+    GeometryReader { geometry in
       DataPageGrid(
         page: page, snapshot: workout.snapshot, interval: workout.interval,
-        ngpMinutes: workout.settings.ngpMinutes, coloured: workout.settings.colouredValues ?? false, cornerInset: 14)
+        ngpMinutes: workout.settings.ngpMinutes,
+        coloured: workout.settings.colouredValues ?? false, cornerInset: 14
+      )
+      // Beside the clock, where the system leaves the room free: all of the
+      // page's height goes to the figures
+      .overlay(alignment: .topLeading) {
+        StatusLine().offset(x: 28, y: -(geometry.safeAreaInsets.top * 0.5 + 7))
+      }
     }
     .ignoresSafeArea(edges: .bottom)
     // Variant C: on every page of a planned session, the frame says whether
@@ -96,14 +110,18 @@ struct DataPageGrid: View {
           let inset = isLast && (columns.count > 1 || isGraphic) ? cornerInset : 0
           let bottom = isGraphic && columns.count == 1 ? inset : inset / 3
           let height = unit * weights[rowIndex]
+          let cellSize = CGSize(
+            width: (geometry.size.width - 2 * inset) / CGFloat(columns.count),
+            height: height - bottom)
           HStack(spacing: 0) {
             ForEach(columns, id: \.self) { slot in
               if slot < fields.count {
                 cell(
                   slot: slot, field: fields[slot],
-                  size: CGSize(
-                    width: (geometry.size.width - 2 * inset) / CGFloat(columns.count),
-                    height: height - bottom))
+                  size: cellSize,
+                  // A single field at the bottom keeps clear of the corners
+                  figure: figure(
+                    columns, in: cellSize, margin: isLast && columns.count == 1 ? cornerInset : 0))
               }
             }
           }
@@ -121,7 +139,7 @@ struct DataPageGrid: View {
   }
 
   @ViewBuilder
-  private func cell(slot: Int, field: DataField, size: CGSize) -> some View {
+  private func cell(slot: Int, field: DataField, size: CGSize, figure: CGFloat) -> some View {
     let label = field.label(ngpMinutes: ngpMinutes)
     let value = field.value(snapshot, interval: interval)
     let tint = coloured ? field.tint : .primary
@@ -131,7 +149,7 @@ struct DataPageGrid: View {
           field: field, label: label, value: value, snapshot: snapshot, interval: interval,
           size: size, tint: tint)
       } else {
-        FieldCell(field: field, label: label, value: value, size: size, tint: tint)
+        FieldCell(field: field, label: label, value: value, size: size, tint: tint, rowFigure: figure)
       }
     }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -143,6 +161,15 @@ struct DataPageGrid: View {
     } else {
       content
     }
+  }
+
+  /// The font size of a row's largest figure: the labels of the row then
+  /// stand at one height, whatever the length of the figures
+  private func figure(_ columns: [Int], in size: CGSize, margin: CGFloat) -> CGFloat {
+    let room = CGSize(width: size.width - 2 * margin, height: size.height)
+    return columns.filter { $0 < page.fields.count && !page.fields[$0].isGraphic }
+      .map { FieldCell.valueSize(page.fields[$0].value(snapshot, interval: interval).text, in: room) }
+      .max() ?? 0
   }
 
   /// Three fields stand one above the other; under a graphic as the last,
@@ -183,18 +210,17 @@ private struct StatusLine: View {
   @Environment(WorkoutManager.self) private var workout
 
   var body: some View {
-    HStack {
+    HStack(spacing: 5) {
       Image(systemName: workout.state == .paused ? "pause.fill" : "record.circle")
         .foregroundStyle(workout.state == .paused ? .yellow : .red)
       if workout.state == .paused { Text("Pause").foregroundStyle(.yellow) }
-      Spacer()
       if !workout.gpsReady {
         Image(systemName: "location.slash").foregroundStyle(.orange)
       }
       Text("R\(workout.snapshot.lapNumber)").foregroundStyle(.secondary)
     }
     .font(.system(size: 11, weight: .semibold))
-    .padding(.horizontal, 8)
+    .fixedSize()
     .frame(height: 14)
   }
 }
@@ -207,20 +233,22 @@ struct FieldCell: View {
   let value: FieldValue
   let size: CGSize
   var tint: Color = .primary
+  /// The font size of the row's largest figure
+  var rowFigure: CGFloat?
 
   var body: some View {
     let labelSize = Self.labelSize(size)
-    let valueSize = Self.valueSize(value.text, in: size)
+    let valueSize = min(Self.valueSize(value.text, in: size), rowFigure ?? .infinity)
     VStack(spacing: 0) {
-      HStack(alignment: .firstTextBaseline, spacing: 3) {
-        Text(label).fontWeight(.semibold).foregroundStyle(.white.opacity(0.8))
-        if !value.unit.isEmpty, !field.labelNamesUnit {
-          Text(value.unit).foregroundStyle(.white.opacity(0.6))
-        }
-      }
+      // One text, so that a long name and its unit shrink together
+      (Text(label).fontWeight(.semibold).foregroundColor(.white.opacity(0.8))
+        + Text(value.unit.isEmpty || field.labelNamesUnit ? "" : " \(value.unit)")
+        .foregroundColor(.white.opacity(0.6)))
       .font(.system(size: labelSize))
       .lineLimit(1)
       .minimumScaleFactor(0.7)
+      // Clear of the page dots at the right edge
+      .padding(.horizontal, 5)
       Text(value.text)
         .font(.system(size: valueSize, weight: .semibold, design: .rounded))
         .monospacedDigit()
@@ -229,6 +257,7 @@ struct FieldCell: View {
         .minimumScaleFactor(0.5)
         // Digits have no descenders: the line's empty rim goes to the figure
         .padding(.vertical, -valueSize * Self.rim)
+        .frame(height: max(rowFigure ?? 0, valueSize) * (1.2 - 2 * Self.rim))
     }
     .padding(.horizontal, Self.margin)
   }
