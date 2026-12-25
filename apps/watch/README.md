@@ -16,10 +16,13 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   lange drücken. Die Auswahl ist nach Rubriken gruppiert (Zeit, Distanz, Pace,
   Geschwindigkeit, Höhe, Puls, Leistung, Kadenz & Laufstil, Runde, Intervall, Sonstiges).
   Ein Feld, das zu mehreren Rubriken passt (VAM etwa zu Höhe und Geschwindigkeit), steht
-  in jeder davon.
+  in jeder davon. Die Ziffern werden so groß gezeichnet, wie es die Zahl der Felder zulässt;
+  bei 5 und 7 Feldern steht das einzelne Feld groß unten in der Mitte.
+- **Bezeichnungen:** Ø steht an jedem Durchschnitt, auch an den gewichteten (NGP Ø, NP Ø).
+  Ohne Zusatz ist es der aktuelle Wert, „R-“ ist die laufende Runde, „LR-“ die letzte.
 - **NGP:** ein Begriff mit verschiedenen Fenstern. Für die steigungsbereinigte Pace gibt
   es NGP aktuell (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
-  wählbar), je Runde, für die letzte Runde und gesamt. Gerechnet wird überall gleich: der
+  wählbar), je Runde, für die letzte Runde und über das ganze Training (NGP Ø). Gerechnet wird überall gleich: der
   Energiebedarf am Hang nach Minetti (2002), dann 30 Sekunden geglättet und in der vierten
   Potenz gemittelt wie bei TrainingPeaks.
 - **Pace, die nicht springt:** Pace, Geschwindigkeit und NGP kommen aus der
@@ -94,6 +97,6 @@ xcodebuild -project apps/watch/OpenAthleteWatch.xcodeproj -scheme OpenAthleteWat
 ```
 
 Bei jeder Änderung unter `apps/watch` baut GitHub die App und prüft im Simulator die
-Pace-Rechnung und das Blättern mit der Digital Crown (`.github/workflows/watch.yml`). Das
+Pace-Rechnung, die Datenseiten und das Blättern mit der Digital Crown (`.github/workflows/watch.yml`). Das
 Testprojekt dafür entsteht aus `apps/watch/Tests/project.yml`; das Xcode-Projekt oben
 bleibt davon unberührt.

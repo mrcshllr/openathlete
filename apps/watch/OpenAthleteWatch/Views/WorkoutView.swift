@@ -52,7 +52,7 @@ struct DataPageView: View {
       StatusLine()
       DataPageGrid(
         page: page, snapshot: workout.snapshot, interval: workout.interval,
-        ngpMinutes: workout.settings.ngpMinutes)
+        ngpMinutes: workout.settings.ngpMinutes, cornerInset: 14)
     }
     .ignoresSafeArea(edges: .bottom)
     // Variant C: on every page of a planned session, the frame says whether
@@ -77,27 +77,38 @@ struct DataPageGrid: View {
   let snapshot: MetricsSnapshot
   let interval: IntervalStatus?
   let ngpMinutes: Int
+  /// Room the display's round corners take from the outer sides of a last
+  /// row of two; a single last field sits between them
+  var cornerInset: CGFloat = 0
   var onLongPress: ((Int) -> Void)? = nil
 
   var body: some View {
     let fields = page.fields
     GeometryReader { geometry in
       let rows = Self.rows(page.layout)
-      // A wide first row (5 and 7 fields) gets more height than the others
-      let weights = rows.map { $0.count == 1 && rows.count > 3 ? 1.4 : 1.0 }
-      let unit = geometry.size.height / CGFloat(weights.reduce(0, +))
+      let weights = Self.weights(rows)
+      let unit = geometry.size.height / weights.reduce(0, +)
       VStack(spacing: 0) {
         ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, columns in
+          let isLast = rowIndex == rows.count - 1
+          let inset = isLast && columns.count > 1 ? cornerInset : 0
+          let height = unit * weights[rowIndex]
           HStack(spacing: 0) {
             ForEach(columns, id: \.self) { slot in
               if slot < fields.count {
-                cell(slot: slot, field: fields[slot], columns: columns.count, rows: rows.count)
+                cell(
+                  slot: slot, field: fields[slot],
+                  size: CGSize(
+                    width: geometry.size.width / CGFloat(columns.count) - inset,
+                    height: height - inset / 3))
               }
             }
           }
-          .frame(height: unit * CGFloat(weights[rowIndex]))
+          .padding(.horizontal, inset)
+          .padding(.bottom, inset / 3)
+          .frame(height: height)
           .overlay(alignment: .bottom) {
-            if rowIndex < rows.count - 1 {
+            if !isLast {
               Rectangle().fill(.white.opacity(0.15)).frame(height: 0.5)
             }
           }
@@ -107,11 +118,11 @@ struct DataPageGrid: View {
   }
 
   @ViewBuilder
-  private func cell(slot: Int, field: DataField, columns: Int, rows: Int) -> some View {
+  private func cell(slot: Int, field: DataField, size: CGSize) -> some View {
     let content = FieldCell(
       field: field, label: field.label(ngpMinutes: ngpMinutes),
       value: field.value(snapshot, interval: interval),
-      size: Self.size(columns: columns, rows: rows))
+      size: size)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .contentShape(Rectangle())
     if let onLongPress {
@@ -128,21 +139,17 @@ struct DataPageGrid: View {
     switch layout {
     case .three: return [[0], [1], [2]]
     case .four: return [[0, 1], [2, 3]]
-    case .five: return [[0], [1, 2], [3, 4]]
+    case .five: return [[0, 1], [2, 3], [4]]
     case .six: return [[0, 1], [2, 3], [4, 5]]
-    case .seven: return [[0], [1, 2], [3, 4], [5, 6]]
+    case .seven: return [[0, 1], [2, 3], [4, 5], [6]]
     case .eight: return [[0, 1], [2, 3], [4, 5], [6, 7]]
     }
   }
 
-  static func size(columns: Int, rows: Int) -> FieldCell.Size {
-    switch (columns, rows) {
-    case (1, ...3): return .large
-    case (1, _): return .medium
-    case (_, ...2): return .medium
-    case (_, 3): return .small
-    default: return .tiny
-    }
+  /// The single field under rows of two (5 and 7 fields) is the page's
+  /// large one: it has the width for it, and gets the height
+  static func weights(_ rows: [[Int]]) -> [CGFloat] {
+    rows.map { $0.count == 1 && (rows.first?.count ?? 1) > 1 ? 1.3 : 1 }
   }
 }
 
@@ -167,63 +174,53 @@ private struct StatusLine: View {
   }
 }
 
+/// One figure, as large as its cell allows. The unit stands beside the label,
+/// so the value has the whole width.
 struct FieldCell: View {
-  enum Size { case huge, large, medium, small, tiny }
-
   let field: DataField
   let label: String
   let value: FieldValue
-  let size: Size
+  let size: CGSize
 
   var body: some View {
+    let labelSize = Self.labelSize(size)
+    let valueSize = Self.valueSize(value.text, in: size)
     VStack(spacing: 0) {
-      Text(label)
-        .font(.system(size: labelSize, weight: .semibold))
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-      HStack(alignment: .firstTextBaseline, spacing: 2) {
-        Text(value.text)
-          .font(.system(size: valueSize, weight: .semibold, design: .rounded))
-          .monospacedDigit()
-          .foregroundStyle(color)
-          .lineLimit(1)
-          .minimumScaleFactor(0.5)
-        if !value.unit.isEmpty, size != .tiny {
-          Text(value.unit)
-            .font(.system(size: labelSize))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
+      HStack(alignment: .firstTextBaseline, spacing: 3) {
+        Text(label).fontWeight(.semibold).foregroundStyle(.white.opacity(0.8))
+        if !value.unit.isEmpty, !field.labelNamesUnit {
+          Text(value.unit).foregroundStyle(.white.opacity(0.6))
         }
       }
+      .font(.system(size: labelSize))
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+      Text(value.text)
+        .font(.system(size: valueSize, weight: .semibold, design: .rounded))
+        .monospacedDigit()
+        .foregroundStyle(statusColor(value.status))
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        // Digits have no descenders: the line's empty rim goes to the figure
+        .padding(.vertical, -valueSize * Self.rim)
     }
-    .padding(.horizontal, 2)
+    .padding(.horizontal, Self.margin)
   }
 
-  private var color: Color {
-    switch value.status {
-    case .below: return .blue
-    case .above: return .red
-    case .inRange: return .green
-    case nil: return .primary
-    }
+  private static let margin: CGFloat = 3
+  /// The part of the font size above and below the digits given back
+  private static let rim: CGFloat = 0.13
+
+  static func labelSize(_ cell: CGSize) -> CGFloat {
+    min(16, max(11, cell.height * 0.2))
   }
 
-  private var valueSize: CGFloat {
-    switch size {
-    case .huge: return 64
-    case .large: return 44
-    case .medium: return 32
-    case .small: return 26
-    case .tiny: return 21
-    }
-  }
-
-  private var labelSize: CGFloat {
-    switch size {
-    case .huge, .large: return 13
-    case .medium: return 11
-    case .small, .tiny: return 10
-    }
+  /// The largest font whose figure fits the cell, by height and by width
+  static func valueSize(_ text: String, in cell: CGSize) -> CGFloat {
+    let height = (cell.height - labelSize(cell) * 1.2 - 3) / (1.2 - 2 * rim)
+    // Widths in parts of the font size, a little over the font's own
+    let width = text.reduce(CGFloat(0)) { $0 + (":.,".contains($1) ? 0.3 : 0.64) }
+    return max(12, min(height, (cell.width - 2 * margin) / max(width, 1.2)))
   }
 }
 
@@ -478,7 +475,7 @@ struct SummaryView: View {
         if summary.sport.showsPace {
           row("Pace Ø", "\(Format.pace(summary.averageSpeed)) /km")
           if summary.sport.kind == .run {
-            row("NGP", "\(Format.pace(summary.normalizedGradedSpeed)) /km")
+            row("NGP Ø", "\(Format.pace(summary.normalizedGradedSpeed)) /km")
           }
         } else {
           row("Geschw. Ø", "\(Format.speed(summary.averageSpeed)) km/h")

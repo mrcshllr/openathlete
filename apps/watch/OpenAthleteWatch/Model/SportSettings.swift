@@ -28,6 +28,13 @@ struct DataPage: Codable, Identifiable, Hashable {
     }
     while fields.count < layout.rawValue { fields.append(.time) }
   }
+
+  /// Pages saved while 5 and 7 fields had their single field on top: it was
+  /// the first of the list and is now the last, so it stays the single one
+  mutating func moveSingleFieldLast() {
+    guard layout == .five || layout == .seven, fields.count == layout.rawValue else { return }
+    fields.append(fields.removeFirst())
+  }
 }
 
 /// Vibrations when a value leaves a range, outside planned sessions too
@@ -107,21 +114,39 @@ final class SettingsStore {
   static let shared = SettingsStore()
 
   private(set) var settings: [Sport: SportSettings] = [:]
-  private let key = "sportSettings.v1"
+  private let defaults: UserDefaults
+  private let key = "sportSettings.v2"
+  /// Up to here the single field of 5 and 7 was the first of its page
+  private let singleFirstKey = "sportSettings.v1"
 
-  init() {
-    if let data = UserDefaults.standard.data(forKey: key),
-      let stored = try? JSONDecoder().decode([String: SportSettings].self, from: data)
-    {
-      for (raw, value) in stored {
-        if let sport = Sport(rawValue: raw) { settings[sport] = value }
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+    if let stored = read(key) {
+      settings = stored
+    } else if var stored = read(singleFirstKey) {
+      for sport in stored.keys {
+        for index in stored[sport]!.pages.indices {
+          stored[sport]!.pages[index].moveSingleFieldLast()
+        }
       }
+      settings = stored
+      save()
     }
     // The defaults are built once here, not on each read: every build gives
     // its pages new ids, and the page editor finds its page by id
     for sport in Sport.allCases where settings[sport] == nil {
       settings[sport] = .defaults(for: sport)
     }
+  }
+
+  private func read(_ key: String) -> [Sport: SportSettings]? {
+    guard let data = defaults.data(forKey: key),
+      let stored = try? JSONDecoder().decode([String: SportSettings].self, from: data)
+    else { return nil }
+    return Dictionary(
+      uniqueKeysWithValues: stored.compactMap { raw, value in
+        Sport(rawValue: raw).map { ($0, value) }
+      })
   }
 
   func settings(for sport: Sport) -> SportSettings {
@@ -148,7 +173,7 @@ final class SettingsStore {
   private func save() {
     let stored = Dictionary(uniqueKeysWithValues: settings.map { ($0.key.rawValue, $0.value) })
     if let data = try? JSONEncoder().encode(stored) {
-      UserDefaults.standard.set(data, forKey: key)
+      defaults.set(data, forKey: key)
     }
   }
 }

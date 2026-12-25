@@ -509,7 +509,21 @@ final class WorkoutManager: NSObject {
 
     func startDemo() {
       settings = .defaults(for: .running)
+      if ProcessInfo.processInfo.arguments.contains("-demoLayouts") {
+        // One page of each layout, with the longest figures among them
+        let fields: [DataField] = [
+          .pace, .heartRate, .distance, .lapPace, .normalizedGradedPaceRolling, .ascent,
+          .lastLapNormalizedGradedPace, .time,
+        ]
+        settings.pages = PageLayout.allCases.map { layout in
+          DataPage(Array(fields.prefix(layout.rawValue - 1)) + [.elapsedTime])
+        }
+      }
       snapshot = .preview
+      if ProcessInfo.processInfo.arguments.contains("-demoLayouts") {
+        snapshot.elapsedTime = 4365
+        snapshot.distance = 12_340
+      }
       gpsAccuracy = 5
       route = (0..<60).map {
         WebMercator.world(

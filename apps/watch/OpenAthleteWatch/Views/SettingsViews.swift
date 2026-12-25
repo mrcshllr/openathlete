@@ -50,7 +50,7 @@ struct SportSettingsView: View {
         }
       }
 
-      Section("NGP gleitend") {
+      Section("NGP Ø gleitend") {
         Picker(
           "Fenster",
           selection: Binding(
@@ -138,7 +138,7 @@ struct PageEditorView: View {
             page: page, snapshot: .preview, interval: nil, ngpMinutes: settings.ngpMinutes,
             onLongPress: { slot in editingSlot = slot }
           )
-          .frame(height: 150)
+          .frame(height: 170)
           .background(.black)
           .clipShape(RoundedRectangle(cornerRadius: 8))
 
@@ -192,7 +192,7 @@ struct FieldPickerView: View {
               dismiss()
             } label: {
               HStack {
-                Text(field == .normalizedGradedPaceRolling ? "NGP gleitend (\(ngpMinutes) min)" : field.title)
+                Text(field == .normalizedGradedPaceRolling ? "NGP Ø \(ngpMinutes) min" : field.title)
                 Spacer()
                 if field == selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
               }

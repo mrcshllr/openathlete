@@ -79,6 +79,10 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     }
   }
 
+  // One name for one meaning, in the picker and on the watch face: every
+  // average carries Ø, the weighted ones (NGP, NP) included; the live value
+  // has the bare name; R- is the current lap, LR- the last one.
+
   /// The name in the field picker
   var title: String {
     switch self {
@@ -92,18 +96,18 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .averageSpeed: return "Geschwindigkeit Ø"
     case .maxSpeed: return "Geschwindigkeit max"
     case .gradeAdjustedPace: return "NGP aktuell"
-    case .normalizedGradedPace: return "NGP gesamt"
-    case .normalizedGradedPaceRolling: return "NGP gleitend"
-    case .lastLapNormalizedGradedPace: return "Letzte Runde NGP"
+    case .normalizedGradedPace: return "NGP Ø"
+    case .normalizedGradedPaceRolling: return "NGP Ø gleitend"
+    case .lastLapNormalizedGradedPace: return "Letzte Runde NGP Ø"
     case .heartRate: return "Puls"
     case .averageHeartRate: return "Puls Ø"
     case .maxHeartRate: return "Puls max"
     case .heartRateZone: return "Pulszone"
     case .heartRatePercentMax: return "Puls % max"
     case .power: return "Leistung"
-    case .power3s: return "Leistung 3 s"
+    case .power3s: return "Leistung Ø 3 s"
     case .averagePower: return "Leistung Ø"
-    case .normalizedPower: return "NP"
+    case .normalizedPower: return "NP Ø"
     case .maxPower: return "Leistung max"
     case .powerZone: return "Leistungszone"
     case .cadence: return "Kadenz"
@@ -115,22 +119,22 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .ascent: return "Aufstieg"
     case .descent: return "Abstieg"
     case .grade: return "Steigung"
-    case .verticalSpeed: return "VAM (Steiggeschw.)"
-    case .averageAscentSpeed: return "VAM Ø bergauf"
+    case .verticalSpeed: return "VAM"
+    case .averageAscentSpeed: return "VAM Ø"
     case .calories: return "Kalorien"
     case .lapNumber: return "Runde Nr."
-    case .lapTime: return "Rundenzeit"
-    case .lapDistance: return "Rundendistanz"
-    case .lapPace: return "Runde Pace"
-    case .lapSpeed: return "Runde Geschw."
+    case .lapTime: return "Runde Zeit"
+    case .lapDistance: return "Runde Distanz"
+    case .lapPace: return "Runde Pace Ø"
+    case .lapSpeed: return "Runde Geschw. Ø"
     case .lapHeartRate: return "Runde Puls Ø"
     case .lapPower: return "Runde Leistung Ø"
-    case .lapNormalizedGradedPace: return "Runde NGP"
+    case .lapNormalizedGradedPace: return "Runde NGP Ø"
     case .lapAscent: return "Runde Aufstieg"
-    case .lapAscentSpeed: return "Runde VAM"
+    case .lapAscentSpeed: return "Runde VAM Ø"
     case .lastLapTime: return "Letzte Runde Zeit"
-    case .lastLapPace: return "Letzte Runde Pace"
-    case .lastLapSpeed: return "Letzte Runde Geschw."
+    case .lastLapPace: return "Letzte Runde Pace Ø"
+    case .lastLapSpeed: return "Letzte Runde Geschw. Ø"
     case .stepRemaining: return "Schritt verbleibend"
     case .stepTarget: return "Schritt Ziel"
     }
@@ -140,54 +144,54 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
   var label: String {
     switch self {
     case .time: return "ZEIT"
-    case .elapsedTime: return "GESAMT"
+    case .elapsedTime: return "GESAMTZEIT"
     case .clock: return "UHR"
-    case .distance: return "DIST"
+    case .distance: return "DISTANZ"
     case .pace: return "PACE"
     case .averagePace: return "PACE Ø"
     case .speed: return "KM/H"
     case .averageSpeed: return "KM/H Ø"
     case .maxSpeed: return "KM/H MAX"
     case .gradeAdjustedPace: return "NGP"
-    case .normalizedGradedPace: return "NGP Σ"
-    case .normalizedGradedPaceRolling: return "NGP ~"
-    case .lastLapNormalizedGradedPace: return "LR-NGP"
+    case .normalizedGradedPace: return "NGP Ø"
+    case .normalizedGradedPaceRolling: return "NGP Ø ~"
+    case .lastLapNormalizedGradedPace: return "LR-NGP Ø"
     case .heartRate: return "PULS"
     case .averageHeartRate: return "PULS Ø"
     case .maxHeartRate: return "PULS MAX"
-    case .heartRateZone: return "HF-ZONE"
-    case .heartRatePercentMax: return "% HFMAX"
+    case .heartRateZone: return "PULSZONE"
+    case .heartRatePercentMax: return "PULS % MAX"
     case .power: return "WATT"
-    case .power3s: return "WATT 3S"
+    case .power3s: return "WATT Ø 3S"
     case .averagePower: return "WATT Ø"
-    case .normalizedPower: return "NP"
+    case .normalizedPower: return "NP Ø"
     case .maxPower: return "WATT MAX"
-    case .powerZone: return "W-ZONE"
+    case .powerZone: return "WATTZONE"
     case .cadence: return "KADENZ"
     case .averageCadence: return "KADENZ Ø"
-    case .strideLength: return "SCHRITT"
+    case .strideLength: return "SCHRITTLÄNGE"
     case .groundContactTime: return "BODENK."
     case .verticalOscillation: return "VERT. OSZ."
     case .altitude: return "HÖHE"
-    case .ascent: return "AUF"
-    case .descent: return "AB"
+    case .ascent: return "AUFSTIEG"
+    case .descent: return "ABSTIEG"
     case .grade: return "STEIGUNG"
     case .verticalSpeed: return "VAM"
     case .averageAscentSpeed: return "VAM Ø"
     case .calories: return "KCAL"
     case .lapNumber: return "RUNDE"
     case .lapTime: return "R-ZEIT"
-    case .lapDistance: return "R-DIST"
-    case .lapPace: return "R-PACE"
-    case .lapSpeed: return "R-KM/H"
-    case .lapHeartRate: return "R-PULS"
-    case .lapPower: return "R-WATT"
-    case .lapNormalizedGradedPace: return "R-NGP"
-    case .lapAscent: return "R-AUF"
-    case .lapAscentSpeed: return "R-VAM"
+    case .lapDistance: return "R-DISTANZ"
+    case .lapPace: return "R-PACE Ø"
+    case .lapSpeed: return "R-KM/H Ø"
+    case .lapHeartRate: return "R-PULS Ø"
+    case .lapPower: return "R-WATT Ø"
+    case .lapNormalizedGradedPace: return "R-NGP Ø"
+    case .lapAscent: return "R-AUFSTIEG"
+    case .lapAscentSpeed: return "R-VAM Ø"
     case .lastLapTime: return "LR-ZEIT"
-    case .lastLapPace: return "LR-PACE"
-    case .lastLapSpeed: return "LR-KM/H"
+    case .lastLapPace: return "LR-PACE Ø"
+    case .lastLapSpeed: return "LR-KM/H Ø"
     case .stepRemaining: return "REST"
     case .stepTarget: return "ZIEL"
     }
@@ -195,7 +199,18 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
 
   /// The label on the watch face, with the rolling NGP's window
   func label(ngpMinutes: Int) -> String {
-    self == .normalizedGradedPaceRolling ? "NGP \(ngpMinutes)′" : label
+    self == .normalizedGradedPaceRolling ? "NGP Ø \(ngpMinutes)′" : label
+  }
+
+  /// Whether the label already says the unit ("KM/H", "WATT Ø")
+  var labelNamesUnit: Bool {
+    switch self {
+    case .speed, .averageSpeed, .maxSpeed, .lapSpeed, .lastLapSpeed,
+      .power, .power3s, .averagePower, .maxPower, .lapPower,
+      .heartRatePercentMax, .calories:
+      return true
+    default: return false
+    }
   }
 
   /// The fields of a category, in the picker's order
