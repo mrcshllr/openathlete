@@ -161,8 +161,13 @@ final class WorkoutManager: NSObject {
     do {
       let session = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
       let builder = session.associatedWorkoutBuilder()
-      builder.dataSource = HKLiveWorkoutDataSource(
+      let source = HKLiveWorkoutDataSource(
         healthStore: healthStore, workoutConfiguration: configuration)
+      // The cadence needs the steps, which not every workout collects by itself
+      if sport.kind != .bike {
+        source.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
+      }
+      builder.dataSource = source
       session.delegate = self
       builder.delegate = self
       self.session = session

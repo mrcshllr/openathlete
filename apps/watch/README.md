@@ -35,7 +35,7 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **NGP:** ein Begriff mit verschiedenen Fenstern. Für die steigungsbereinigte Pace gibt
   es NGP aktuell (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
   wählbar), je Runde, für die letzte Runde und über das ganze Training (NGP Ø). Gerechnet wird überall gleich: der
-  Energiebedarf am Hang nach Minetti (2002), dann 30 Sekunden geglättet und in der vierten
+  Energiebedarf am Hang nach Minetti (2002, bis 30 % Steigung wie auf dem Server), dann 30 Sekunden geglättet und in der vierten
   Potenz gemittelt wie bei TrainingPeaks.
 - **Pace, die nicht springt:** Pace, Geschwindigkeit und NGP kommen aus der
   Geschwindigkeit, die das GPS selbst misst, nicht aus der Distanz (Apple Health liefert
@@ -66,7 +66,12 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   schwankt um mehrere Meter und bestimmt deshalb nur das Niveau. Aufstieg und Abstieg zählen
   auf dem Barometer, über 10 Sekunden gemittelt; die Richtung wechselt erst nach 3 m
   (`Metrics/Climb.swift`). Die gespeicherte GPS-Spur trägt dieselbe Höhe, also zählt
-  OpenAthlete die Höhenmeter daraus.
+  OpenAthlete die Höhenmeter daraus. Die Steigrate ist die Ausgleichsgerade über 30 Sekunden,
+  VAM Ø ihr Mittel über die Zeit, in der es mit mehr als 200 m/h bergauf geht.
+- **Kadenz:** Schritte (beide Füße) pro Minute. Apple Health liefert die Schritte in Schüben;
+  gerechnet wird deshalb über mindestens 15 Sekunden von einem Schub zum anderen.
+- **Sensorausfall:** Kommt 30 Sekunden kein Puls oder 15 Sekunden keine Leistung, zeigt das
+  Feld nichts mehr an, statt den letzten Wert stehen zu lassen.
 
 ### Karte
 

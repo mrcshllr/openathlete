@@ -179,4 +179,70 @@ final class MetricsEngineTests: XCTestCase {
     }
     XCTAssertEqual(engine.snapshot.ascent, 0, accuracy: 0.1)
   }
+
+  // MARK: - The other figures
+
+  /// Apple Health adds the steps every few seconds, not one by one
+  func testCadenceDoesNotFollowTheBursts() {
+    let engine = MetricsEngine(sport: .running, profile: nil)
+    var nextBurst = 3
+    for t in 1...600 {
+      if t == nextBurst {
+        engine.setSteps((Double(t) * 170 / 60).rounded())
+        nextBurst += Int.random(in: 2...7, using: &noise)
+      }
+      engine.tick(
+        now: start.addingTimeInterval(Double(t)), activeTime: Double(t), elapsedTime: Double(t),
+        isActive: true)
+      if t > 60 { XCTAssertEqual(engine.snapshot.cadence ?? 0, 170, accuracy: 6) }
+    }
+    XCTAssertEqual(engine.snapshot.averageCadence ?? 0, 170, accuracy: 3)
+  }
+
+  func testSilentSensorsShowNothing() {
+    let engine = MetricsEngine(sport: .roadBike, profile: nil)
+    for t in 1...100 {
+      if t <= 50 {
+        engine.addHeartRate(150)
+        engine.addPower(200)
+        engine.addCyclingCadence(90)
+      }
+      engine.tick(
+        now: start.addingTimeInterval(Double(t)), activeTime: Double(t), elapsedTime: Double(t),
+        isActive: true)
+      if t == 60 { XCTAssertEqual(engine.snapshot.power, 200) }
+    }
+    XCTAssertNil(engine.snapshot.heartRate)
+    XCTAssertNil(engine.snapshot.power)
+    XCTAssertNil(engine.snapshot.cadence)
+    XCTAssertEqual(engine.snapshot.averageHeartRate, 150)
+  }
+
+  func testRateOfAscentIsThatOfTheClimbs() {
+    // 10 minutes flat, 20 minutes at 720 m/h, 10 minutes flat
+    let m = climb(2400) { t in Double(min(max(t - 600, 0), 1200)) * 0.2 }
+    XCTAssertEqual(m.averageAscentSpeed ?? 0, 720, accuracy: 40)
+    XCTAssertEqual(m.verticalSpeed ?? 1000, 0, accuracy: 100)
+  }
+
+  /// A ski tour at 3 km/h, with fixes that waver by a meter or two
+  func testWaveringFixesDoNotMakeTheWayLonger() {
+    let engine = MetricsEngine(sport: .skiTouring, profile: nil)
+    var east = 0.0
+    var north = 0.0
+    for t in 1...1800 {
+      east = 0.8 * east + Double.random(in: -1...1, using: &noise)
+      north = 0.8 * north + Double.random(in: -1...1, using: &noise)
+      let now = start.addingTimeInterval(Double(t))
+      engine.addLocation(
+        CLLocation(
+          coordinate: CLLocationCoordinate2D(
+            latitude: 47 + (Double(t) * 0.83 + north) / 111_320, longitude: 11 + east / 75_900),
+          altitude: 700, horizontalAccuracy: 5, verticalAccuracy: 5, course: 0,
+          courseAccuracy: 5, speed: 0.83, speedAccuracy: 0.4, timestamp: now),
+        counting: true)
+      engine.tick(now: now, activeTime: Double(t), elapsedTime: Double(t), isActive: true)
+    }
+    XCTAssertEqual(engine.snapshot.distance, 1494, accuracy: 120)
+  }
 }
