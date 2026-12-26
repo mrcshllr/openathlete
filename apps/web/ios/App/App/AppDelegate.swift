@@ -13,11 +13,30 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    FirebaseApp.configure()
+    configureFirebase()
     UNUserNotificationCenter.current().delegate = self
     Messaging.messaging().delegate = self
 
     return true
+  }
+
+  /// Firebase raises an exception, so the app never gets past a black screen,
+  /// when the API key does not look like one. Builds without a Firebase
+  /// project carry the placeholder file (fastlane/ci): they get a well-formed
+  /// key that opens nothing, and only push and Google sign-in stay off.
+  /// Skipping the configuration is no way out: the Firebase sign-in plugin
+  /// configures it by itself when nobody did.
+  private func configureFirebase() {
+    guard let options = FirebaseOptions.defaultOptions() else {
+      FirebaseApp.configure()
+      return
+    }
+    let key = options.apiKey ?? ""
+    if key.range(of: "^A[A-Za-z0-9_-]{38}$", options: .regularExpression) == nil {
+      print("GoogleService-Info.plist is a placeholder: push notifications are off")
+      options.apiKey = "A" + String(repeating: "0", count: 38)
+    }
+    FirebaseApp.configure(options: options)
   }
 
   func application(
