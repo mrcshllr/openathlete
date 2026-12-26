@@ -32,6 +32,14 @@ struct MapPageView: View {
 
   /// The part of the display's height under the map
   private static let valuesShare: CGFloat = 0.36
+  /// How long the scale stays after a turn of the crown; the UI tests wait
+  /// for a still display before they look, so it stays longer for them
+  private static var scaleTime: Duration {
+    #if DEBUG
+      if WorkoutManager.isDemo { return .seconds(10) }
+    #endif
+    return .seconds(2)
+  }
   /// The lowest part of it, for the page dots
   private static let dotsHeight: CGFloat = 12
 
@@ -59,7 +67,7 @@ struct MapPageView: View {
     .task(id: zoom.turns) {
       guard zoom.turns > 0 else { return }
       showsScale = true
-      do { try await Task.sleep(for: .seconds(2)) } catch { return }
+      do { try await Task.sleep(for: Self.scaleTime) } catch { return }
       showsScale = false
     }
     .onDisappear { showsScale = false }

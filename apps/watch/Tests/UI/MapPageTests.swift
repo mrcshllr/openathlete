@@ -23,8 +23,9 @@ final class MapPageTests: XCTestCase {
     keep("2 Karte")
 
     turn("the map smaller", by: -0.5) { self.map.value as? String != "Zoomstufe 5 von 5" }
-    // At once: the scale shows for two seconds
-    XCUIDevice.shared.rotateDigitalCrown(delta: -0.5)
+    let level = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH 'Zoomstufe'")).firstMatch
+    XCTAssertTrue(level.waitForExistence(timeout: 5), "Zooming did not show the scale")
     keep("3 Karte gezoomt")
     XCTAssertTrue(page(200).exists, "The crown left the map instead of zooming it")
     turn("the map larger", by: 0.5) { self.map.value as? String == "Zoomstufe 5 von 5" }
