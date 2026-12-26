@@ -11,6 +11,25 @@ final class DataPageLayoutTests: XCTestCase {
     picture(pages: 9, argument: "-demoGraphics", name: "Grafik")
   }
 
+  /// The map keeps its size under 1 to 6 values
+  func testMapValues() {
+    let app = XCUIApplication()
+    var heights: Set<Int> = []
+    for count in 1...6 {
+      app.launchArguments = ["-demoRecording", "-demoPage", "200", "-demoMapFields", "\(count)"]
+      app.launch()
+      let map = app.buttons["Karte verschieben"]
+      XCTAssertTrue(map.waitForExistence(timeout: 60), "\(count)")
+      heights.insert(Int(map.frame.height.rounded()))
+      sleep(4)
+      let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      shot.name = "Karte mit \(count)"
+      shot.lifetime = .keepAlways
+      add(shot)
+    }
+    XCTAssertEqual(heights.count, 1, "\(heights)")
+  }
+
   /// Started on each page: turning the crown through them all is slow, and
   /// MapPageTests already covers it
   private func picture(pages: Int, argument: String, name: String) {

@@ -119,6 +119,12 @@ export const isGraphicWatchField = (field: string): boolean =>
 
 export const WATCH_MAX_PAGES = 5;
 export const WATCH_MAX_FIELDS = 8;
+/** Values under the map, which keeps its size: more of them are smaller */
+export const WATCH_MAX_MAP_FIELDS = 6;
+export const WATCH_DEFAULT_MAP_FIELDS: readonly WatchField[] = [
+  'distance',
+  'ascent',
+];
 /** Minutes the rolling NGP can average over */
 export const WATCH_NGP_WINDOWS = [3, 5, 10] as const;
 /** Meters of the automatic lap; null is off */
@@ -133,24 +139,27 @@ export const WATCH_AUTO_LAPS = [
   10000,
 ] as const;
 
+/** Any name passes: a watch newer than the server may know fields it does not */
+const watchFieldNameSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
+
 export const watchSportSettingsSchema = z.object({
   pages: z
     .array(
       z.object({
-        /**
-         * As many as the page shows, in reading order. Any name passes: a
-         * watch newer than the server may know fields it does not.
-         */
-        fields: z
-          .array(z.string().regex(/^[A-Za-z0-9]{1,40}$/))
-          .min(1)
-          .max(WATCH_MAX_FIELDS),
+        /** As many as the page shows, in reading order */
+        fields: z.array(watchFieldNameSchema).min(1).max(WATCH_MAX_FIELDS),
       }),
     )
     .min(1)
     .max(WATCH_MAX_PAGES),
   autoLapMeters: z.number().min(50).max(100_000).nullable(),
   showMap: z.boolean(),
+  /** The values under the map; left out by a watch app older than them */
+  mapFields: z
+    .array(watchFieldNameSchema)
+    .min(1)
+    .max(WATCH_MAX_MAP_FIELDS)
+    .optional(),
   /** Vibrate at each step of a planned session and when off its target */
   intervalAlerts: z.boolean(),
   ngpWindow: z.number().int().min(1).max(60),
@@ -272,6 +281,7 @@ export function defaultWatchSportSettings(
     pages: DEFAULT_PAGES[kind].map((fields) => ({ fields: [...fields] })),
     autoLapMeters: kind === 'bike' ? 5000 : sport === 'running' ? 1000 : null,
     showMap: true,
+    mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalAlerts: true,
     ngpWindow: 5,
     colouredValues: false,
@@ -296,6 +306,14 @@ export function watchPageRows(fields: string[]): number[][] {
     rows.push(index + 1 < count ? [index, index + 1] : [index]);
   }
   return rows;
+}
+
+/** Which values under the map share a row: one row or two, never more */
+export function watchMapRows(fields: string[]): number[][] {
+  const count = fields.length;
+  const first = count > 4 ? 3 : 2;
+  const slots = fields.map((_, index) => index);
+  return count > first ? [slots.slice(0, first), slots.slice(first)] : [slots];
 }
 
 /** The page with that many fields: the last ones go, or the time fills up */

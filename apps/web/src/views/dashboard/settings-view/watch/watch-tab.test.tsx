@@ -151,6 +151,27 @@ describe('Apple Watch settings', () => {
     ).toBe('true');
   });
 
+  it('sets the values under the map, without the graphic fields', async () => {
+    // Saved by a watch app that had none yet
+    const { mapFields: _, ...older } = running;
+    api.getSettings.mockResolvedValue({ sports: [entry(older)] });
+    await render();
+    expect(element.querySelectorAll('[data-watch-map-slot]')).toHaveLength(2);
+    await click(element.querySelector('[data-watch-map-slot="1"]'));
+    expect(document.querySelector('[data-watch-graphic]')).toBeNull();
+    await click(
+      [...document.querySelectorAll('[cmdk-item]')].find((item) =>
+        item.textContent?.includes('watch_field_calories'),
+      ),
+    );
+    expect(api.saveSettings.mock.lastCall![0].settings).toEqual({
+      ...running,
+      mapFields: ['distance', 'calories'],
+    });
+    await click(element.querySelector('#watch-map'));
+    expect(element.querySelector('[data-watch-map-slot]')).toBeNull();
+  });
+
   it('adds and removes a page', async () => {
     await render();
     await click(button('watch_page_add'));

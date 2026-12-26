@@ -5191,6 +5191,8 @@
   "watch_coloured": "Kolorowe wartości",
   "watch_coloured_description": "Każda wielkość we własnym kolorze.",
   "watch_map_description": "Strona z mapą i twoim śladem.",
+  "watch_map_show": "Pokaż mapę",
+  "watch_map_hint": "Mapa zachowuje swój rozmiar; im więcej wartości wybierzesz, tym będą mniejsze. Dotknij wartości, aby ją zmienić.",
   "watch_interval_alerts": "Alerty interwałów",
   "watch_interval_alerts_description": "Wibruje przy każdym kroku zaplanowanej sesji i po wyjściu poza cel.",
   "watch_alarms": "Alarmy",

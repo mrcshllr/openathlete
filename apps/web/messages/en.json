@@ -5191,6 +5191,8 @@
   "watch_coloured": "Coloured values",
   "watch_coloured_description": "Each quantity in its own colour.",
   "watch_map_description": "A page with the map and your track.",
+  "watch_map_show": "Show the map",
+  "watch_map_hint": "The map keeps its size; the more values you choose, the smaller they are. Tap a value to change it.",
   "watch_interval_alerts": "Interval alerts",
   "watch_interval_alerts_description": "Vibrates at each step of a planned session and when you leave its target.",
   "watch_alarms": "Alarms",

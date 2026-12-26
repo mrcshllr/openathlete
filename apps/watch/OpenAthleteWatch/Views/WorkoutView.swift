@@ -1,11 +1,24 @@
 import SwiftUI
 import WatchKit
 
-/// The recording's pages, turned with the Digital Crown: the controls
-/// first (above), then the data pages, the planned session and the map.
+/// The recording's pages, side by side: the controls first (left), then the
+/// data pages, the planned session and the map. A swipe turns them all. The
+/// Digital Crown turns them too, for wet fingers and gloves, except on the
+/// map, which it zooms.
 struct WorkoutView: View {
   @Environment(WorkoutManager.self) private var workout
   @State private var selection = Self.firstPage
+  @State private var mapZoom = MapZoom()
+  @State private var isMovingMap = false
+
+  @FocusState private var hasCrown: Bool
+  @State private var crown = 0.0
+  @State private var crownStep = 0
+  /// The turn that led to the map ends there, instead of zooming it at once
+  @State private var crownRests = false
+
+  private static let intervalPage = 100
+  private static let mapPage = 200
 
   /// The first data page; the UI tests start on the one they look at
   private static var firstPage: Int {
@@ -13,6 +26,14 @@ struct WorkoutView: View {
       if WorkoutManager.isDemo { return max(1, UserDefaults.standard.integer(forKey: "demoPage")) }
     #endif
     return 1
+  }
+
+  /// The pages' tags, from left to right
+  private var pages: [Int] {
+    var tags = Array(0...workout.settings.pages.count)
+    if workout.hasSession { tags.append(Self.intervalPage) }
+    if workout.settings.showMap { tags.append(Self.mapPage) }
+    return tags
   }
 
   var body: some View {
@@ -23,15 +44,27 @@ struct WorkoutView: View {
         DataPageView(page: page).tag(index + 1)
       }
       if workout.hasSession {
-        IntervalView().tag(100)
+        IntervalView().tag(Self.intervalPage)
       }
       if settings.showMap {
-        MapPageView().tag(200)
+        MapPageView(zoom: mapZoom) { isMovingMap = true }.tag(Self.mapPage)
       }
     }
-    .tabViewStyle(.verticalPage)
+    // The system's dots would lie on the lowest figures
+    .tabViewStyle(.page(indexDisplayMode: .never))
+    .overlay {
+      PageDots(count: pages.count, current: pages.firstIndex(of: selection) ?? 0)
+        .padding(.bottom, 4)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+    // Over the pages, not among them: here a finger can only move the map
+    .overlay {
+      if isMovingMap { MovableMapView(zoom: mapZoom) { isMovingMap = false } }
+    }
     #if DEBUG
-      // Tells the UI tests which page the crown turned to
+      // Tells the UI tests which page is shown
       .overlay(alignment: .topLeading) {
         if WorkoutManager.isDemo {
           Text("page-\(selection)").font(.system(size: 6)).allowsHitTesting(false)
@@ -47,6 +80,50 @@ struct WorkoutView: View {
         CountdownOverlay(seconds: seconds)
       }
     }
+    // One listener for all pages, so that none of them can keep the crown
+    .focusable()
+    .focused($hasCrown)
+    .digitalCrownRotation(
+      detent: $crown, from: -100_000, through: 100_000, by: 1, sensitivity: .low,
+      isContinuous: false, isHapticFeedbackEnabled: true, onIdle: { crownRests = false }
+    )
+    .digitalCrownAccessory(.hidden)
+    .onChange(of: crown) { _, value in turnCrown(to: value) }
+    .onChange(of: selection) { hasCrown = true }
+    .onAppear { hasCrown = true }
+  }
+
+  private func turnCrown(to value: Double) {
+    let step = Int(value.rounded())
+    let steps = step - crownStep
+    crownStep = step
+    guard steps != 0 else { return }
+    if isMovingMap || selection == Self.mapPage {
+      if !crownRests { mapZoom.zoom(in: steps) }
+    } else if let index = pages.firstIndex(of: selection) {
+      let next = pages[min(pages.count - 1, max(0, index + steps))]
+      if next == Self.mapPage { crownRests = true }
+      withAnimation { selection = next }
+    }
+  }
+}
+
+/// Which of the pages is shown, in the display's lowest margin
+private struct PageDots: View {
+  static let height: CGFloat = 5
+  let count: Int
+  let current: Int
+
+  var body: some View {
+    HStack(spacing: 4) {
+      ForEach(0..<count, id: \.self) { index in
+        Circle()
+          .fill(.white.opacity(index == current ? 1 : 0.4))
+          .frame(width: Self.height, height: Self.height)
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel("Seite \(current + 1) von \(count)")
   }
 }
 
@@ -68,6 +145,8 @@ struct DataPageView: View {
         StatusLine().offset(x: 28, y: -(geometry.safeAreaInsets.top * 0.5 + 7))
       }
     }
+    // Above the page dots
+    .padding(.bottom, 8)
     .ignoresSafeArea(edges: .bottom)
     // Variant C: on every page of a planned session, the frame says whether
     // the athlete is on target, without turning to the interval page
@@ -247,7 +326,6 @@ struct FieldCell: View {
       .font(.system(size: labelSize))
       .lineLimit(1)
       .minimumScaleFactor(0.7)
-      // Clear of the page dots at the right edge
       .padding(.horizontal, 5)
       Text(value.text)
         .font(.system(size: valueSize, weight: .semibold, design: .rounded))
@@ -465,33 +543,32 @@ struct ControlsView: View {
   @State private var confirmEnd = false
 
   var body: some View {
-    ScrollView {
-      VStack(spacing: 8) {
-        HStack(spacing: 8) {
-          control(
-            workout.state == .paused ? "Weiter" : "Pause",
-            symbol: workout.state == .paused ? "play.fill" : "pause.fill", tint: .yellow
-          ) {
-            if workout.state == .paused { workout.resume() } else { workout.pause() }
-            selection = 1
-          }
-          control(
-            workout.hasSession ? "Nächster" : "Runde",
-            symbol: workout.hasSession ? "forward.end.fill" : "flag.fill", tint: .blue
-          ) {
-            workout.lap()
-            selection = 1
-          }
+    // Not in a scroll view: it would take the crown from the pages
+    VStack(spacing: 8) {
+      HStack(spacing: 8) {
+        control(
+          workout.state == .paused ? "Weiter" : "Pause",
+          symbol: workout.state == .paused ? "play.fill" : "pause.fill", tint: .yellow
+        ) {
+          if workout.state == .paused { workout.resume() } else { workout.pause() }
+          selection = 1
         }
-        HStack(spacing: 8) {
-          control("Beenden", symbol: "stop.fill", tint: .red) { confirmEnd = true }
-          control("Wassersperre", symbol: "drop.fill", tint: .cyan) {
-            WKInterfaceDevice.current().enableWaterLock()
-          }
+        control(
+          workout.hasSession ? "Nächster" : "Runde",
+          symbol: workout.hasSession ? "forward.end.fill" : "flag.fill", tint: .blue
+        ) {
+          workout.lap()
+          selection = 1
         }
       }
-      .padding(.top, 4)
+      HStack(spacing: 8) {
+        control("Beenden", symbol: "stop.fill", tint: .red) { confirmEnd = true }
+        control("Wassersperre", symbol: "drop.fill", tint: .cyan) {
+          WKInterfaceDevice.current().enableWaterLock()
+        }
+      }
     }
+    .padding(.top, 4)
     .confirmationDialog("Aufzeichnung beenden?", isPresented: $confirmEnd) {
       Button("Speichern") { workout.end() }
       Button("Verwerfen", role: .destructive) { workout.discard() }

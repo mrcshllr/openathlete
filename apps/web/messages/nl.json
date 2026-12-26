@@ -5191,6 +5191,8 @@
   "watch_coloured": "Gekleurde waarden",
   "watch_coloured_description": "Elke grootheid in haar eigen kleur.",
   "watch_map_description": "Een pagina met de kaart en je spoor.",
+  "watch_map_show": "Kaart tonen",
+  "watch_map_hint": "De kaart blijft even groot; hoe meer waarden je kiest, hoe kleiner ze worden. Tik op een waarde om die te wijzigen.",
   "watch_interval_alerts": "Intervalmeldingen",
   "watch_interval_alerts_description": "Trilt bij elke stap van een geplande sessie en als je buiten het doel komt.",
   "watch_alarms": "Alarmen",

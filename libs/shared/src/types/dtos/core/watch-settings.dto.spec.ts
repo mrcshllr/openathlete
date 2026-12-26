@@ -4,6 +4,7 @@ import {
   WATCH_SPORTS,
   defaultWatchSportSettings,
   resizeWatchPage,
+  watchMapRows,
   watchPageRows,
   watchSportSettingsSchema,
 } from './watch-settings.dto';
@@ -36,6 +37,21 @@ describe('watch settings', () => {
     // The single field of 5 and 7 is the last one, at the bottom
     expect(watchPageRows(page(5))).toEqual([[0, 1], [2, 3], [4]]);
     expect(watchPageRows(page(8))).toHaveLength(4);
+  });
+
+  it('takes settings of a watch that has no values under its map yet', () => {
+    const { mapFields, ...older } = defaultWatchSportSettings('running');
+    expect(mapFields).toEqual(['distance', 'ascent']);
+    expect(watchSportSettingsSchema.parse(older)).toEqual(older);
+    const seven = { ...older, mapFields: Array(7).fill('time') };
+    expect(watchSportSettingsSchema.safeParse(seven).success).toBe(false);
+  });
+
+  it('lays the values under the map out in one row or two', () => {
+    const rows = [1, 2, 3, 4, 5, 6].map((count) =>
+      watchMapRows(Array<string>(count).fill('time')).map((row) => row.length),
+    );
+    expect(rows).toEqual([[1], [2], [2, 1], [2, 2], [3, 2], [3, 3]]);
   });
 
   it('cuts a page, or fills it with the time', () => {

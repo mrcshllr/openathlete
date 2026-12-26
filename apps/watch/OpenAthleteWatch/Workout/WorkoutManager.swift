@@ -551,6 +551,11 @@ final class WorkoutManager: NSObject {
           ]),
         ]
       }
+      let mapFields = UserDefaults.standard.integer(forKey: "demoMapFields")
+      if mapFields > 0 {
+        settings.mapValues = [.distance, .ascent, .heartRate, .altitude, .pace, .elapsedTime]
+        settings.setMapFieldCount(mapFields)
+      }
       snapshot = .preview
       if ProcessInfo.processInfo.arguments.contains("-demoLayouts") {
         snapshot.elapsedTime = 4365

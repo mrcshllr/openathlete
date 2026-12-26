@@ -21,7 +21,9 @@ import { toast } from 'sonner';
 
 import {
   WATCH_AUTO_LAPS,
+  WATCH_DEFAULT_MAP_FIELDS,
   WATCH_MAX_FIELDS,
+  WATCH_MAX_MAP_FIELDS,
   WATCH_MAX_PAGES,
   WATCH_NGP_WINDOWS,
   WATCH_SPORTS,
@@ -42,7 +44,7 @@ import { WatchFieldDialog } from './watch-field-dialog';
 import { WATCH_SPORT_LABELS } from './watch-labels';
 import { WatchLimitInput } from './watch-limit-input';
 import { formatPace, parsePace, parseWhole } from './watch-limits';
-import { WatchPagePreview } from './watch-page-preview';
+import { WatchMapPreview, WatchPagePreview } from './watch-page-preview';
 
 const lapLabel = (meters: number | null) =>
   meters === null
@@ -126,6 +128,13 @@ function SportSettings({
         onChange={(pages) => update({ pages })}
       />
 
+      <MapSection
+        shown={settings.showMap}
+        fields={settings.mapFields ?? [...WATCH_DEFAULT_MAP_FIELDS]}
+        onShow={(showMap) => update({ showMap })}
+        onChange={(mapFields) => update({ mapFields })}
+      />
+
       <SettingsSection title={m.watch_recording()}>
         <SettingsPanel>
           <ChoiceRow
@@ -150,13 +159,6 @@ function SportSettings({
             description={m.watch_coloured_description()}
             checked={settings.colouredValues}
             onChange={(colouredValues) => update({ colouredValues })}
-          />
-          <SwitchRow
-            id="watch-map"
-            title={m.ui_map()}
-            description={m.watch_map_description()}
-            checked={settings.showMap}
-            onChange={(showMap) => update({ showMap })}
           />
           <SwitchRow
             id="watch-interval-alerts"
@@ -352,6 +354,61 @@ function PagesSection({
         selected={slot === null ? null : (fields[slot] ?? null)}
         onPick={(field) => {
           setFields(fields.map((current, i) => (i === slot ? field : current)));
+          setSlot(null);
+        }}
+        onClose={() => setSlot(null)}
+      />
+    </SettingsSection>
+  );
+}
+
+/** The map page and the values under it */
+function MapSection({
+  shown,
+  fields,
+  onShow,
+  onChange,
+}: {
+  shown: boolean;
+  fields: string[];
+  onShow: (shown: boolean) => void;
+  onChange: (fields: string[]) => void;
+}) {
+  const [slot, setSlot] = useState<number | null>(null);
+  return (
+    <SettingsSection title={m.ui_map()} description={m.watch_map_hint()}>
+      <SettingsPanel>
+        <SwitchRow
+          id="watch-map"
+          title={m.watch_map_show()}
+          description={m.watch_map_description()}
+          checked={shown}
+          onChange={onShow}
+        />
+        {shown && (
+          <>
+            <div className="p-4">
+              <WatchMapPreview fields={fields} onSelect={setSlot} />
+            </div>
+            <ChoiceRow
+              id="watch-map-field-count"
+              title={m.watch_field_count()}
+              value={fields.length}
+              choices={Array.from(
+                { length: WATCH_MAX_MAP_FIELDS },
+                (_, i) => i + 1,
+              )}
+              label={String}
+              onChange={(count) => onChange(resizeWatchPage(fields, count))}
+            />
+          </>
+        )}
+      </SettingsPanel>
+      <WatchFieldDialog
+        selected={slot === null ? null : (fields[slot] ?? null)}
+        withGraphics={false}
+        onPick={(field) => {
+          onChange(fields.map((current, i) => (i === slot ? field : current)));
           setSlot(null);
         }}
         onClose={() => setSlot(null)}

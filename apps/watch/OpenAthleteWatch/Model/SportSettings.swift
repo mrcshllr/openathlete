@@ -78,6 +78,34 @@ struct SportSettings: Codable, Hashable {
   /// Each quantity in its own colour; optional for the same reason
   var colouredValues: Bool?
 
+  static let maxMapFields = 6
+  static let defaultMapFields: [DataField] = [.distance, .ascent]
+
+  /// The values under the map, by their fields' names: a name only a newer
+  /// version knows must not make every setting unreadable. Optional so older
+  /// settings still decode.
+  var mapFields: [String]?
+
+  /// What stands under the map, 1 to 6 figures. There is no room for a
+  /// graphic, so one shows the time, as an unknown field does.
+  var mapValues: [DataField] {
+    get {
+      guard let mapFields, !mapFields.isEmpty else { return Self.defaultMapFields }
+      return mapFields.prefix(Self.maxMapFields).map {
+        guard let field = DataField(rawValue: $0), !field.isGraphic else { return .time }
+        return field
+      }
+    }
+    set { mapFields = newValue.prefix(Self.maxMapFields).map(\.rawValue) }
+  }
+
+  /// That many values under the map: the last ones go, or the time fills up
+  mutating func setMapFieldCount(_ count: Int) {
+    var fields = Array(mapValues.prefix(max(1, count)))
+    while fields.count < count { fields.append(.time) }
+    mapValues = fields
+  }
+
   /// Pages like a Suunto or Garmin default for the sport
   static func defaults(for sport: Sport) -> SportSettings {
     switch sport.kind {

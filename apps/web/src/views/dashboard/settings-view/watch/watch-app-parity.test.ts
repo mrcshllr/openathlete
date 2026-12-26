@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  WATCH_DEFAULT_MAP_FIELDS,
   WATCH_FIELDS,
+  WATCH_MAX_MAP_FIELDS,
   WATCH_SPORTS,
   defaultWatchSportSettings,
 } from '@openathlete/shared';
@@ -49,6 +51,15 @@ describe('watch app sources', () => {
       }
     }
     expect(groups).toEqual(WATCH_FIELDS);
+  });
+
+  it('has the values under the map of the watch', () => {
+    const source = swift('SportSettings.swift');
+    const [, list] = source.match(/defaultMapFields[^=]*= \[([^\]]+)\]/)!;
+    expect([...list.matchAll(/\.(\w+)/g)].map((m) => m[1])).toEqual([
+      ...WATCH_DEFAULT_MAP_FIELDS,
+    ]);
+    expect(source).toContain(`maxMapFields = ${WATCH_MAX_MAP_FIELDS}\n`);
   });
 
   it('starts from the default pages of the watch', () => {

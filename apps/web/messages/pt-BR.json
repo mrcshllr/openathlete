@@ -5191,6 +5191,8 @@
   "watch_coloured": "Valores coloridos",
   "watch_coloured_description": "Cada grandeza em sua própria cor.",
   "watch_map_description": "Uma página com o mapa e seu trajeto.",
+  "watch_map_show": "Mostrar o mapa",
+  "watch_map_hint": "O mapa mantém o tamanho; quanto mais valores você escolher, menores eles ficam. Toque em um valor para alterá-lo.",
   "watch_interval_alerts": "Alertas de intervalos",
   "watch_interval_alerts_description": "Vibra a cada etapa de uma sessão planejada e quando você sai da meta.",
   "watch_alarms": "Alarmes",

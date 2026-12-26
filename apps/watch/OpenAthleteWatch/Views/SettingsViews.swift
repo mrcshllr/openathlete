@@ -89,6 +89,18 @@ struct SportSettingsView: View {
           isOn: Binding(
             get: { settings.showMap },
             set: { value in store.update(sport) { $0.showMap = value } }))
+        if settings.showMap {
+          NavigationLink {
+            MapValuesEditorView(sport: sport)
+          } label: {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Werte auf der Karte")
+              Text(settings.mapValues.map { $0.label(ngpMinutes: settings.ngpMinutes) }
+                .joined(separator: ", "))
+                .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+            }
+          }
+        }
         Toggle(
           "Intervall-Hinweise",
           isOn: Binding(
@@ -183,6 +195,61 @@ struct PageEditorView: View {
   }
 }
 
+/// The values under the map: how many, and a long press to choose each
+struct MapValuesEditorView: View {
+  let sport: Sport
+  @Environment(SettingsStore.self) private var store
+  @State private var editingSlot: Int?
+
+  var body: some View {
+    let settings = store.settings(for: sport)
+    let fields = settings.mapValues
+    ScrollView {
+      VStack(spacing: 8) {
+        MapValuesGrid(
+          fields: fields, snapshot: .preview, interval: nil, ngpMinutes: settings.ngpMinutes,
+          coloured: settings.colouredValues ?? false,
+          onLongPress: { slot in editingSlot = slot }
+        )
+        // As high as on the recording
+        .frame(height: 80)
+        .background(.black)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+
+        Text("Feld lange drücken zum Ändern").font(.caption2).foregroundStyle(.secondary)
+
+        Picker(
+          "Felder",
+          selection: Binding(
+            get: { fields.count },
+            set: { count in store.update(sport) { $0.setMapFieldCount(count) } })
+        ) {
+          ForEach(1...SportSettings.maxMapFields, id: \.self) { count in
+            Text(count == 1 ? "1 Feld" : "\(count) Felder").tag(count)
+          }
+        }
+        .frame(height: 50)
+      }
+    }
+    .navigationTitle("Karte")
+    .sheet(
+      isPresented: Binding(
+        get: { editingSlot != nil }, set: { if !$0 { editingSlot = nil } })
+    ) {
+      if let slot = editingSlot, slot < fields.count {
+        NavigationStack {
+          FieldPickerView(
+            selected: fields[slot], ngpMinutes: settings.ngpMinutes, withGraphics: false
+          ) { chosen in
+            store.update(sport) { $0.mapValues[slot] = chosen }
+            editingSlot = nil
+          }
+        }
+      }
+    }
+  }
+}
+
 /// A graphic field in small, with the editor's sample values
 private struct FieldPicture: View {
   let field: DataField
@@ -207,14 +274,16 @@ private struct FieldPicture: View {
 struct FieldPickerView: View {
   let selected: DataField
   var ngpMinutes: Int = 5
+  /// Off for the map, which has no room for them
+  var withGraphics = true
   let onPick: (DataField) -> Void
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     List {
-      ForEach(DataField.Category.allCases) { category in
+      ForEach(DataField.Category.allCases.filter { withGraphics || $0 != .graphic }) { category in
         Section(category.rawValue) {
-          ForEach(DataField.fields(in: category)) { field in
+          ForEach(DataField.fields(in: category).filter { withGraphics || !$0.isGraphic }) { field in
             Button {
               onPick(field)
               dismiss()

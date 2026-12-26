@@ -5191,6 +5191,8 @@
   "watch_coloured": "Farbige Werte",
   "watch_coloured_description": "Jede Messgröße in ihrer eigenen Farbe.",
   "watch_map_description": "Eine Seite mit der Karte und deiner Spur.",
+  "watch_map_show": "Karte anzeigen",
+  "watch_map_hint": "Die Karte bleibt gleich groß; je mehr Werte du wählst, desto kleiner werden sie. Tippe auf einen Wert, um ihn zu ändern.",
   "watch_interval_alerts": "Intervall-Hinweise",
   "watch_interval_alerts_description": "Vibriert bei jedem Schritt einer geplanten Einheit und wenn du den Zielbereich verlässt.",
   "watch_alarms": "Alarme",

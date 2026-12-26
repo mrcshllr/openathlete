@@ -5191,6 +5191,8 @@
   "watch_coloured": "値の色分け",
   "watch_coloured_description": "測定値ごとに色を変えます。",
   "watch_map_description": "地図と軌跡のページです。",
+  "watch_map_show": "地図を表示",
+  "watch_map_hint": "地図の大きさは変わらず、値を増やすほど文字が小さくなります。値をタップすると変更できます。",
   "watch_interval_alerts": "インターバル通知",
   "watch_interval_alerts_description": "計画したセッションの各ステップと、目標から外れたときに振動します。",
   "watch_alarms": "アラーム",

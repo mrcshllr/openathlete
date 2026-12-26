@@ -18,6 +18,8 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   Ein Feld, das zu mehreren Rubriken passt (VAM etwa zu Höhe und Geschwindigkeit), steht
   in jeder davon. Die Ziffern werden so groß gezeichnet, wie es die Zahl der Felder zulässt;
   bei 5 und 7 Feldern steht das einzelne Feld groß unten in der Mitte.
+- **Blättern:** seitlich wischen, durch Steuerung, Datenseiten, Intervall und Karte. Mit
+  Handschuhen oder nassen Fingern blättert auch die Digital Crown, nur auf der Karte zoomt sie.
 - **Bezeichnungen:** Ø steht an jedem Durchschnitt, auch an den gewichteten (NGP Ø, NP Ø).
   Ohne Zusatz ist es der aktuelle Wert, „R-“ ist die laufende Runde, „LR-“ die letzte.
 - **Grafische Felder:** Zonenbogen (Puls, Leistung), Verlauf der letzten 5 Minuten (Puls,
@@ -75,11 +77,15 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 
 ### Karte
 
-Die Kartenseite zeigt OpenTopoMap (Höhenlinien, Schummerung) mit deiner Spur, genordet und
-bis an die Displayränder. Mit dem Finger verschiebst du sie; der Pfeil unten rechts führt
-zurück zur eigenen Position, der die Karte sonst folgt. Plus und Minus oder doppeltes
-Antippen wechseln zwischen fünf Zoomstufen (etwa 200 m bis 3,4 km Bildbreite), die Punkte
-dazwischen zeigen die aktuelle. Die Digital Crown blättert weiter durch die Seiten. Apples Karte nimmt auf der Uhr keine
+Die Kartenseite zeigt OpenTopoMap (Höhenlinien, Schummerung) mit deiner Spur, genordet, und
+darunter 1 bis 6 Werte. Anzahl und Felder wählst du je Sportart („Anzeige“ → „Werte auf der
+Karte“ oder in der App); vorgegeben sind Distanz und Aufstieg. Die Karte bleibt immer gleich
+groß, mehr Werte werden kleiner. Links neben der Uhrzeit läuft die Trainingszeit.
+
+Die Digital Crown zoomt zwischen fünf Stufen (etwa 200 m bis 3,4 km Bildbreite); dabei
+erscheinen kurz Maßstab und Zoomstufe. Ein Wisch zur Seite blättert weiter. Zum Verschieben
+tippst du die Karte an: Sie füllt dann das Display und folgt dem Finger, der Pfeil führt zur
+eigenen Position zurück und der Haken zur Kartenseite. Apples Karte nimmt auf der Uhr keine
 fremden Kacheln an, deshalb zeichnet die App die Kacheln selbst.
 
 Geladen wird nur, was die Karte gerade zeigt, über WLAN, iPhone oder Mobilfunk. Jede
@@ -117,6 +123,6 @@ xcodebuild -project apps/watch/OpenAthleteWatch.xcodeproj -scheme OpenAthleteWat
 ```
 
 Bei jeder Änderung unter `apps/watch` baut GitHub die App und prüft im Simulator die
-Pace-Rechnung, die Datenseiten und das Blättern mit der Digital Crown (`.github/workflows/watch.yml`). Das
+Pace-Rechnung, die Datenseiten, das Blättern und die Karte (`.github/workflows/watch.yml`). Das
 Testprojekt dafür entsteht aus `apps/watch/Tests/project.yml`; das Xcode-Projekt oben
 bleibt davon unberührt.

@@ -5191,6 +5191,8 @@
   "watch_coloured": "Valeurs en couleur",
   "watch_coloured_description": "Chaque grandeur dans sa propre couleur.",
   "watch_map_description": "Une page avec la carte et votre trace.",
+  "watch_map_show": "Afficher la carte",
+  "watch_map_hint": "La carte garde sa taille ; plus vous choisissez de valeurs, plus elles sont petites. Touchez une valeur pour la modifier.",
   "watch_interval_alerts": "Alertes d’intervalle",
   "watch_interval_alerts_description": "Vibre à chaque étape d’une séance planifiée et quand vous quittez la cible.",
   "watch_alarms": "Alarmes",

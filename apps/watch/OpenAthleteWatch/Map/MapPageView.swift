@@ -1,69 +1,98 @@
+import Observation
 import SwiftUI
 
-/// The map page: OpenTopoMap to the edges of the display, the track and the
-/// position. A finger moves the map, plus and minus zoom, and the button in
-/// the corner goes back to following the athlete. The Digital Crown stays
-/// with the recording's pages, so it always leads away from the map.
-struct MapPageView: View {
-  @Environment(WorkoutManager.self) private var workout
-  @State private var level = 0
-  /// The middle of a map moved by hand; nil follows the position
-  @State private var movedCenter: CGPoint?
-  @State private var dragStart: CGPoint?
-
+/// The scale of the map, turned with the Digital Crown
+@Observable
+final class MapZoom {
   /// Close to far, each half the scale of the one before: from about 200 m
   /// to 3.4 km across the display at 47° north
   static let zooms = [17, 16, 15, 14, 13]
 
+  private(set) var level = 0
+  /// Counts the crown's steps, also those at either end: each shows the scale
+  private(set) var turns = 0
+
+  var zoom: Int { Self.zooms[level] }
+
+  func zoom(in steps: Int) {
+    level = min(Self.zooms.count - 1, max(0, level - steps))
+    turns += 1
+  }
+}
+
+/// The map page: OpenTopoMap with the track and the position, and 1 to 6
+/// values under it. The map keeps its size; more values are smaller ones. The
+/// crown zooms, and a tap opens the map to move it, so that a swipe always
+/// turns the page.
+struct MapPageView: View {
+  let zoom: MapZoom
+  let onMove: () -> Void
+  @Environment(WorkoutManager.self) private var workout
+  @State private var showsScale = false
+
+  /// The part of the display's height under the map
+  private static let valuesShare: CGFloat = 0.36
+  /// The lowest part of it, for the page dots
+  private static let dotsHeight: CGFloat = 12
+
   var body: some View {
-    let zoom = Self.zooms[level]
-    if let position = workout.position ?? workout.route.last {
-      let center = movedCenter ?? position
-      TileMapView(center: center, position: position, track: workout.route, zoom: zoom)
-        .contentShape(Rectangle())
-        // Before the pages' own swipe, which would turn the page instead
-        .highPriorityGesture(drag(from: center, zoom: zoom))
-        .onTapGesture(count: 2) { change(by: -1) }
-        .ignoresSafeArea()
-        // The system's clock is white, and so is much of the map
-        .overlay(alignment: .top) {
-          LinearGradient(
-            colors: [.black.opacity(0.75), .black.opacity(0.5), .clear],
-            startPoint: .top, endPoint: .bottom
+    GeometryReader { safe in
+      GeometryReader { display in
+        let values = display.size.height * Self.valuesShare
+        VStack(spacing: 0) {
+          map(clockLine: safe.safeAreaInsets.top * 0.5)
+            .frame(height: display.size.height - values)
+            .clipped()
+          MapValuesGrid(
+            fields: workout.settings.mapValues, snapshot: workout.snapshot,
+            interval: workout.interval, ngpMinutes: workout.settings.ngpMinutes,
+            coloured: workout.settings.colouredValues ?? false
           )
-          .frame(height: 56)
-          .frame(maxHeight: .infinity, alignment: .top)
-          .ignoresSafeArea()
-          .allowsHitTesting(false)
+          .padding(.top, 2)
+          .frame(height: values - Self.dotsHeight)
+          Color.clear.frame(height: Self.dotsHeight)
         }
-        // On the clock's line, clear of the round corner and the buttons
-        .overlay {
-          ScaleBar(center: center, zoom: zoom)
-            .padding(.leading, 22)
-            .padding(.top, 18)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .ignoresSafeArea()
+        .background(.black)
+      }
+      .ignoresSafeArea()
+    }
+    .task(id: zoom.turns) {
+      guard zoom.turns > 0 else { return }
+      showsScale = true
+      do { try await Task.sleep(for: .seconds(2)) } catch { return }
+      showsScale = false
+    }
+    .onDisappear { showsScale = false }
+  }
+
+  @ViewBuilder
+  private func map(clockLine: CGFloat) -> some View {
+    if let position = workout.position ?? workout.route.last {
+      // The clock's band covers the top: the position is in the middle of
+      // what is left
+      let scale = CGFloat(1 << zoom.zoom) * TileMapView.tileSize
+      let center = CGPoint(x: position.x, y: position.y - 16 / scale)
+      TileMapView(center: center, position: position, track: workout.route, zoom: zoom.zoom)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onMove)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Karte verschieben")
+        .accessibilityValue("Zoomstufe \(MapZoom.zooms.count - zoom.level) von \(MapZoom.zooms.count)")
+        .overlay(alignment: .top) { ClockBand() }
+        .overlay(alignment: .topLeading) {
+          MapStatus().offset(x: 30, y: clockLine - 9)
         }
-        .overlay(alignment: .leading) {
-          ZoomControl(level: level, count: Self.zooms.count, change: change)
-        }
-        .overlay(alignment: .bottomTrailing) {
-          if movedCenter != nil {
-            MapButton(symbol: "location.fill", label: "Zu meiner Position") {
-              withAnimation(.easeOut(duration: 0.25)) { movedCenter = nil }
-            }
+        .overlay(alignment: .bottomLeading) {
+          if showsScale {
+            ScaleBar(center: center, zoom: zoom.zoom).padding(.leading, 8).padding(.bottom, 18)
           }
         }
-        // In the bottom margin, below the buttons, where the corners are
-        // still wide enough apart for the source line
-        .overlay {
-          MapFooter()
-            .padding(.bottom, 12)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .ignoresSafeArea()
+        .overlay(alignment: .trailing) {
+          if showsScale { ZoomLevels(zoom: zoom).padding(.trailing, 5) }
         }
-        // The next look at the map starts where the athlete is
-        .onDisappear { movedCenter = nil }
+        .overlay(alignment: .bottom) { MapSource().padding(.bottom, 1) }
+        .animation(.easeOut(duration: 0.15), value: showsScale)
     } else {
       VStack(spacing: 6) {
         Image(systemName: "location.slash").font(.title2)
@@ -71,83 +100,230 @@ struct MapPageView: View {
       }
       .foregroundStyle(.secondary)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .overlay(alignment: .topLeading) { MapStatus().offset(x: 30, y: clockLine - 9) }
+    }
+  }
+}
+
+/// The map on the whole display, moved by a finger until the tick closes it
+struct MovableMapView: View {
+  let zoom: MapZoom
+  let onDone: () -> Void
+  @Environment(WorkoutManager.self) private var workout
+  /// The middle of a map moved by hand; nil follows the position
+  @State private var movedCenter: CGPoint?
+  @State private var dragStart: CGPoint?
+
+  var body: some View {
+    GeometryReader { safe in
+      ZStack {
+        Color.black
+        if let position = workout.position ?? workout.route.last {
+          let center = movedCenter ?? position
+          TileMapView(center: center, position: position, track: workout.route, zoom: zoom.zoom)
+            .contentShape(Rectangle())
+            .gesture(drag(from: center))
+            .overlay(alignment: .bottom) {
+              VStack(spacing: 3) {
+                ScaleBar(center: center, zoom: zoom.zoom)
+                MapSource()
+              }
+              .padding(.bottom, 12)
+            }
+        }
+      }
+      .overlay(alignment: .top) { ClockBand() }
+      .overlay(alignment: .topLeading) {
+        Text("Bewegen")
+          .font(.system(size: 15, weight: .semibold))
+          .frame(height: 18)
+          .offset(x: 30, y: safe.safeAreaInsets.top * 0.5 - 9)
+      }
+      .overlay(alignment: .trailing) { ZoomLevels(zoom: zoom).padding(.trailing, 5) }
+      .overlay(alignment: .bottomLeading) {
+        if movedCenter != nil {
+          MapButton(symbol: "location.fill", label: "Zu meiner Position", tint: .black.opacity(0.7)) {
+            withAnimation(.easeOut(duration: 0.25)) { movedCenter = nil }
+          }
+          .padding(.leading, 18)
+          .padding(.bottom, 26)
+        }
+      }
+      .overlay(alignment: .bottomTrailing) {
+        MapButton(symbol: "checkmark", label: "Fertig", tint: .blue, action: onDone)
+          .padding(.trailing, 18)
+          .padding(.bottom, 26)
+      }
+      .ignoresSafeArea()
     }
   }
 
-  private func drag(from center: CGPoint, zoom: Int) -> some Gesture {
+  private func drag(from center: CGPoint) -> some Gesture {
     DragGesture(minimumDistance: 5)
       .onChanged { value in
         let start = dragStart ?? center
         dragStart = start
-        let scale = CGFloat(1 << zoom) * TileMapView.tileSize
+        let scale = CGFloat(1 << zoom.zoom) * TileMapView.tileSize
         movedCenter = CGPoint(
           x: min(1, max(0, start.x - value.translation.width / scale)),
           y: min(1, max(0, start.y - value.translation.height / scale)))
       }
       .onEnded { _ in dragStart = nil }
   }
-
-  private func change(by step: Int) {
-    level = min(Self.zooms.count - 1, max(0, level + step))
-  }
 }
 
-/// Plus, a dot for each zoom level with the current one lit, and minus
-private struct ZoomControl: View {
-  let level: Int
-  let count: Int
-  let change: (Int) -> Void
+/// The values under the map, in one or two rows of the same height. On the
+/// recording, and as the preview of the settings, where a long press picks a
+/// value's field.
+struct MapValuesGrid: View {
+  let fields: [DataField]
+  let snapshot: MetricsSnapshot
+  let interval: IntervalStatus?
+  let ngpMinutes: Int
+  var coloured = false
+  var onLongPress: ((Int) -> Void)? = nil
+
+  /// Room the display's round corners take from the lower row
+  private static let cornerInset: CGFloat = 14
 
   var body: some View {
-    VStack(spacing: 2) {
-      MapButton(symbol: "plus", label: "Vergrößern") { change(-1) }
-        .disabled(level == 0)
-      VStack(spacing: 3) {
-        ForEach(0..<count, id: \.self) { index in
-          Capsule()
-            .fill(index == level ? Color.white : Color.white.opacity(0.4))
-            .frame(width: 5, height: index == level ? 11 : 5)
+    GeometryReader { geometry in
+      let rows = Self.rows(fields.count)
+      let height = geometry.size.height / CGFloat(rows.count)
+      VStack(spacing: 0) {
+        ForEach(Array(rows.enumerated()), id: \.offset) { index, slots in
+          let inset = index == rows.count - 1 ? Self.cornerInset : 4
+          let size = CGSize(
+            width: (geometry.size.width - 2 * inset) / CGFloat(slots.count), height: height)
+          let figure = slots.map { FieldCell.valueSize(value($0).text, in: size) }.max()
+          HStack(spacing: 0) {
+            ForEach(slots, id: \.self) { slot in
+              cell(slot, size: size, figure: figure)
+            }
+          }
+          .padding(.horizontal, inset)
+          .frame(height: height)
         }
       }
-      .padding(.horizontal, 4)
-      .padding(.vertical, 5)
-      .background(.black.opacity(0.65), in: Capsule())
-      .accessibilityElement()
-      .accessibilityLabel("Zoomstufe \(count - level) von \(count)")
-      MapButton(symbol: "minus", label: "Verkleinern") { change(1) }
-        .disabled(level == count - 1)
     }
-    .animation(.easeOut(duration: 0.15), value: level)
+  }
+
+  private func value(_ slot: Int) -> FieldValue {
+    fields[slot].value(snapshot, interval: interval)
+  }
+
+  @ViewBuilder
+  private func cell(_ slot: Int, size: CGSize, figure: CGFloat?) -> some View {
+    let field = fields[slot]
+    let content = FieldCell(
+      field: field, label: field.label(ngpMinutes: ngpMinutes), value: value(slot), size: size,
+      tint: coloured ? field.tint : .primary, rowFigure: figure
+    )
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .contentShape(Rectangle())
+    if let onLongPress {
+      content
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(.white.opacity(0.25), lineWidth: 0.5))
+        .onLongPressGesture(minimumDuration: 0.5) { onLongPress(slot) }
+    } else {
+      content
+    }
+  }
+
+  /// The slots of each row, in reading order (watchMapRows in
+  /// watch-settings.dto.ts)
+  static func rows(_ count: Int) -> [[Int]] {
+    switch count {
+    case ...1: return [[0]]
+    case 2: return [[0, 1]]
+    case 3: return [[0, 1], [2]]
+    case 4: return [[0, 1], [2, 3]]
+    case 5: return [[0, 1, 2], [3, 4]]
+    default: return [[0, 1, 2], [3, 4, 5]]
+    }
   }
 }
 
-/// A round button on the map: 34 pt to see, 44 pt to hit
+/// Dark behind the system's clock, which is white, as much of the map is
+private struct ClockBand: View {
+  var body: some View {
+    LinearGradient(
+      stops: [
+        .init(color: .black, location: 0), .init(color: .black.opacity(0.8), location: 0.6),
+        .init(color: .clear, location: 1),
+      ],
+      startPoint: .top, endPoint: .bottom
+    )
+    .frame(height: 54)
+    .allowsHitTesting(false)
+  }
+}
+
+/// The recording's state and its time, on the clock's line. On its own, as it
+/// changes each second and the map does not.
+private struct MapStatus: View {
+  @Environment(WorkoutManager.self) private var workout
+
+  var body: some View {
+    HStack(spacing: 5) {
+      if workout.state == .paused {
+        Image(systemName: "pause.fill").font(.system(size: 11)).foregroundStyle(.yellow)
+      } else {
+        Circle().fill(.red).frame(width: 8, height: 8)
+      }
+      Text(Format.duration(workout.snapshot.activeTime))
+        .font(.system(size: 15, weight: .semibold, design: .rounded))
+        .monospacedDigit()
+      if !workout.gpsReady {
+        Image(systemName: "location.slash").font(.system(size: 11)).foregroundStyle(.orange)
+      }
+    }
+    .fixedSize()
+    .frame(height: 18)
+    .allowsHitTesting(false)
+  }
+}
+
+/// A dot for each zoom level beside the crown, the current one lit, close at
+/// the top
+private struct ZoomLevels: View {
+  let zoom: MapZoom
+
+  var body: some View {
+    VStack(spacing: 3) {
+      ForEach(MapZoom.zooms.indices, id: \.self) { index in
+        Capsule()
+          .fill(index == zoom.level ? Color.green : Color.white.opacity(0.5))
+          .frame(width: 5, height: index == zoom.level ? 13 : 5)
+      }
+    }
+    .padding(.horizontal, 3)
+    .padding(.vertical, 5)
+    .background(.black.opacity(0.7), in: Capsule())
+    .animation(.easeOut(duration: 0.15), value: zoom.level)
+    .accessibilityElement()
+    .accessibilityLabel("Zoomstufe \(MapZoom.zooms.count - zoom.level) von \(MapZoom.zooms.count)")
+    .allowsHitTesting(false)
+  }
+}
+
 private struct MapButton: View {
   let symbol: String
   let label: String
+  let tint: Color
   let action: () -> Void
-  @Environment(\.isEnabled) private var isEnabled
 
   var body: some View {
     Button(action: action) {
       Image(systemName: symbol)
-        .font(.system(size: 16, weight: .bold))
-        .foregroundStyle(.white.opacity(isEnabled ? 1 : 0.35))
-        .frame(width: 34, height: 34)
-        .background(.black.opacity(0.65), in: Circle())
+        .font(.system(size: 18, weight: .bold))
+        .foregroundStyle(.white)
         .frame(width: 44, height: 44)
-        .contentShape(Rectangle())
+        .background(tint, in: Circle())
+        .contentShape(Circle())
     }
-    .buttonStyle(MapButtonStyle())
+    .buttonStyle(.plain)
     .accessibilityLabel(label)
-  }
-}
-
-/// The plain style fades a disabled button until its symbol is gone on a
-/// light map
-private struct MapButtonStyle: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
   }
 }
 
@@ -169,7 +345,7 @@ private struct ScaleBar: View {
     .foregroundStyle(.white)
     .padding(.horizontal, 6)
     .padding(.vertical, 3)
-    .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 6))
+    .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 6))
     .allowsHitTesting(false)
   }
 
@@ -180,11 +356,8 @@ private struct ScaleBar: View {
   }
 }
 
-/// Distance and time, why tiles are missing, and the source of the map. On
-/// its own, as it changes each second and the map does not.
-private struct MapFooter: View {
-  @Environment(WorkoutManager.self) private var workout
-
+/// Why tiles are missing, and the source of the map
+private struct MapSource: View {
   var body: some View {
     VStack(spacing: 1) {
       // A grey map says why it is grey
@@ -195,13 +368,6 @@ private struct MapFooter: View {
           .background(.orange, in: Capsule())
           .foregroundStyle(.black)
       }
-      let distance = Format.distance(workout.snapshot.distance)
-      Text("\(distance.text) \(distance.unit) · \(Format.duration(workout.snapshot.activeTime))")
-        .font(.caption2.weight(.semibold))
-        .monospacedDigit()
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
-        .background(.black.opacity(0.65), in: Capsule())
       // Shown at all times, as the tiles' licence asks
       Text(TileStore.shared.source.attribution)
         .font(.system(size: 8))

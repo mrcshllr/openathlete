@@ -65,6 +65,35 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertEqual(page.fields, [.time, .pace])
   }
 
+  func testMapValues() throws {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertEqual(store.settings(for: .running).mapValues, [.distance, .ascent])
+    store.update(.running) { $0.setMapFieldCount(3) }
+    store.update(.running) { $0.mapValues[2] = .heartRate }
+    XCTAssertEqual(store.settings(for: .running).mapValues, [.distance, .ascent, .heartRate])
+
+    // A server older than them answers without: the watch keeps its own
+    var value = remote([["clock"]])
+    value.mapFields = nil
+    store.take(value, for: .running, sent: store.unsent[.running])
+    XCTAssertEqual(store.settings(for: .running).mapValues, [.distance, .ascent, .heartRate])
+
+    // No room for a graphic, nor for a seventh value
+    value.mapFields = ["altitudeProfile", "someNewField"] + Array(repeating: "pace", count: 6)
+    store.take(value, for: .running, sent: nil)
+    XCTAssertEqual(
+      SettingsStore(defaults: defaults).settings(for: .running).mapValues,
+      [.time, .time, .pace, .pace, .pace, .pace])
+  }
+
+  func testMapRowsHoldEveryValue() {
+    for count in 1...SportSettings.maxMapFields {
+      let rows = MapValuesGrid.rows(count)
+      XCTAssertEqual(rows.flatMap { $0 }, Array(0..<count))
+      XCTAssertLessThanOrEqual(rows.count, 2)
+    }
+  }
+
   /// The server refuses settings with a value left out
   func testUploadNamesEveryValue() throws {
     let upload = RemoteSettingsUpload(
@@ -75,7 +104,7 @@ final class SettingsSyncTests: XCTestCase {
     let settings = try XCTUnwrap(json["settings"] as? [String: Any])
     XCTAssertEqual(
       Set(settings.keys),
-      ["pages", "autoLapMeters", "showMap", "intervalAlerts", "ngpWindow", "colouredValues",
+      ["pages", "autoLapMeters", "showMap", "mapFields", "intervalAlerts", "ngpWindow", "colouredValues",
        "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
