@@ -1,9 +1,10 @@
 import Observation
 import SwiftUI
 
-/// The scale of the map, turned with the Digital Crown
+/// What the map shows: its scale, turned with the Digital Crown, and its
+/// middle, moved by a finger. The map page and the large map share it.
 @Observable
-final class MapZoom {
+final class MapCamera {
   /// Close to far, each half the scale of the one before: from about 200 m
   /// to 3.4 km across the display at 47° north
   static let zooms = [17, 16, 15, 14, 13]
@@ -14,6 +15,34 @@ final class MapZoom {
 
   var zoom: Int { Self.zooms[level] }
 
+  /// The middle of a map moved by hand; nil follows the position
+  private(set) var movedCenter: CGPoint?
+  /// Where the finger touched, and the map's middle then. By the touch, a
+  /// drag the system broke off cannot make the next one jump.
+  private var grip: (finger: CGPoint, center: CGPoint)?
+
+  func follow() {
+    movedCenter = nil
+    grip = nil
+  }
+
+  /// Moves the map with the finger; without a hand's move it starts at the
+  /// position
+  func drag(from position: CGPoint) -> some Gesture {
+    DragGesture(minimumDistance: 5)
+      .onChanged { [self] value in
+        if grip?.finger != value.startLocation {
+          grip = (value.startLocation, movedCenter ?? position)
+        }
+        let start = grip?.center ?? position
+        let scale = CGFloat(1 << zoom) * TileMapView.tileSize
+        movedCenter = CGPoint(
+          x: min(1, max(0, start.x - value.translation.width / scale)),
+          y: min(1, max(0, start.y - value.translation.height / scale)))
+      }
+      .onEnded { [self] _ in grip = nil }
+  }
+
   func zoom(in steps: Int) {
     level = min(Self.zooms.count - 1, max(0, level - steps))
     turns += 1
@@ -22,11 +51,11 @@ final class MapZoom {
 
 /// The map page: OpenTopoMap with the track and the position, and 1 to 6
 /// values under it. The map keeps its size; more values are smaller ones. The
-/// crown zooms, and a tap opens the map to move it, so that a swipe always
-/// turns the page.
+/// crown zooms, a finger moves the map, and a tap opens it on the whole
+/// display. A swipe over the values turns the page.
 struct MapPageView: View {
-  let zoom: MapZoom
-  let onMove: () -> Void
+  let camera: MapCamera
+  let onEnlarge: () -> Void
   @Environment(WorkoutManager.self) private var workout
   @State private var showsScale = false
 
@@ -58,14 +87,16 @@ struct MapPageView: View {
           )
           .padding(.top, 2)
           .frame(height: values - Self.dotsHeight)
+          // All of it turns the page, not only the figures
+          .contentShape(Rectangle())
           Color.clear.frame(height: Self.dotsHeight)
         }
         .background(.black)
       }
       .ignoresSafeArea()
     }
-    .task(id: zoom.turns) {
-      guard zoom.turns > 0 else { return }
+    .task(id: camera.turns) {
+      guard camera.turns > 0 else { return }
       showsScale = true
       do { try await Task.sleep(for: Self.scaleTime) } catch { return }
       showsScale = false
@@ -78,26 +109,37 @@ struct MapPageView: View {
     if let position = workout.position ?? workout.route.last {
       // The clock's band covers the top: the position is in the middle of
       // what is left
-      let scale = CGFloat(1 << zoom.zoom) * TileMapView.tileSize
-      let center = CGPoint(x: position.x, y: position.y - 16 / scale)
-      TileMapView(center: center, position: position, track: workout.route, zoom: zoom.zoom)
+      let scale = CGFloat(1 << camera.zoom) * TileMapView.tileSize
+      let middle = camera.movedCenter ?? position
+      let center = CGPoint(x: middle.x, y: middle.y - 16 / scale)
+      TileMapView(center: center, position: position, track: workout.route, zoom: camera.zoom)
         .contentShape(Rectangle())
-        .onTapGesture(perform: onMove)
+        // Before the pages' own swipe, which would turn the page instead
+        .highPriorityGesture(camera.drag(from: position))
+        .onTapGesture(perform: onEnlarge)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Karte verschieben")
-        .accessibilityValue("Zoomstufe \(MapZoom.zooms.count - zoom.level) von \(MapZoom.zooms.count)")
+        .accessibilityLabel("Karte vergrößern")
+        .accessibilityValue("Zoomstufe \(MapCamera.zooms.count - camera.level) von \(MapCamera.zooms.count)")
         .overlay(alignment: .top) { ClockBand() }
         .overlay(alignment: .topLeading) {
           MapStatus().offset(x: 30, y: clockLine - 9)
         }
         .overlay(alignment: .bottomLeading) {
           if showsScale {
-            ScaleBar(center: center, zoom: zoom.zoom).padding(.leading, 8).padding(.bottom, 18)
+            ScaleBar(center: center, zoom: camera.zoom).padding(.leading, 8).padding(.bottom, 18)
           }
         }
         .overlay(alignment: .trailing) {
-          if showsScale { ZoomLevels(zoom: zoom).padding(.trailing, 5) }
+          // Above the button
+          if showsScale {
+            ZoomLevels(camera: camera).padding(.trailing, 5).padding(.bottom, 34)
+          }
+        }
+        .overlay(alignment: .bottomTrailing) {
+          if camera.movedCenter != nil {
+            FollowButton(camera: camera, size: 34).padding(.trailing, 1).padding(.bottom, 12)
+          }
         }
         .overlay(alignment: .bottom) { MapSource().padding(.bottom, 1) }
         .animation(.easeOut(duration: 0.15), value: showsScale)
@@ -113,27 +155,24 @@ struct MapPageView: View {
   }
 }
 
-/// The map on the whole display, moved by a finger until the tick closes it
-struct MovableMapView: View {
-  let zoom: MapZoom
+/// The map on the whole display, until the tick closes it
+struct LargeMapView: View {
+  let camera: MapCamera
   let onDone: () -> Void
   @Environment(WorkoutManager.self) private var workout
-  /// The middle of a map moved by hand; nil follows the position
-  @State private var movedCenter: CGPoint?
-  @State private var dragStart: CGPoint?
 
   var body: some View {
     GeometryReader { safe in
       ZStack {
         Color.black
         if let position = workout.position ?? workout.route.last {
-          let center = movedCenter ?? position
-          TileMapView(center: center, position: position, track: workout.route, zoom: zoom.zoom)
+          let center = camera.movedCenter ?? position
+          TileMapView(center: center, position: position, track: workout.route, zoom: camera.zoom)
             .contentShape(Rectangle())
-            .gesture(drag(from: center))
+            .gesture(camera.drag(from: position))
             .overlay(alignment: .bottom) {
               VStack(spacing: 3) {
-                ScaleBar(center: center, zoom: zoom.zoom)
+                ScaleBar(center: center, zoom: camera.zoom)
                 MapSource()
               }
               .padding(.bottom, 12)
@@ -142,19 +181,15 @@ struct MovableMapView: View {
       }
       .overlay(alignment: .top) { ClockBand() }
       .overlay(alignment: .topLeading) {
-        Text("Bewegen")
+        Text("Karte")
           .font(.system(size: 15, weight: .semibold))
           .frame(height: 18)
           .offset(x: 30, y: safe.safeAreaInsets.top * 0.5 - 9)
       }
-      .overlay(alignment: .trailing) { ZoomLevels(zoom: zoom).padding(.trailing, 5) }
+      .overlay(alignment: .trailing) { ZoomLevels(camera: camera).padding(.trailing, 5) }
       .overlay(alignment: .bottomLeading) {
-        if movedCenter != nil {
-          MapButton(symbol: "location.fill", label: "Zu meiner Position", tint: .black.opacity(0.7)) {
-            withAnimation(.easeOut(duration: 0.25)) { movedCenter = nil }
-          }
-          .padding(.leading, 18)
-          .padding(.bottom, 26)
+        if camera.movedCenter != nil {
+          FollowButton(camera: camera).padding(.leading, 18).padding(.bottom, 26)
         }
       }
       .overlay(alignment: .bottomTrailing) {
@@ -164,19 +199,6 @@ struct MovableMapView: View {
       }
       .ignoresSafeArea()
     }
-  }
-
-  private func drag(from center: CGPoint) -> some Gesture {
-    DragGesture(minimumDistance: 5)
-      .onChanged { value in
-        let start = dragStart ?? center
-        dragStart = start
-        let scale = CGFloat(1 << zoom.zoom) * TileMapView.tileSize
-        movedCenter = CGPoint(
-          x: min(1, max(0, start.x - value.translation.width / scale)),
-          y: min(1, max(0, start.y - value.translation.height / scale)))
-      }
-      .onEnded { _ in dragStart = nil }
   }
 }
 
@@ -295,40 +317,57 @@ private struct MapStatus: View {
 /// A dot for each zoom level beside the crown, the current one lit, close at
 /// the top
 private struct ZoomLevels: View {
-  let zoom: MapZoom
+  let camera: MapCamera
 
   var body: some View {
     VStack(spacing: 3) {
-      ForEach(MapZoom.zooms.indices, id: \.self) { index in
+      ForEach(MapCamera.zooms.indices, id: \.self) { index in
         Capsule()
-          .fill(index == zoom.level ? Color.green : Color.white.opacity(0.5))
-          .frame(width: 5, height: index == zoom.level ? 13 : 5)
+          .fill(index == camera.level ? Color.green : Color.white.opacity(0.5))
+          .frame(width: 5, height: index == camera.level ? 13 : 5)
       }
     }
     .padding(.horizontal, 3)
     .padding(.vertical, 5)
     .background(.black.opacity(0.7), in: Capsule())
-    .animation(.easeOut(duration: 0.15), value: zoom.level)
+    .animation(.easeOut(duration: 0.15), value: camera.level)
     .accessibilityElement()
-    .accessibilityLabel("Zoomstufe \(MapZoom.zooms.count - zoom.level) von \(MapZoom.zooms.count)")
+    .accessibilityLabel("Zoomstufe \(MapCamera.zooms.count - camera.level) von \(MapCamera.zooms.count)")
     .allowsHitTesting(false)
   }
 }
 
+/// Back to following the athlete, once a finger has moved the map
+private struct FollowButton: View {
+  let camera: MapCamera
+  var size: CGFloat = 44
+
+  var body: some View {
+    MapButton(
+      symbol: "location.fill", label: "Zu meiner Position", tint: .black.opacity(0.7), size: size
+    ) {
+      withAnimation(.easeOut(duration: 0.25)) { camera.follow() }
+    }
+  }
+}
+
+/// A round button on the map, 44 pt to hit whatever its size
 private struct MapButton: View {
   let symbol: String
   let label: String
   let tint: Color
+  var size: CGFloat = 44
   let action: () -> Void
 
   var body: some View {
     Button(action: action) {
       Image(systemName: symbol)
-        .font(.system(size: 18, weight: .bold))
+        .font(.system(size: size * 0.42, weight: .bold))
         .foregroundStyle(.white)
-        .frame(width: 44, height: 44)
+        .frame(width: size, height: size)
         .background(tint, in: Circle())
-        .contentShape(Circle())
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityLabel(label)

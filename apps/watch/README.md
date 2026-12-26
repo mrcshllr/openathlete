@@ -83,9 +83,10 @@ Karte“ oder in der App); vorgegeben sind Distanz und Aufstieg. Die Karte bleib
 groß, mehr Werte werden kleiner. Links neben der Uhrzeit läuft die Trainingszeit.
 
 Die Digital Crown zoomt zwischen fünf Stufen (etwa 200 m bis 3,4 km Bildbreite); dabei
-erscheinen kurz Maßstab und Zoomstufe. Ein Wisch zur Seite blättert weiter. Zum Verschieben
-tippst du die Karte an: Sie füllt dann das Display und folgt dem Finger, der Pfeil führt zur
-eigenen Position zurück und der Haken zur Kartenseite. Apples Karte nimmt auf der Uhr keine
+erscheinen kurz Maßstab und Zoomstufe. Mit dem Finger verschiebst du die Karte in alle
+Richtungen, der Pfeil führt zur eigenen Position zurück. Deshalb blättert ein Wisch hier nur
+über den Werten unter der Karte. Antippen vergrößert die Karte auf das ganze Display, der
+Haken schließt sie wieder. Apples Karte nimmt auf der Uhr keine
 fremden Kacheln an, deshalb zeichnet die App die Kacheln selbst.
 
 Geladen wird nur, was die Karte gerade zeigt, über WLAN, iPhone oder Mobilfunk. Jede

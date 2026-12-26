@@ -2,14 +2,15 @@ import SwiftUI
 import WatchKit
 
 /// The recording's pages, side by side: the controls first (left), then the
-/// data pages, the planned session and the map. A swipe turns them all. The
+/// data pages, the planned session and the map. A swipe turns them, on the
+/// map one over its values, as a finger on the map itself moves it. The
 /// Digital Crown turns them too, for wet fingers and gloves, except on the
 /// map, which it zooms.
 struct WorkoutView: View {
   @Environment(WorkoutManager.self) private var workout
   @State private var selection = Self.firstPage
-  @State private var mapZoom = MapZoom()
-  @State private var isMovingMap = false
+  @State private var camera = MapCamera()
+  @State private var isMapLarge = false
 
   @FocusState private var hasCrown: Bool
   @State private var crown = 0.0
@@ -47,7 +48,7 @@ struct WorkoutView: View {
         IntervalView().tag(Self.intervalPage)
       }
       if settings.showMap {
-        MapPageView(zoom: mapZoom) { isMovingMap = true }.tag(Self.mapPage)
+        MapPageView(camera: camera) { isMapLarge = true }.tag(Self.mapPage)
       }
     }
     // The system's dots would lie on the lowest figures
@@ -59,9 +60,9 @@ struct WorkoutView: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }
-    // Over the pages, not among them: here a finger can only move the map
+    // Over the pages, not among them: no swipe can turn it away
     .overlay {
-      if isMovingMap { MovableMapView(zoom: mapZoom) { isMovingMap = false } }
+      if isMapLarge { LargeMapView(camera: camera) { isMapLarge = false } }
     }
     #if DEBUG
       // Tells the UI tests which page is shown
@@ -89,7 +90,11 @@ struct WorkoutView: View {
     )
     .digitalCrownAccessory(.hidden)
     .onChange(of: crown) { _, value in turnCrown(to: value) }
-    .onChange(of: selection) { hasCrown = true }
+    .onChange(of: selection) {
+      hasCrown = true
+      // The next look at the map starts where the athlete is
+      camera.follow()
+    }
     .onAppear { hasCrown = true }
   }
 
@@ -98,8 +103,8 @@ struct WorkoutView: View {
     let steps = step - crownStep
     crownStep = step
     guard steps != 0 else { return }
-    if isMovingMap || selection == Self.mapPage {
-      if !crownRests { mapZoom.zoom(in: steps) }
+    if isMapLarge || selection == Self.mapPage {
+      if !crownRests { camera.zoom(in: steps) }
     } else if let index = pages.firstIndex(of: selection) {
       let next = pages[min(pages.count - 1, max(0, index + steps))]
       if next == Self.mapPage { crownRests = true }

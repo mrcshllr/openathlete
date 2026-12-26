@@ -18,7 +18,7 @@ final class DataPageLayoutTests: XCTestCase {
     for count in 1...6 {
       app.launchArguments = ["-demoRecording", "-demoPage", "200", "-demoMapFields", "\(count)"]
       app.launch()
-      let map = app.buttons["Karte verschieben"]
+      let map = app.buttons["Karte vergrößern"]
       XCTAssertTrue(map.waitForExistence(timeout: 60), "\(count)")
       heights.insert(Int(map.frame.height.rounded()))
       sleep(4)

@@ -1,10 +1,10 @@
 import XCTest
 
-/// The map page: a swipe and the Digital Crown lead to it, a swipe leads away,
-/// the crown zooms, and a tap opens the map for a finger to move
+/// The map page: a swipe and the Digital Crown lead to it, the crown zooms, a
+/// finger moves the map, a tap enlarges it, and a swipe over the values leaves
 final class MapPageTests: XCTestCase {
   private let app = XCUIApplication()
-  private var map: XCUIElement { app.buttons["Karte verschieben"] }
+  private var map: XCUIElement { app.buttons["Karte vergrößern"] }
 
   func testMapZoomsMovesAndASwipeLeavesIt() {
     app.launchArguments = ["-demoRecording"]
@@ -30,21 +30,25 @@ final class MapPageTests: XCTestCase {
     XCTAssertTrue(page(200).exists, "The crown left the map instead of zooming it")
     turn("the map larger", by: 0.5) { self.map.value as? String == "Zoomstufe 5 von 5" }
 
+    // A finger moves the map, sideways too, and must not turn the page
+    let recenter = app.buttons["Zu meiner Position"]
+    XCTAssertFalse(recenter.exists)
+    dragMap(recenter)
+    sleep(4)
+    keep("4 Karte verschoben")
+    recenter.tap()
+    sleep(1)
+    XCTAssertFalse(recenter.exists)
+    dragMap(recenter)
+
+    // Enlarged, the map stays where the finger left it
     map.tap()
     let done = app.buttons["Fertig"]
     XCTAssertTrue(done.waitForExistence(timeout: 5))
-    let recenter = app.buttons["Zu meiner Position"]
-    XCTAssertFalse(recenter.exists)
-    // Sideways too: here it moves the map and must not turn the page
-    let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-    for offset in [CGVector(dx: 60, dy: 0), CGVector(dx: 0, dy: -50), CGVector(dx: -40, dy: 0)] {
-      middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(offset))
-      sleep(1)
-      XCTAssertTrue(page(200).exists, "A drag by \(offset) turned the page")
-      XCTAssertTrue(recenter.exists)
-    }
+    XCTAssertTrue(recenter.exists)
+    dragMap(recenter)
     sleep(4)
-    keep("4 Karte verschoben")
+    keep("5 Große Karte")
     recenter.tap()
     sleep(1)
     XCTAssertFalse(recenter.exists)
@@ -52,14 +56,39 @@ final class MapPageTests: XCTestCase {
     sleep(1)
     XCTAssertFalse(done.exists)
 
-    app.swipeRight()
+    dragMap(recenter)
+    // Over the values, a swipe turns the page, there and back
+    swipeValues(from: 0.2, to: 0.9)
     XCTAssertTrue(page(4).waitForExistence(timeout: 5), "A swipe did not leave the map")
-    keep("5 Zurück auf den Daten")
+    keep("6 Zurück auf den Daten")
+    app.swipeLeft()
+    XCTAssertTrue(page(200).waitForExistence(timeout: 5))
+    sleep(1)
+    XCTAssertFalse(recenter.exists, "The map did not go back to the position")
+    swipeValues(from: 0.2, to: 0.9)
+    XCTAssertTrue(page(4).waitForExistence(timeout: 5), "A second swipe did not leave the map")
     // The crown must still belong to the pages after all of it
     turn("to the first pages", by: -1) { self.page(1).exists || self.page(0).exists }
   }
 
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }
+
+  private func dragMap(_ recenter: XCUIElement) {
+    let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+    for offset in [CGVector(dx: 60, dy: 0), CGVector(dx: 0, dy: -40), CGVector(dx: -80, dy: 0)] {
+      middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(offset))
+      sleep(1)
+      XCTAssertTrue(page(200).exists, "A drag by \(offset) turned the page")
+      XCTAssertTrue(recenter.exists, "A drag by \(offset) did not move the map")
+    }
+  }
+
+  private func swipeValues(from start: CGFloat, to end: CGFloat) {
+    app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.8))
+      .press(
+        forDuration: 0.05,
+        thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.8)))
+  }
 
   private func turn(_ goal: String, by delta: CGFloat, until reached: () -> Bool) {
     for _ in 0..<20 {
