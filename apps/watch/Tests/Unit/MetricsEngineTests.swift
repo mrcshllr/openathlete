@@ -46,7 +46,7 @@ final class MetricsEngineTests: XCTestCase {
       }
       let height = distance * grade
       engine.setBarometer(height + Double.random(in: -0.15...0.15, using: &noise))
-      engine.setAltitude(700 + height + Double.random(in: -1.5...1.5, using: &noise), counting: true)
+      engine.setAltitude(700 + height + Double.random(in: -1.5...1.5, using: &noise))
       engine.tick(now: now, activeTime: Double(t), elapsedTime: Double(t), isActive: true)
       snapshots.append(engine.snapshot)
     }
@@ -120,5 +120,63 @@ final class MetricsEngineTests: XCTestCase {
     }
     engine.tick(now: start, activeTime: 100, elapsedTime: 150, isActive: true)
     XCTAssertEqual(engine.snapshot.distance, 200, accuracy: 2)
+  }
+
+  // MARK: - Climbs
+
+  /// Runs along `height` with sensors as they are on a wrist: a barometer
+  /// that swings with wind and arm, an absolute altitude that wanders
+  private func climb(_ seconds: Int, height: (Int) -> Double) -> MetricsSnapshot {
+    let engine = MetricsEngine(sport: .trailRunning, profile: nil)
+    var level = AltitudeLevel()
+    var wander = 0.0
+    for t in 1...seconds {
+      let barometer = height(t) - height(1) + Double.random(in: -0.8...0.8, using: &noise)
+      wander = 0.95 * wander + Double.random(in: -2...2, using: &noise)
+      level.compare(absolute: 700 + height(t) + wander, barometer: barometer)
+      engine.setBarometer(barometer)
+      if let altitude = level.altitude(barometer: barometer) { engine.setAltitude(altitude) }
+      engine.setBuilderDistance(Double(t) * 2)
+      engine.tick(
+        now: start.addingTimeInterval(Double(t)), activeTime: Double(t), elapsedTime: Double(t),
+        isActive: true)
+    }
+    return engine.snapshot
+  }
+
+  func testFlatRunHasNoAscent() {
+    let m = climb(6000) { _ in 0 }
+    XCTAssertEqual(m.ascent, 0, accuracy: 3)
+    XCTAssertEqual(m.descent, 0, accuracy: 3)
+    XCTAssertEqual(m.altitude ?? 0, 700, accuracy: 3)
+  }
+
+  func testMountainRunCountsItsAscentOnce() {
+    // Three times 300 m up in 25 minutes and down in 8
+    let m = climb(5940) { t in
+      let t = t % 1980
+      return t <= 1500 ? Double(t) * 0.2 : 300 - Double(t - 1500) * 0.625
+    }
+    XCTAssertEqual(m.ascent, 900, accuracy: 20)
+    XCTAssertEqual(m.descent, 900, accuracy: 20)
+  }
+
+  func testRollingHillsCount() {
+    // 40 waves of 10 m
+    let m = climb(4800) { t in 5 - 5 * cos(Double(t) / 120 * 2 * .pi) }
+    XCTAssertEqual(m.ascent, 400, accuracy: 30)
+  }
+
+  func testLiftDuringAPauseIsNoAscent() {
+    let engine = MetricsEngine(sport: .trailRunning, profile: nil)
+    for t in 1...180 {
+      let paused = (61...120).contains(t)
+      engine.setBarometer(t <= 60 ? 0 : t <= 120 ? Double(t - 60) * 5 : 300)
+      let active = Double(t <= 60 ? t : t <= 120 ? 60 : t - 60)
+      engine.tick(
+        now: start.addingTimeInterval(Double(t)), activeTime: active, elapsedTime: Double(t),
+        isActive: !paused)
+    }
+    XCTAssertEqual(engine.snapshot.ascent, 0, accuracy: 0.1)
   }
 }

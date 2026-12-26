@@ -89,7 +89,7 @@ final class DataPageTests: XCTestCase {
     let engine = MetricsEngine(sport: .running, profile: nil)
     for second in 1...7200 {
       engine.setBuilderDistance(Double(second) * 3)
-      engine.setAltitude(500 + Double(second) / 10, counting: true)
+      engine.setAltitude(500 + Double(second) / 10)
       engine.addHeartRate(150)
       engine.tick(
         now: Date(timeIntervalSince1970: Double(second)), activeTime: Double(second),

@@ -62,8 +62,11 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **Alarme:** Vibration, wenn Puls, Pace oder Leistung länger als 8 Sekunden außerhalb
   des Zielbereichs liegen, aufsteigend für „schneller“ und absteigend für „langsamer“.
   Ohne geplante Einheit gelten die Puls- und Pace-Alarme der Sportart.
-- **Höhe:** Gemessen wird mit dem Barometer der Uhr. Die gespeicherte GPS-Spur trägt diese
-  Höhe, also zählt OpenAthlete die Höhenmeter daraus.
+- **Höhe:** Gemessen wird mit dem Barometer der Uhr. Die absolute Höhe (Höhenmesser oder GPS)
+  schwankt um mehrere Meter und bestimmt deshalb nur das Niveau. Aufstieg und Abstieg zählen
+  auf dem Barometer, über 10 Sekunden gemittelt; die Richtung wechselt erst nach 3 m
+  (`Metrics/Climb.swift`). Die gespeicherte GPS-Spur trägt dieselbe Höhe, also zählt
+  OpenAthlete die Höhenmeter daraus.
 
 ### Karte
 

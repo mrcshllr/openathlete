@@ -86,9 +86,9 @@ final class MetricsEngine {
   private var nextTerrain = 0.0
   private static let terrainPoints = 160
 
-  // Ascent with a 2 m dead band, against the altimeter's noise
-  private var altitudeReference: Double?
-  private let altitudeBand = 2.0
+  // Ascent and descent, and whether the barometer gives them their heights
+  private var climb = ClimbCounter()
+  private var climbsOnBarometer = false
 
   init(sport: Sport, profile: AthleteProfile?, rollingMinutes: Int = 5) {
     self.sport = sport
@@ -108,25 +108,12 @@ final class MetricsEngine {
   func setGroundContactTime(_ ms: Double) { snapshot.groundContactTime = ms }
   func setVerticalOscillation(_ cm: Double) { snapshot.verticalOscillation = cm }
 
-  /// The barometer's height above the start, for slopes and rates of climb
+  /// The barometer's height above the start, for climbs and slopes
   func setBarometer(_ meters: Double) { barometer = meters }
 
-  /// A barometric altitude (absolute, or relative plus the GPS start)
-  func setAltitude(_ meters: Double, counting: Bool) {
-    altitude = meters
-    guard let reference = altitudeReference else {
-      altitudeReference = meters
-      return
-    }
-    let change = meters - reference
-    if change >= altitudeBand {
-      if counting { totals.ascent += change }
-      altitudeReference = meters
-    } else if change <= -altitudeBand {
-      if counting { totals.descent -= change }
-      altitudeReference = meters
-    }
-  }
+  /// The altitude above sea level, to show and to draw. Climbs are counted
+  /// on it only when the watch has no barometer.
+  func setAltitude(_ meters: Double) { altitude = meters }
 
   /// A GPS fix good enough to keep: adds to the GPS distance while active
   func addLocation(_ location: CLLocation, counting: Bool) {
@@ -184,6 +171,9 @@ final class MetricsEngine {
       }
       accumulate(advanced)
       record(advanced)
+    } else if !isActive {
+      // A lift taken during a pause is no climb
+      climb.restart()
     }
     publish(now: now, activeTime: activeTime, elapsedTime: elapsedTime)
   }
@@ -218,6 +208,15 @@ final class MetricsEngine {
           gradedFourthHistory.removeFirst(gradedFourthHistory.count - rollingWindow)
         }
       }
+    }
+    if let height = barometer ?? altitude {
+      if climbsOnBarometer != (barometer != nil) {
+        climbsOnBarometer = barometer != nil
+        climb.restart()
+      }
+      let change = climb.add(height)
+      totals.ascent += change.ascent
+      totals.descent += change.descent
     }
     if let vertical = verticalSpeed(window: 15), vertical > 90 {
       totals.climbingTime += dt

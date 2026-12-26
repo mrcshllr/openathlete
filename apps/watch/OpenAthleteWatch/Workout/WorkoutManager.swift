@@ -73,11 +73,11 @@ final class WorkoutManager: NSObject {
   @ObservationIgnored private var plannedName: String?
   @ObservationIgnored private var discarding = false
 
-  // Altitude: absolute from the altimeter where the watch has one, else
-  // relative to the start, set on the first good GPS altitude
+  // Altitude: the barometer's height, set at its level by the watch's
+  // absolute altitude, or by the GPS's where the watch has none
   @ObservationIgnored private var absoluteAltitude = false
   @ObservationIgnored private var relativeAltitude: Double?
-  @ObservationIgnored private var altitudeOffset: Double?
+  @ObservationIgnored private var altitudeLevel = AltitudeLevel()
   @ObservationIgnored private var currentAltitude: Double?
 
   // Alarms
@@ -152,7 +152,7 @@ final class WorkoutManager: NSObject {
     stepSummary = nil
     countdown = nil
     relativeAltitude = nil
-    altitudeOffset = nil
+    altitudeLevel = AltitudeLevel()
     currentAltitude = nil
 
     let configuration = HKWorkoutConfiguration()
@@ -233,23 +233,26 @@ final class WorkoutManager: NSObject {
     locationManager.distanceFilter = kCLDistanceFilterNone
     locationManager.startUpdatingLocation()
 
+    let barometer = CMAltimeter.isRelativeAltitudeAvailable()
     absoluteAltitude = CMAltimeter.isAbsoluteAltitudeAvailable()
     if absoluteAltitude {
       altimeter.startAbsoluteAltitudeUpdates(to: .main) { [weak self] data, _ in
         guard let self, let data else { return }
-        self.altitudeChanged(data.altitude)
+        if let relative = self.relativeAltitude {
+          self.altitudeLevel.compare(absolute: data.altitude, barometer: relative)
+        } else if !barometer {
+          self.altitudeChanged(data.altitude)
+        }
       }
     }
-    // Always: slopes are read on the bare barometer, which the absolute
-    // altitude's corrections do not shift
-    if CMAltimeter.isRelativeAltitudeAvailable() {
+    if barometer {
       altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
         guard let self, let data else { return }
         let relative = data.relativeAltitude.doubleValue
         self.relativeAltitude = relative
         self.metrics?.setBarometer(relative)
-        if !self.absoluteAltitude, let offset = self.altitudeOffset {
-          self.altitudeChanged(offset + relative)
+        if let altitude = self.altitudeLevel.altitude(barometer: relative) {
+          self.altitudeChanged(altitude)
         }
       }
     }
@@ -265,7 +268,7 @@ final class WorkoutManager: NSObject {
 
   private func altitudeChanged(_ altitude: Double) {
     currentAltitude = altitude
-    metrics?.setAltitude(altitude, counting: state == .running)
+    metrics?.setAltitude(altitude)
   }
 
   private func handle(_ location: CLLocation) {
@@ -279,10 +282,13 @@ final class WorkoutManager: NSObject {
     }
     guard location.horizontalAccuracy <= 30 else { return }
 
-    if !absoluteAltitude, altitudeOffset == nil, let relative = relativeAltitude,
+    // The first fix can be an old one, from where the watch was before
+    guard location.timestamp >= startDate ?? .distantPast else { return }
+
+    if !absoluteAltitude, let relative = relativeAltitude,
       location.verticalAccuracy > 0, location.verticalAccuracy < 15
     {
-      altitudeOffset = location.altitude - relative
+      altitudeLevel.compare(absolute: location.altitude, barometer: relative)
     }
     // Paused, the position still moves on: the way walked meanwhile must not
     // be added as one straight line at the resume
@@ -434,6 +440,8 @@ final class WorkoutManager: NSObject {
     // gets them from here after the import (Account.applyCorrections)
     let metadata: [String: Any] = [
       HKMetadataKeyIndoorWorkout: false,
+      HKMetadataKeyElevationAscended: HKQuantity(unit: .meter(), doubleValue: final.ascent),
+      HKMetadataKeyElevationDescended: HKQuantity(unit: .meter(), doubleValue: final.descent),
       "OpenAthleteSport": sport.serverSport,
       "OpenAthleteName": name,
     ]
