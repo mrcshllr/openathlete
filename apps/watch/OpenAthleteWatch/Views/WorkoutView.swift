@@ -325,8 +325,9 @@ struct FieldCell: View {
         .foregroundColor(.white.opacity(0.6)))
       .font(.system(size: labelSize))
       .lineLimit(1)
-      .minimumScaleFactor(0.7)
-      .padding(.horizontal, 5)
+      .minimumScaleFactor(0.6)
+      // Three values in a row under the map leave no room to spare
+      .padding(.horizontal, size.width < 75 ? 0 : 5)
       Text(value.text)
         .font(.system(size: valueSize, weight: .semibold, design: .rounded))
         .monospacedDigit()
