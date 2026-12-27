@@ -5,7 +5,7 @@
 # the run with the Mac in the name of github-actions, tries again without one,
 # and fails only when selfhost is broken.
 name: Watch app
-run-name: ${{ inputs.for && format('Watch app on a Mac for {0}', inputs.for) || github.event.head_commit.message || 'Watch app' }}
+run-name: ${{ inputs.for && format('Watch app on a Mac for {0}', inputs.for) || '' }}
 
 on:
   push:
