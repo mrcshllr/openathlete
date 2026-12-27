@@ -250,7 +250,8 @@ struct MapValuesGrid: View {
   private func cell(_ slot: Int, size: CGSize, figure: CGFloat?) -> some View {
     let field = fields[slot]
     let content = FieldCell(
-      field: field, label: field.label(ngpMinutes: ngpMinutes), value: value(slot), size: size,
+      field: field, label: value(slot).label ?? field.label(ngpMinutes: ngpMinutes),
+      value: value(slot), size: size,
       tint: coloured ? field.tint : .primary, rowFigure: figure
     )
     .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -36,6 +36,11 @@ const WATCH_METRICS: MetricType[] = [
   MetricType.HR_RESERVE,
 ];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The days after the one asked for whose sessions come along */
+const UPCOMING_DAYS = 7;
+
 /**
  * What a watch app needs to record a day: the planned sessions with steps it
  * can follow, and the athlete's zones and reference values. The targets are
@@ -107,7 +112,7 @@ export class WatchService {
     const athleteId = this.athleteId(user);
     // Planned sessions are stored at UTC midnight of their day
     const start = new Date(`${date}T00:00:00.000Z`);
-    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    const end = new Date(start.getTime() + (1 + UPCOMING_DAYS) * DAY_MS);
 
     const [events, metricRows, zoneRows] = await Promise.all([
       this.prisma.event.findMany({
@@ -116,7 +121,7 @@ export class WatchService {
           type: 'TRAINING',
           startDate: { gte: start, lt: end },
         },
-        orderBy: { startDate: 'asc' },
+        orderBy: [{ startDate: 'asc' }, { eventId: 'asc' }],
         include: {
           training: {
             include: {
@@ -167,7 +172,7 @@ export class WatchService {
     );
     const garminZones = zoneRows as unknown as GarminZone[];
 
-    const sessions: WatchSession[] = events.flatMap((event) => {
+    const planned: WatchSession[] = events.flatMap((event) => {
       if (!event.training) return [];
       const sport = event.training.sport as SportType;
       const steps = event.training.workout
@@ -182,6 +187,7 @@ export class WatchService {
       return [
         {
           eventId: event.eventId,
+          date: event.startDate.toISOString().slice(0, 10),
           name: event.name,
           sport,
           description: event.training.description,
@@ -209,7 +215,8 @@ export class WatchService {
     }
 
     return {
-      sessions,
+      sessions: planned.filter((session) => session.date === date),
+      upcoming: planned.filter((session) => session.date !== date),
       metrics: Object.fromEntries(
         metricRows.map((row) => [row.type, row.value]),
       ),

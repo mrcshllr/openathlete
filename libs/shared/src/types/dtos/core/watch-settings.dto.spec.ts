@@ -39,15 +39,17 @@ describe('watch settings', () => {
     expect(watchPageRows(page(8))).toHaveLength(4);
   });
 
-  it('takes settings of a watch that has no values under its map yet', () => {
-    const { mapFields, ...older } = defaultWatchSportSettings('running');
+  it('takes settings of a watch older than the values under its map', () => {
+    const { mapFields, intervalFields, ...older } =
+      defaultWatchSportSettings('running');
     expect(mapFields).toEqual(['distance', 'ascent']);
+    expect(intervalFields).toHaveLength(4);
     expect(watchSportSettingsSchema.parse(older)).toEqual(older);
     const seven = { ...older, mapFields: Array(7).fill('time') };
     expect(watchSportSettingsSchema.safeParse(seven).success).toBe(false);
   });
 
-  it('lays the values under the map out in one row or two', () => {
+  it('lays the values under the map and of the interval page out in one row or two', () => {
     const rows = [1, 2, 3, 4, 5, 6].map((count) =>
       watchMapRows(Array<string>(count).fill('time')).map((row) => row.length),
     );

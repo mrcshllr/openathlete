@@ -111,6 +111,9 @@ const FIELDS: Record<WatchField, [label: () => string, sample?: string]> = {
   lapProgress: [() => m.watch_field_lap_progress()],
   gradeSlope: [() => m.watch_field_slope_picture({ field: m.slope() })],
   cadenceBand: [() => againstAverage(m.cadence())],
+  stepValue: [() => m.watch_field_step_value(), '312'],
+  stepAverage: [() => average(m.watch_field_step_value()), '310'],
+  stepNumber: [() => m.watch_field_step_number(), '2/6'],
 };
 
 /** A field only a newer watch knows is shown by its raw name */

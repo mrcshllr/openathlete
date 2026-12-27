@@ -30,6 +30,28 @@ final class DataPageLayoutTests: XCTestCase {
     XCTAssertEqual(heights.count, 1, "\(heights)")
   }
 
+  /// A step on target, the recovery after it, and the list of all steps
+  func testIntervalPage() {
+    let app = XCUIApplication()
+    for (name, extra) in [("Belastung", []), ("Erholung", ["-demoRest"])] {
+      app.launchArguments = ["-demoRecording", "-demoInterval", "-demoPage", "100"] + extra
+      app.launch()
+      XCTAssertTrue(app.staticTexts["page-100"].waitForExistence(timeout: 60), name)
+      sleep(1)
+      keep("Intervall \(name)")
+    }
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    sleep(2)
+    keep("Intervall alle Schritte")
+  }
+
+  private func keep(_ name: String) {
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = name
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
   /// Started on each page: turning the crown through them all is slow, and
   /// MapPageTests already covers it
   private func picture(pages: Int, argument: String, name: String) {

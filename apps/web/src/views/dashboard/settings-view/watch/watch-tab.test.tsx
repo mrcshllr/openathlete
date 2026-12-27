@@ -172,6 +172,30 @@ describe('Apple Watch settings', () => {
     expect(element.querySelector('[data-watch-map-slot]')).toBeNull();
   });
 
+  it('sets the values of the interval page', async () => {
+    // Saved by a watch app that had none yet
+    const { intervalFields: _, ...older } = running;
+    api.getSettings.mockResolvedValue({ sports: [entry(older)] });
+    await render();
+    const slots = element.querySelectorAll('[data-watch-interval-slot]');
+    expect(slots).toHaveLength(4);
+    await click(slots[2]);
+    await click(
+      [...document.querySelectorAll('[cmdk-item]')].find((item) =>
+        item.textContent?.includes('watch_field_step_number'),
+      ),
+    );
+    expect(api.saveSettings.mock.lastCall![0].settings).toEqual({
+      ...running,
+      intervalFields: [
+        'stepRemaining',
+        'stepValue',
+        'stepNumber',
+        'stepAverage',
+      ],
+    });
+  });
+
   it('adds and removes a page', async () => {
     await render();
     await click(button('watch_page_add'));

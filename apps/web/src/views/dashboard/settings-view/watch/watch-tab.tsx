@@ -21,8 +21,10 @@ import { toast } from 'sonner';
 
 import {
   WATCH_AUTO_LAPS,
+  WATCH_DEFAULT_INTERVAL_FIELDS,
   WATCH_DEFAULT_MAP_FIELDS,
   WATCH_MAX_FIELDS,
+  WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
   WATCH_MAX_PAGES,
   WATCH_NGP_WINDOWS,
@@ -44,7 +46,11 @@ import { WatchFieldDialog } from './watch-field-dialog';
 import { WATCH_SPORT_LABELS } from './watch-labels';
 import { WatchLimitInput } from './watch-limit-input';
 import { formatPace, parsePace, parseWhole } from './watch-limits';
-import { WatchMapPreview, WatchPagePreview } from './watch-page-preview';
+import {
+  WatchIntervalPreview,
+  WatchMapPreview,
+  WatchPagePreview,
+} from './watch-page-preview';
 
 const lapLabel = (meters: number | null) =>
   meters === null
@@ -133,6 +139,11 @@ function SportSettings({
         fields={settings.mapFields ?? [...WATCH_DEFAULT_MAP_FIELDS]}
         onShow={(showMap) => update({ showMap })}
         onChange={(mapFields) => update({ mapFields })}
+      />
+
+      <IntervalSection
+        fields={settings.intervalFields ?? [...WATCH_DEFAULT_INTERVAL_FIELDS]}
+        onChange={(intervalFields) => update({ intervalFields })}
       />
 
       <SettingsSection title={m.watch_recording()}>
@@ -403,6 +414,49 @@ function MapSection({
             />
           </>
         )}
+      </SettingsPanel>
+      <WatchFieldDialog
+        selected={slot === null ? null : (fields[slot] ?? null)}
+        withGraphics={false}
+        onPick={(field) => {
+          onChange(fields.map((current, i) => (i === slot ? field : current)));
+          setSlot(null);
+        }}
+        onClose={() => setSlot(null)}
+      />
+    </SettingsSection>
+  );
+}
+
+/** The page of a planned session's step, and the values on it */
+function IntervalSection({
+  fields,
+  onChange,
+}: {
+  fields: string[];
+  onChange: (fields: string[]) => void;
+}) {
+  const [slot, setSlot] = useState<number | null>(null);
+  return (
+    <SettingsSection
+      title={m.watch_interval_page()}
+      description={m.watch_interval_page_hint()}
+    >
+      <SettingsPanel>
+        <div className="p-4">
+          <WatchIntervalPreview fields={fields} onSelect={setSlot} />
+        </div>
+        <ChoiceRow
+          id="watch-interval-field-count"
+          title={m.watch_field_count()}
+          value={fields.length}
+          choices={Array.from(
+            { length: WATCH_MAX_INTERVAL_FIELDS },
+            (_, i) => i + 1,
+          )}
+          label={String}
+          onChange={(count) => onChange(resizeWatchPage(fields, count))}
+        />
       </SettingsPanel>
       <WatchFieldDialog
         selected={slot === null ? null : (fields[slot] ?? null)}

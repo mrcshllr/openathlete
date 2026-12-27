@@ -221,6 +221,33 @@ final class WorkoutManager: NSObject {
     }
   }
 
+  /// The steps of the planned session, repeats unrolled
+  var plannedSteps: [RunStep] { runner?.steps ?? [] }
+
+  var canStepBack: Bool { runner?.canGoBack == true }
+
+  /// Takes the last change of steps back
+  func stepBack() {
+    guard state == .running, let runner, let metrics, let builder else { return }
+    changedStep(runner.back(activeTime: builder.elapsedTime(at: Date()), metrics: metrics))
+  }
+
+  func jump(to step: Int) {
+    guard state == .running, let runner, let metrics, let builder else { return }
+    changedStep(
+      runner.jump(to: step, activeTime: builder.elapsedTime(at: Date()), metrics: metrics))
+  }
+
+  private func changedStep(_ changed: Bool) {
+    guard changed, let metrics, let builder else { return }
+    closeLap()
+    countdown = nil
+    stepSummary = nil
+    outOfRangeSince = nil
+    interval = runner?.status(activeTime: builder.elapsedTime(at: Date()), metrics: metrics)
+    play(.notification)
+  }
+
   /// Back to the start screen after the summary
   func reset() {
     guard !isRecording else { return }
@@ -557,6 +584,14 @@ final class WorkoutManager: NSObject {
         settings.setMapFieldCount(mapFields)
       }
       snapshot = .preview
+      if ProcessInfo.processInfo.arguments.contains("-demoInterval") {
+        // A step on target, and with -demoRest the recovery after it
+        let rest = ProcessInfo.processInfo.arguments.contains("-demoRest")
+        hasSession = true
+        interval = rest ? .previewRest : .preview
+        snapshot.power3s = rest ? 236 : 312
+        runner = IntervalRunner(session: .preview, profile: nil)
+      }
       if ProcessInfo.processInfo.arguments.contains("-demoLayouts") {
         snapshot.elapsedTime = 4365
         snapshot.distance = 12_340

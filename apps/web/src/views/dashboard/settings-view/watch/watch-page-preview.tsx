@@ -95,7 +95,6 @@ export function WatchMapPreview({
   fields: string[];
   onSelect: (slot: number) => void;
 }) {
-  const rows = watchMapRows(fields);
   return (
     <div className="mx-auto flex h-88 w-full max-w-72 flex-col overflow-hidden rounded-[2.5rem] border-4 border-border bg-black text-white">
       <svg
@@ -140,41 +139,88 @@ export function WatchMapPreview({
         />
       </svg>
       <div className="flex min-h-0 flex-1 flex-col px-3 pt-1 pb-3">
-        {rows.map((slots) => (
-          <div key={slots[0]} className="flex min-h-0 flex-1">
-            {slots.map((slot) => {
-              const label = watchFieldLabel(fields[slot]);
-              return (
-                // role: the settings page gives plain buttons a fixed height
-                <div key={slot} className="flex min-w-0 flex-1">
-                  <button
-                    type="button"
-                    role="button"
-                    data-watch-map-slot={slot}
-                    aria-label={`${m.watch_field_choose()}: ${label}`}
-                    onClick={() => onSelect(slot)}
-                    className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-1 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-hidden"
-                  >
-                    <span className="w-full truncate text-center text-[11px] leading-tight text-white/70">
-                      {label}
-                    </span>
-                    <span
-                      className={cn(
-                        'font-semibold tabular-nums',
-                        rows.length === 1
-                          ? 'text-4xl'
-                          : 'text-xl leading-tight',
-                      )}
-                    >
-                      {watchFieldSample(fields[slot])}
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        ))}
+        <ValueRows fields={fields} slotName="map" onSelect={onSelect} />
       </div>
     </div>
+  );
+}
+
+/**
+ * The page of a planned session's step: what it asks for on top, a sample
+ * here, then the values, and the step to come.
+ */
+export function WatchIntervalPreview({
+  fields,
+  onSelect,
+}: {
+  fields: string[];
+  onSelect: (slot: number) => void;
+}) {
+  return (
+    <div className="mx-auto flex h-80 w-full max-w-72 flex-col gap-2 overflow-hidden rounded-[2.5rem] border-4 border-border bg-black px-4 pt-6 pb-5 text-white">
+      <div className="flex items-baseline justify-between px-2 text-sm font-semibold">
+        <span className="text-orange-400">{m.ui_interval()} 2/6</span>
+        <span>309–315 W</span>
+      </div>
+      <div aria-hidden="true" className="flex h-3 gap-1 px-2">
+        <span className="flex-3 rounded bg-blue-500/30" />
+        <span className="flex flex-4 justify-center rounded bg-green-500">
+          <span className="-my-1 w-1.5 rounded bg-white" />
+        </span>
+        <span className="flex-3 rounded bg-red-500/30" />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ValueRows fields={fields} slotName="interval" onSelect={onSelect} />
+      </div>
+    </div>
+  );
+}
+
+/** Values without graphics, in one row or two; each is a button */
+function ValueRows({
+  fields,
+  slotName,
+  onSelect,
+}: {
+  fields: string[];
+  slotName: 'map' | 'interval';
+  onSelect: (slot: number) => void;
+}) {
+  const rows = watchMapRows(fields);
+  return (
+    <>
+      {rows.map((slots) => (
+        <div key={slots[0]} className="flex min-h-0 flex-1">
+          {slots.map((slot) => {
+            const label = watchFieldLabel(fields[slot]);
+            return (
+              // role: the settings page gives plain buttons a fixed height
+              <div key={slot} className="flex min-w-0 flex-1">
+                <button
+                  type="button"
+                  role="button"
+                  {...{ [`data-watch-${slotName}-slot`]: slot }}
+                  aria-label={`${m.watch_field_choose()}: ${label}`}
+                  onClick={() => onSelect(slot)}
+                  className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-1 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-hidden"
+                >
+                  <span className="w-full truncate text-center text-[11px] leading-tight text-white/70">
+                    {label}
+                  </span>
+                  <span
+                    className={cn(
+                      'font-semibold tabular-nums',
+                      rows.length === 1 ? 'text-4xl' : 'text-xl leading-tight',
+                    )}
+                  >
+                    {watchFieldSample(fields[slot])}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </>
   );
 }

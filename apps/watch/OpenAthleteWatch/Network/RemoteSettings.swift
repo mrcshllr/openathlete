@@ -10,6 +10,8 @@ struct RemoteSportSettings: Codable, Equatable {
   var showMap: Bool
   /// Missing from a server older than the values under the map
   var mapFields: [String]?
+  /// Missing from a server older than the values of the interval page
+  var intervalFields: [String]?
   var intervalAlerts: Bool
   var ngpWindow: Int
   var colouredValues: Bool
@@ -20,6 +22,7 @@ struct RemoteSportSettings: Codable, Equatable {
     autoLapMeters = settings.autoLapMeters
     showMap = settings.showMap
     mapFields = settings.mapValues.map(\.rawValue)
+    intervalFields = settings.intervalValues.map(\.rawValue)
     intervalAlerts = settings.intervalAlerts
     ngpWindow = settings.ngpMinutes
     colouredValues = settings.colouredValues ?? false
@@ -33,6 +36,7 @@ struct RemoteSportSettings: Codable, Equatable {
     try container.encode(autoLapMeters, forKey: .autoLapMeters)
     try container.encode(showMap, forKey: .showMap)
     try container.encode(mapFields, forKey: .mapFields)
+    try container.encode(intervalFields, forKey: .intervalFields)
     try container.encode(intervalAlerts, forKey: .intervalAlerts)
     try container.encode(ngpWindow, forKey: .ngpWindow)
     try container.encode(colouredValues, forKey: .colouredValues)
@@ -53,6 +57,7 @@ struct RemoteSportSettings: Codable, Equatable {
     value.autoLapMeters = autoLapMeters
     value.showMap = showMap
     if let mapFields, !mapFields.isEmpty { value.mapFields = mapFields }
+    if let intervalFields, !intervalFields.isEmpty { value.intervalFields = intervalFields }
     value.intervalAlerts = intervalAlerts
     value.ngpWindow = ngpWindow
     value.colouredValues = colouredValues
