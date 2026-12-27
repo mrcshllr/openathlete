@@ -11,10 +11,14 @@ describe('gradeAdjustedSpeed', () => {
   });
 
   it('does not make a walk of a fast descent', () => {
-    // 4:03 /km at -13%: 7:31 with Minetti's curve, 5:12 by the running power
+    // 4:03 /km at -13%: 7:31 with Minetti's curve, 4:22 with Strava's
     const pace = 1000 / gradeAdjustedSpeed(1000 / 243, -0.13);
-    expect(pace).toBeGreaterThan(300);
-    expect(pace).toBeLessThan(325);
+    expect(pace).toBeGreaterThan(255);
+    expect(pace).toBeLessThan(275);
+  });
+
+  it('never adds effort to a steep descent, nor halves it', () => {
+    expect(gradeAdjustedSpeed(3, -0.25)).toBeCloseTo(3, 5);
   });
 
   it('gives a steep climb the effort of the running power', () => {

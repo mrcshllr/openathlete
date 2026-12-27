@@ -400,12 +400,15 @@ final class MetricsEngine {
   }
 
   /// Effort on a slope against the flat at the same speed, every 5 % from
-  /// -30 % to 30 %: the running power per speed of a Stryd foot pod on two
-  /// hilly runs. Minetti's curve, from a treadmill, made the NGP of a fast
-  /// descent that of a walk and gave steep climbs a fifth more. The server
-  /// has the same figures (`grade-adjusted-speed.ts`): change both together.
+  /// -30 % to 30 %. Uphill it is the running power per speed of a Stryd foot
+  /// pod on two hilly runs, downhill Strava's curve, drawn from the heart
+  /// rates of 6 million runs: 0.88 at -9 %, 1 at -18 %, and no more beyond,
+  /// where it has little data. The oxygen a descent takes is less, but tells
+  /// nothing of braking and of footing, and an NGP by it read as a walk. The
+  /// server has the same figures (`grade-adjusted-speed.ts`): change both
+  /// together.
   private static let effortFactors = [
-    0.89, 0.85, 0.81, 0.78, 0.79, 0.86, 1, 1.2, 1.55, 1.8, 2.1, 2.4, 2.7,
+    1, 1, 1, 0.96, 0.88, 0.92, 1, 1.2, 1.55, 1.8, 2.1, 2.4, 2.7,
   ]
 
   /// How much more effort a slope takes than the flat at the same speed.

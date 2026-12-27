@@ -86,7 +86,7 @@ final class MetricsEngineTests: XCTestCase {
   func testDescentIsNotShownAsAWalk() {
     // 4:10 /km at -12 %: Minetti's curve made 7:40 of it
     let run = record(seconds: 300, grade: -0.12) { _ in 4 }.dropFirst(60)
-    for m in run { XCTAssertEqual(pace(m.gradeAdjustedSpeed), 318, accuracy: 25) }
+    for m in run { XCTAssertEqual(pace(m.gradeAdjustedSpeed), 274, accuracy: 25) }
     // Never a leap from one slope to the next
     for percent in -40..<40 {
       let step =
