@@ -3,8 +3,10 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  WATCH_DEFAULT_INTERVAL_FIELDS,
   WATCH_DEFAULT_MAP_FIELDS,
   WATCH_FIELDS,
+  WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
   WATCH_SPORTS,
   defaultWatchSportSettings,
@@ -60,6 +62,17 @@ describe('watch app sources', () => {
       ...WATCH_DEFAULT_MAP_FIELDS,
     ]);
     expect(source).toContain(`maxMapFields = ${WATCH_MAX_MAP_FIELDS}\n`);
+  });
+
+  it('has the values of the interval page of the watch', () => {
+    const source = swift('SportSettings.swift');
+    const [, list] = source.match(/defaultIntervalFields[^=]*= \[([^\]]+)\]/)!;
+    expect([...list.matchAll(/\.(\w+)/g)].map((m) => m[1])).toEqual([
+      ...WATCH_DEFAULT_INTERVAL_FIELDS,
+    ]);
+    expect(source).toContain(
+      `maxIntervalFields = ${WATCH_MAX_INTERVAL_FIELDS}\n`,
+    );
   });
 
   it('starts from the default pages of the watch', () => {

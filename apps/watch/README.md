@@ -46,14 +46,20 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   Barometer über 20 Sekunden.
 - **Runden:** Auto-Runde je Sportart und eine Rundentaste. Die Runden werden als Runden
   im Training gespeichert.
-- **Geplante Einheiten:** Die heutigen Einheiten kommen von deinem Server
-  (`GET /watch/today`). Die Ziele werden wie beim Garmin-Export in feste Bereiche
-  umgerechnet. Jeder Schritt wird zu einer Runde, mit Countdown und Vibration beim
-  Wechsel.
+- **Geplante Einheiten:** Die Einheiten von heute und den nächsten 7 Tagen kommen von deinem
+  Server (`GET /watch/today`) und bleiben auf der Uhr, auch ohne Netz. Vor dem Start zeigt sie
+  das Profil und alle Schritte. Die Ziele werden wie beim Garmin-Export in feste Bereiche
+  umgerechnet. Jeder Schritt wird zu einer Runde, mit Countdown und Vibration beim Wechsel.
+- **Intervall-Seite:** Eine geplante Einheit beginnt auf ihr. Oben stehen Schritt und Ziel mit
+  Zielbalken, darunter 1 bis 6 Werte je Sportart (auf der Uhr „Werte auf der
+  Intervall-Seite“ oder in der App); vorgegeben sind Rest, Messwert, Puls und der
+  Durchschnitt des Schritts.
+  - In der Erholung zeigt sie den Countdown groß, dazu den nächsten Schritt.
+  - Antippen öffnet die Liste aller Schritte; von dort springt man zu jedem Schritt.
+  - „Schritt zurück“ in der Bilanz nach einem Schritt wiederholt ihn. Das beginnt eine neue
+    Runde, die schon gespeicherten Runden bleiben.
 - **Zielbereich bei geplanten Einheiten:**
-  - Die Intervall-Seite zeigt den Messwert groß und eingefärbt, dazu einen Hinweis in
-    Worten („schneller“, „langsamer“, „im Ziel“) und einen Zonenbalken: zu leicht in blau,
-    im Ziel in grün, zu hart in rot.
+  - Der Messwert ist eingefärbt: zu leicht in blau, im Ziel in grün, zu hart in rot.
   - Auf allen anderen Datenseiten zeigt ein farbiger Rand denselben Status.
   - Nach jedem Schritt erscheint 5 Sekunden lang dessen Bilanz: Durchschnitt, Anteil der
     Zeit im Ziel und der nächste Schritt.

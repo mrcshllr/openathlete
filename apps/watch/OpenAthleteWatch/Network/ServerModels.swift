@@ -3,6 +3,8 @@ import Foundation
 /// GET /watch/today: the day's sessions, zones and reference values
 struct TodayResponse: Codable {
   var sessions: [PlannedSession]
+  /// The week after; missing from a server older than it
+  var upcoming: [PlannedSession]?
   var metrics: [String: Double]
   var zones: Zones
 
@@ -10,6 +12,18 @@ struct TodayResponse: Codable {
     var HEARTRATE: [Zone]
     var POWER: [Zone]
     var PACE: [Zone]
+  }
+
+  /// The sessions of a day, when this was fetched for `fetched`: the days
+  /// after it come from the week ahead, also without network
+  func sessions(on day: String, fetched: String?) -> [PlannedSession] {
+    if day == fetched { return sessions }
+    return (upcoming ?? []).filter { $0.date == day }
+  }
+
+  /// Those after a day, the next first
+  func sessions(after day: String) -> [PlannedSession] {
+    (upcoming ?? []).filter { ($0.date ?? "") > day }
   }
 
   static let empty = TodayResponse(
@@ -26,6 +40,8 @@ struct Zone: Codable, Hashable {
 
 struct PlannedSession: Codable, Identifiable, Hashable {
   var eventId: Int
+  /// The day it is planned for, YYYY-MM-DD
+  var date: String?
   var name: String
   var sport: String
   var description: String

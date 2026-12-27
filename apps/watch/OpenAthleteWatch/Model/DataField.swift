@@ -31,6 +31,8 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
   case heartRateTrend, paceTrend, gradedPaceTrend, powerTrend
   case paceAgainstAverage, timeInZones, altitudeProfile, lapBars, lapProgress
   case gradeSlope, cadenceBand
+  // Planned session, added later
+  case stepValue, stepAverage, stepNumber
 
   var id: String { rawValue }
 
@@ -88,7 +90,7 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lapBars, .lapProgress: return [.graphic, .lap]
     case .cadenceBand: return [.graphic, .form]
     case .stepRemaining: return [.session, .time, .distance]
-    case .stepTarget: return [.session]
+    case .stepTarget, .stepValue, .stepAverage, .stepNumber: return [.session]
     }
   }
 
@@ -163,6 +165,9 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lapProgress: return "Runde Fortschritt"
     case .gradeSlope: return "Steigung Bild"
     case .cadenceBand: return "Kadenz gegen Ø"
+    case .stepValue: return "Schritt Messwert"
+    case .stepAverage: return "Schritt Messwert Ø"
+    case .stepNumber: return "Schritt Nr."
     }
   }
 
@@ -231,6 +236,10 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lapProgress: return "RUNDE"
     case .gradeSlope: return "STEIGUNG"
     case .cadenceBand: return "KADENZ"
+    // The recording names the measure of the step's target instead
+    case .stepValue: return "MESSWERT"
+    case .stepAverage: return "MESSWERT Ø"
+    case .stepNumber: return "SCHRITT"
     }
   }
 
@@ -265,6 +274,8 @@ struct FieldValue {
   var unit: String = ""
   /// A colour hint: in, below or above the target of the current step
   var status: TargetStatus? = nil
+  /// Instead of the field's own, where the figure depends on the step
+  var label: String? = nil
 }
 
 enum TargetStatus { case below, inRange, above }
@@ -349,7 +360,31 @@ extension DataField {
       return DataField.lapDistance.value(m, interval: interval)
     case .gradeSlope: return DataField.grade.value(m, interval: interval)
     case .cadenceBand: return DataField.cadence.value(m, interval: interval)
+    case .stepValue:
+      guard let interval, let target = interval.target else {
+        return (m.showsPace ? DataField.pace : .speed).labelledValue(m, interval: interval)
+      }
+      return FieldValue(
+        text: interval.currentText ?? "--", unit: target.kind == .pace ? "/km" : "",
+        status: interval.status, label: target.label)
+    case .stepAverage:
+      let field = interval?.target?.averageField ?? (m.showsPace ? .lapPace : .lapSpeed)
+      return field.labelledValue(m, interval: interval)
+    case .stepNumber:
+      guard let interval else { return FieldValue(text: "--") }
+      return FieldValue(
+        text: interval.step.repeatLabel ?? "\(min(interval.index, interval.count))/\(interval.count)")
     }
+  }
+}
+
+extension DataField {
+  /// A figure shown in another field's place, under its own name
+  fileprivate func labelledValue(_ m: MetricsSnapshot, interval: IntervalStatus?) -> FieldValue {
+    var value = value(m, interval: interval)
+    value.label = label
+    if labelNamesUnit { value.unit = "" }
+    return value
   }
 }
 

@@ -29,6 +29,41 @@ struct StepTarget: Hashable {
     }
   }
 
+  /// The measure held against the target, named as its data field
+  var label: String {
+    switch kind {
+    case .heartRate: return DataField.heartRate.label
+    case .power: return DataField.power3s.label
+    case .pace: return DataField.gradeAdjustedPace.label
+    case .speed: return DataField.speed.label
+    case .cadence: return DataField.cadence.label
+    }
+  }
+
+  /// Its average over the step, which is a lap
+  var averageField: DataField {
+    switch kind {
+    case .heartRate: return .lapHeartRate
+    case .power: return .lapPower
+    case .pace: return .lapNormalizedGradedPace
+    case .speed: return .lapSpeed
+    case .cadence: return .averageCadence
+    }
+  }
+
+  /// The target's part of the bar, the two sides share the rest
+  static let barTarget = 0.4
+
+  /// Where a value stands on the bar, 0...1: the target in the middle, and a
+  /// fifth of the limits on either side of it
+  func position(_ value: Double) -> Double {
+    let side = (1 - Self.barTarget) / 2
+    if value < low { return side * max(0, 1 - (low - value) / (low * 0.2)) }
+    if value > high { return 1 - side * max(0, 1 - (value - high) / (high * 0.2)) }
+    guard high > low else { return 0.5 }
+    return side + Self.barTarget * (value - low) / (high - low)
+  }
+
   func format(_ value: Double?) -> String {
     switch kind {
     case .pace: return Format.pace(value)
@@ -83,6 +118,25 @@ struct RunStep: Hashable {
   var targetNote: String?
   /// "2/5" inside a repeat
   var repeatLabel: String?
+
+  /// "Belastung 2/6"
+  var numberedTitle: String { repeatLabel.map { "\(title) \($0)" } ?? title }
+
+  var isRecovery: Bool { intensity == "REST" || intensity == "RECOVERY" }
+
+  /// Its length in words, or what ends it
+  var durationText: String {
+    switch duration {
+    case .time(let seconds): return Format.duration(seconds)
+    case .distance(let meters):
+      let value = Format.distance(meters)
+      return "\(value.text) \(value.unit)"
+    case .calories(let kcal): return "\(Int(kcal)) kcal"
+    case .heartRateBelow(let bpm): return "bis Puls < \(Int(bpm))"
+    case .heartRateAbove(let bpm): return "bis Puls > \(Int(bpm))"
+    case .lapButton: return "bis Rundentaste"
+    }
+  }
 
   static func intensityTitle(_ intensity: String) -> String {
     switch intensity {
@@ -175,6 +229,8 @@ struct IntervalStatus {
   var progress: Double?
   var target: StepTarget?
   var status: TargetStatus?
+  /// The measure now, m/s for pace and speed
+  var value: Double?
   var currentText: String?
   var next: RunStep?
   var finished: Bool
@@ -234,6 +290,19 @@ final class IntervalRunner {
   private var inTargetSeconds: Double = 0
   private var valueSum: Double = 0
   private(set) var results: [StepResult] = []
+
+  /// Where the step before a change stood, to take the change back
+  private struct Mark {
+    var index: Int
+    var startTime: TimeInterval
+    var startDistance: Double
+    var startCalories: Double
+    var measuredSeconds: Double
+    var inTargetSeconds: Double
+    var valueSum: Double
+    var results: Int
+  }
+  private var marks: [Mark] = []
 
   init(session: PlannedSession, profile: AthleteProfile?) {
     self.session = session
@@ -312,6 +381,7 @@ final class IntervalRunner {
   @discardableResult
   func advance(activeTime: TimeInterval, metrics: MetricsEngine) -> Event {
     guard !finished, let step = current else { return .none }
+    mark()
     _ = close(step, activeTime: activeTime)
     index += 1
     if index >= steps.count {
@@ -320,6 +390,63 @@ final class IntervalRunner {
     }
     begin(activeTime: activeTime, distance: metrics.totalDistance, calories: metrics.calories)
     return .advanced
+  }
+
+  private func mark() {
+    marks.append(
+      Mark(
+        index: index, startTime: startTime, startDistance: startDistance,
+        startCalories: startCalories, measuredSeconds: measuredSeconds,
+        inTargetSeconds: inTargetSeconds, valueSum: valueSum, results: results.count))
+  }
+
+  /// Any step of the session, before or after the current one; also once all
+  /// of them are done
+  @discardableResult
+  func jump(to target: Int, activeTime: TimeInterval, metrics: MetricsEngine) -> Bool {
+    guard steps.indices.contains(target), finished || target != index else { return false }
+    if let step = current {
+      mark()
+      _ = close(step, activeTime: activeTime)
+    }
+    index = target
+    finished = false
+    begin(activeTime: activeTime, distance: metrics.totalDistance, calories: metrics.calories)
+    return true
+  }
+
+  var canGoBack: Bool { !marks.isEmpty }
+
+  /// Back to the step before the last change. Left early, by the button, it
+  /// goes on where it was, as if the button had not been pressed; at its end
+  /// already, it starts anew.
+  @discardableResult
+  func back(activeTime: TimeInterval, metrics: MetricsEngine) -> Bool {
+    guard let last = marks.popLast(), let step = steps[safe: last.index] else { return false }
+    index = last.index
+    finished = false
+    let isOver: Bool
+    switch step.duration {
+    case .time(let seconds): isOver = activeTime - last.startTime >= seconds
+    case .distance(let meters): isOver = metrics.totalDistance - last.startDistance >= meters
+    case .calories(let kcal): isOver = metrics.calories - last.startCalories >= kcal
+    case .heartRateBelow, .heartRateAbove: isOver = true
+    case .lapButton: isOver = false
+    }
+    if isOver {
+      begin(activeTime: activeTime, distance: metrics.totalDistance, calories: metrics.calories)
+      return true
+    }
+    startTime = last.startTime
+    startDistance = last.startDistance
+    startCalories = last.startCalories
+    measuredSeconds = last.measuredSeconds
+    inTargetSeconds = last.inTargetSeconds
+    valueSum = last.valueSum
+    lastCountdown = nil
+    // Its result was not the end of it
+    results.removeLast(max(0, results.count - last.results))
+    return true
   }
 
   /// The end of the recording inside a step: what was done of it counts in
@@ -335,7 +462,8 @@ final class IntervalRunner {
       guard let last = steps.last else { return nil }
       return IntervalStatus(
         step: last, index: steps.count, count: steps.count, remainingText: "Fertig",
-        remainingUnit: "", progress: 1, target: nil, status: nil, currentText: nil, next: nil,
+        remainingUnit: "", progress: 1, target: nil, status: nil, value: nil, currentText: nil,
+        next: nil,
         finished: true)
     }
     var remainingText = "Runde"
@@ -370,7 +498,7 @@ final class IntervalRunner {
     return IntervalStatus(
       step: step, index: index + 1, count: steps.count, remainingText: remainingText,
       remainingUnit: remainingUnit, progress: progress, target: step.target,
-      status: step.target?.status(value), currentText: step.target?.format(value),
+      status: step.target?.status(value), value: value, currentText: step.target?.format(value),
       next: steps[safe: index + 1], finished: false)
   }
 }

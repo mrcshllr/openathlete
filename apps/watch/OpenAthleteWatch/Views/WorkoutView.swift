@@ -10,6 +10,7 @@ struct WorkoutView: View {
   @State private var selection = Self.firstPage
   @State private var mapZoom = MapZoom()
   @State private var isMovingMap = false
+  @State private var isShowingSteps = false
 
   @FocusState private var hasCrown: Bool
   @State private var crown = 0.0
@@ -28,6 +29,19 @@ struct WorkoutView: View {
     return 1
   }
 
+  /// A planned session starts on its steps
+  private func showIntervalFirst() {
+    #if DEBUG
+      if WorkoutManager.isDemo { return }
+    #endif
+    if workout.hasSession { selection = Self.intervalPage }
+  }
+
+  /// The page to follow: the step of a planned session, else the first one
+  private var mainPage: Int {
+    workout.hasSession && workout.interval?.finished != true ? Self.intervalPage : 1
+  }
+
   /// The pages' tags, from left to right
   private var pages: [Int] {
     var tags = Array(0...workout.settings.pages.count)
@@ -39,12 +53,12 @@ struct WorkoutView: View {
   var body: some View {
     let settings = workout.settings
     TabView(selection: $selection) {
-      ControlsView(selection: $selection).tag(0)
+      ControlsView(selection: $selection, mainPage: mainPage).tag(0)
       ForEach(Array(settings.pages.enumerated()), id: \.element.id) { index, page in
         DataPageView(page: page).tag(index + 1)
       }
       if workout.hasSession {
-        IntervalView().tag(Self.intervalPage)
+        IntervalPageView { isShowingSteps = true }.tag(Self.intervalPage)
       }
       if settings.showMap {
         MapPageView(zoom: mapZoom) { isMovingMap = true }.tag(Self.mapPage)
@@ -75,11 +89,14 @@ struct WorkoutView: View {
       if let result = workout.stepSummary {
         StepSummaryOverlay(
           result: result, next: workout.interval?.finished == false ? workout.interval?.step : nil,
+          onBack: workout.canStepBack ? { workout.stepBack() } : nil,
           onDismiss: { workout.dismissStepSummary() })
       } else if let seconds = workout.countdown {
         CountdownOverlay(seconds: seconds)
       }
     }
+    .sheet(isPresented: $isShowingSteps, onDismiss: { hasCrown = true }) { StepListView() }
+    .onAppear { showIntervalFirst() }
     // One listener for all pages, so that none of them can keep the crown
     .focusable()
     .focused($hasCrown)
@@ -219,8 +236,8 @@ struct DataPageGrid: View {
 
   @ViewBuilder
   private func cell(slot: Int, field: DataField, size: CGSize, figure: CGFloat) -> some View {
-    let label = field.label(ngpMinutes: ngpMinutes)
     let value = field.value(snapshot, interval: interval)
+    let label = value.label ?? field.label(ngpMinutes: ngpMinutes)
     let tint = coloured ? field.tint : .primary
     let content = Group {
       if field.isGraphic {
@@ -285,7 +302,7 @@ struct DataPageGrid: View {
 }
 
 /// The time of day, the recording's state and the lap
-private struct StatusLine: View {
+struct StatusLine: View {
   @Environment(WorkoutManager.self) private var workout
 
   var body: some View {
@@ -370,109 +387,9 @@ func statusColor(_ status: TargetStatus?) -> Color {
 
 func intensityColor(_ intensity: String) -> Color {
   switch intensity {
-  case "WARMUP", "COOLDOWN": return .blue
-  case "REST", "RECOVERY": return .gray
+  case "WARMUP", "COOLDOWN": return Color(red: 0.35, green: 0.66, blue: 1)
+  case "REST", "RECOVERY": return Color(red: 0.72, green: 0.75, blue: 0.8)
   default: return .orange
-  }
-}
-
-/// The current step of a planned session (variant B): the value against the
-/// target, large and coloured, what to do in a word, the zone bar, what is
-/// left and what comes next
-struct IntervalView: View {
-  @Environment(WorkoutManager.self) private var workout
-
-  var body: some View {
-    if let status = workout.interval {
-      VStack(spacing: 3) {
-        HStack {
-          Text(status.step.title).font(.headline).foregroundStyle(intensityColor(status.step.intensity))
-          Spacer()
-          Text(status.step.repeatLabel ?? "\(min(status.index, status.count))/\(status.count)")
-            .font(.footnote).foregroundStyle(.secondary)
-        }
-        if let target = status.target {
-          HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(status.currentText ?? "--")
-              .font(.system(size: 40, weight: .semibold, design: .rounded))
-              .monospacedDigit()
-              .foregroundStyle(statusColor(status.status))
-              .lineLimit(1)
-              .minimumScaleFactor(0.5)
-            Text(target.unit).font(.footnote).foregroundStyle(.secondary)
-            Spacer(minLength: 0)
-          }
-          HStack {
-            Text(target.advice(status.status))
-              .font(.footnote.weight(.semibold))
-              .foregroundStyle(statusColor(status.status))
-            Spacer()
-          }
-          ZoneBar(target: target, status: status.status)
-        } else if let note = status.step.targetNote {
-          Text(note).font(.footnote).foregroundStyle(.secondary)
-        }
-        Spacer(minLength: 0)
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-          Text(status.remainingText)
-            .font(.system(size: status.target == nil ? 40 : 22, weight: .semibold, design: .rounded))
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-          Text(status.remainingUnit.isEmpty ? (status.finished ? "" : "Rest") : status.remainingUnit)
-            .font(.caption2).foregroundStyle(.secondary)
-          Spacer(minLength: 0)
-        }
-        if let progress = status.progress {
-          ProgressView(value: progress).tint(intensityColor(status.step.intensity))
-        }
-        if let next = status.next {
-          Text("Danach: \(next.title)\(next.target.map { " · \($0.rangeText)" } ?? "")")
-            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else if status.finished {
-          Text("Einheit beendet – weiter frei").font(.caption2).foregroundStyle(.secondary)
-        }
-      }
-      .padding(.horizontal, 6)
-    } else {
-      Text("Keine geplanten Schritte").foregroundStyle(.secondary)
-    }
-  }
-}
-
-/// Too easy, on target, too hard: the active part lit, the others dim, with
-/// the limits under it (easy side left)
-private struct ZoneBar: View {
-  let target: StepTarget
-  let status: TargetStatus?
-
-  var body: some View {
-    GeometryReader { geometry in
-      // The target in the middle, a little wider than the two sides
-      let unit = max(0, (geometry.size.width - 6) / 3.3)
-      VStack(spacing: 1) {
-        HStack(spacing: 3) {
-          segment(.below, color: .blue).frame(width: unit)
-          segment(.inRange, color: .green).frame(width: unit * 1.3)
-          segment(.above, color: .red).frame(width: unit)
-        }
-        .frame(height: 10)
-        HStack(spacing: 3) {
-          Text(target.lowText).frame(width: unit + 14, alignment: .trailing)
-          Spacer(minLength: 0)
-          Text(target.highText).frame(width: unit + 14, alignment: .leading)
-        }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-      }
-    }
-    .frame(height: 26)
-  }
-
-  private func segment(_ kind: TargetStatus, color: Color) -> some View {
-    RoundedRectangle(cornerRadius: 3).fill(color.opacity(status == kind ? 1 : 0.25))
   }
 }
 
@@ -480,11 +397,13 @@ private struct ZoneBar: View {
 struct StepSummaryOverlay: View {
   let result: StepResult
   let next: RunStep?
+  /// Takes the change of steps back
+  let onBack: (() -> Void)?
   let onDismiss: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
-      Text("\(result.step.title) fertig")
+      Text("\(result.step.numberedTitle) fertig")
         .font(.footnote.weight(.semibold))
         .foregroundStyle(intensityColor(result.step.intensity))
       if let target = result.step.target {
@@ -494,7 +413,6 @@ struct StepSummaryOverlay: View {
             .monospacedDigit()
           Text(target.unit).font(.caption2).foregroundStyle(.secondary)
         }
-        Text("Ziel \(target.rangeText)").font(.caption2).foregroundStyle(.secondary)
         if let share = result.inTarget {
           Text("\(Int((share * 100).rounded())) % im Ziel")
             .font(.footnote.weight(.semibold))
@@ -507,13 +425,18 @@ struct StepSummaryOverlay: View {
       }
       Divider().padding(.vertical, 2)
       if let next {
-        Text("Danach").font(.caption2).foregroundStyle(.secondary)
-        Text(next.title).font(.footnote.weight(.semibold))
+        Text("Jetzt").font(.caption2).foregroundStyle(.secondary)
+        Text("\(next.title) \(next.durationText)").font(.footnote.weight(.semibold))
+          .lineLimit(1).minimumScaleFactor(0.7)
         if let target = next.target {
           Text("\(target.rangeText) \(target.unit)").font(.caption2).foregroundStyle(.secondary)
         }
       } else {
         Text("Einheit geschafft").font(.footnote.weight(.semibold))
+      }
+      if let onBack {
+        Spacer(minLength: 0)
+        Button("Schritt zurück", action: onBack).font(.footnote.weight(.semibold))
       }
     }
     .padding(10)
@@ -540,6 +463,8 @@ struct CountdownOverlay: View {
 /// Pause, lap, end, water lock
 struct ControlsView: View {
   @Binding var selection: Int
+  /// Where a tap on pause or lap leads back to
+  let mainPage: Int
   @Environment(WorkoutManager.self) private var workout
   @State private var confirmEnd = false
 
@@ -552,14 +477,14 @@ struct ControlsView: View {
           symbol: workout.state == .paused ? "play.fill" : "pause.fill", tint: .yellow
         ) {
           if workout.state == .paused { workout.resume() } else { workout.pause() }
-          selection = 1
+          selection = mainPage
         }
         control(
           workout.hasSession ? "Nächster" : "Runde",
           symbol: workout.hasSession ? "forward.end.fill" : "flag.fill", tint: .blue
         ) {
           workout.lap()
-          selection = 1
+          selection = mainPage
         }
       }
       HStack(spacing: 8) {
