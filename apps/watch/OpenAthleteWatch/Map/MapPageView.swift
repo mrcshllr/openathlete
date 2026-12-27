@@ -55,6 +55,8 @@ final class MapCamera {
 /// display. A swipe over the values turns the page.
 struct MapPageView: View {
   let camera: MapCamera
+  /// The enlarged map lies over it
+  let isCovered: Bool
   let onEnlarge: () -> Void
   @Environment(WorkoutManager.self) private var workout
   @State private var showsScale = false
@@ -137,7 +139,9 @@ struct MapPageView: View {
           }
         }
         .overlay(alignment: .bottomTrailing) {
-          if camera.movedCenter != nil {
+          // The enlarged map has its own; hiding this one from VoiceOver has no
+          // effect inside the paged view
+          if camera.movedCenter != nil, !isCovered {
             FollowButton(camera: camera, size: 34).padding(.trailing, 1).padding(.bottom, 12)
           }
         }
