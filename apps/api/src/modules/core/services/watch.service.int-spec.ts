@@ -171,6 +171,26 @@ describe('watch sessions (PostgreSQL)', () => {
     ]);
   });
 
+  it('gives the week after the day too, for a watch without network', async () => {
+    await plan(9100, '2026-03-09');
+    await plan(9101, '2026-03-10');
+    await plan(9103, '2026-03-17');
+    await plan(9102, '2026-03-12');
+    await plan(9104, '2026-03-18');
+
+    const today = await service.today(athlete, '2026-03-10');
+
+    expect(today.sessions.map((s) => [s.eventId, s.date])).toEqual([
+      [9101, '2026-03-10'],
+    ]);
+    expect(today.upcoming.map((s) => [s.eventId, s.date])).toEqual([
+      [9102, '2026-03-12'],
+      [9103, '2026-03-17'],
+    ]);
+    // With steps to follow, as the day's own
+    expect(today.upcoming[0].steps).toHaveLength(2);
+  });
+
   it('gives an empty day, and nothing to a user who is not an athlete', async () => {
     await plan(9101, '2026-03-10');
     expect((await service.today(athlete, '2026-03-12')).sessions).toEqual([]);
