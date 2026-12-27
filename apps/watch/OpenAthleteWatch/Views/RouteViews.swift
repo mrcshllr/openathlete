@@ -34,7 +34,7 @@ struct RouteListView: View {
         }
       }
       if store.routes.isEmpty {
-        Text("Importiere eine GPX-Datei in der OpenAthlete-App unter Einstellungen → Routen.")
+        Text("Zeichne oder importiere eine Route in der OpenAthlete-App unter Einstellungen → Routen.")
           .font(.footnote).foregroundStyle(.secondary)
       }
       if let problem = store.problem {

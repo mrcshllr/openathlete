@@ -65,7 +65,11 @@ final class RouteStore {
   /// be followed without network. Then goes on with maps cut short.
   @MainActor
   func refresh(_ account: Account = .shared) async {
-    guard account.isSignedIn else { return }
+    guard account.isSignedIn else {
+      // Said, not left out: an empty list looks like no route on the server
+      problem = "Nicht angemeldet: Melde dich auf der Uhr an, dann kommen deine Routen."
+      return
+    }
     do {
       let data = try await account.load("route")
       let list = try JSONDecoder().decode([RouteSummary].self, from: data)
@@ -83,8 +87,11 @@ final class RouteStore {
         try JSONEncoder().encode(held).write(to: heldFile, options: .atomic)
       }
       problem = nil
+    } catch is CancellationError {
+      // The list was left meanwhile
+    } catch let error as URLError where error.code == .cancelled {
     } catch ServerError.status(404) {
-      // A server older than the routes has none
+      problem = "Dein Server kennt noch keine Routen. Bringe ihn auf den neuesten Stand."
     } catch {
       problem = "Routen: \(error.localizedDescription)"
     }
