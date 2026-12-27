@@ -207,6 +207,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = OpenAthlete;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "OpenAthlete verbindet deinen Laufsensor und deinen HF-Gurt.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "OpenAthlete liest Puls, Leistung und Distanz während der Aufzeichnung.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "OpenAthlete speichert deine Aufzeichnungen als Training in Apple Health, von dort holt sie die OpenAthlete-App auf dem iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "OpenAthlete zeichnet deine Strecke auf und zeigt sie auf der Karte.";
@@ -242,6 +243,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = OpenAthlete;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "OpenAthlete verbindet deinen Laufsensor und deinen HF-Gurt.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "OpenAthlete liest Puls, Leistung und Distanz während der Aufzeichnung.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "OpenAthlete speichert deine Aufzeichnungen als Training in Apple Health, von dort holt sie die OpenAthlete-App auf dem iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "OpenAthlete zeichnet deine Strecke auf und zeigt sie auf der Karte.";

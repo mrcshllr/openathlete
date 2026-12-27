@@ -50,6 +50,21 @@ final class MetricsEngine {
   private static let heartRateLost: TimeInterval = 30
   private static let powerLost: TimeInterval = 15
 
+  // The athlete's own sensors, which come before the watch's while they speak
+  private var strapAge = TimeInterval.infinity
+  private var footPodAge = TimeInterval.infinity
+  private var footPodSpeed: Double?
+  private var footPodDistanceSpeed: Double?
+  private var footPodCadence: Double?
+  /// Once a foot pod has measured the power, the watch's own no longer
+  /// counts: it is computed differently, and an average of both is neither
+  private(set) var hasFootPodPower = false
+  /// Meters the foot pod counted, for Apple Health
+  private(set) var footPodDistance: Double = 0
+  /// The watch's distance up to which it is part of the total
+  private var countedByWatch: Double = 0
+  private static let sensorLost: TimeInterval = 5
+
   // Per-second history, for windows over time and distance
   private struct Second {
     var activeTime: TimeInterval
@@ -122,14 +137,47 @@ final class MetricsEngine {
   // MARK: - Samples
 
   func addHeartRate(_ bpm: Double) {
+    guard !strapSpeaks else { return }
     heartRate = bpm
     heartRateAge = 0
   }
 
   func addPower(_ watts: Double) {
+    guard !hasFootPodPower else { return }
     power = watts
     powerAge = 0
   }
+
+  func addStrapHeartRate(_ bpm: Double) {
+    heartRate = bpm
+    heartRateAge = 0
+    strapAge = 0
+  }
+
+  func addFootPodPower(_ watts: Double) {
+    hasFootPodPower = true
+    power = watts
+    powerAge = 0
+  }
+
+  /// Nil for what the athlete wants from the watch instead
+  func addFootPod(pace: Double?, distance: Double?, cadence: Double?) {
+    footPodSpeed = pace
+    footPodDistanceSpeed = distance
+    footPodCadence = cadence
+    footPodAge = 0
+  }
+
+  /// Disconnected: at once, without waiting for the silence to be noticed
+  func forgetStrap() { strapAge = .infinity }
+  func forgetFootPod() {
+    footPodAge = .infinity
+    if hasFootPodPower { power = nil }
+  }
+
+  var strapSpeaks: Bool { strapAge <= Self.sensorLost }
+  private var footPodSpeaks: Bool { footPodAge <= Self.sensorLost }
+  var footPodCountsDistance: Bool { footPodSpeaks && footPodDistanceSpeed != nil }
 
   func addCyclingCadence(_ rpm: Double) {
     cyclingCadence = rpm
@@ -191,11 +239,24 @@ final class MetricsEngine {
     totals.activeTime = activeTime
     // Apple Health's distance where it measures one, the GPS's otherwise
     // (skiing has none before watchOS 11); never backwards
+    // After a foot pod the GPS's: Apple Health's then holds the pod's meters
     let measured =
-      sport.kind == .ski || builderDistance == 0
-      ? max(builderDistance, gpsDistance) : builderDistance
-    if measured > totals.distance {
-      totals.distance = measured
+      footPodDistance > 0
+      ? gpsDistance
+      : sport.kind == .ski || builderDistance == 0
+        ? max(builderDistance, gpsDistance) : builderDistance
+    if footPodCountsDistance, let speed = footPodDistanceSpeed {
+      if isActive, speed > 0 {
+        let meters = speed * advanced
+        footPodDistance += meters
+        totals.distance += meters
+        distanceChangedAt = activeTime
+      }
+      // What the watch measured meanwhile is counted already
+      countedByWatch = footPodDistance > 0 ? gpsDistance : measured
+    } else if measured > countedByWatch {
+      totals.distance += measured - countedByWatch
+      countedByWatch = measured
       distanceChangedAt = activeTime
     }
     // Standing still, no burst comes: the averages then fall as they should
@@ -229,6 +290,8 @@ final class MetricsEngine {
     heartRateAge += passed
     powerAge += passed
     cadenceAge += passed
+    strapAge += passed
+    footPodAge += passed
     if heartRateAge > Self.heartRateLost { heartRate = nil }
     if powerAge > Self.powerLost { power = nil }
     if cadenceAge > Self.powerLost { cyclingCadence = nil }
@@ -317,11 +380,12 @@ final class MetricsEngine {
   /// The longest wait between two bursts of Apple Health's distance
   private static let longestBurst: TimeInterval = 15
 
-  /// This second's speed: the GPS's own, measured on the satellites' signal
+  /// This second's speed: the foot pod's, else the GPS's own, measured on the satellites' signal
   /// and independent of the distance. Without a recent fix, the distance
   /// between two changes, never up to now: Apple Health's bursts would make
   /// the speed leap with each one that enters or leaves the window.
   private func measuredSpeed(now: Date, activeTime: TimeInterval) -> Double? {
+    if footPodSpeaks, let footPodSpeed { return footPodSpeed }
     if let fix = lastLocation, fix.speed >= 0, fix.speedAccuracy <= 2,
       now.timeIntervalSince(fix.timestamp) <= 5
     {
@@ -473,9 +537,11 @@ final class MetricsEngine {
   /// Meters an hour, over the last 30 s
   func verticalSpeed() -> Double? { climbRate(window: 30).map { $0 * 3600 } }
 
-  /// Steps a minute from Apple Health's step count, or the bike's sensor
+  /// Steps a minute from the foot pod or Apple Health's step count, or the
+  /// bike's sensor
   private func currentCadence() -> Double? {
     if sport.kind == .bike { return cyclingCadence }
+    if footPodSpeaks, let footPodCadence { return footPodCadence }
     guard let steps else { return nil }
     return rate(of: steps, at: totals.activeTime, changedAt: stepsChangedAt) { $0.steps }
       .map { $0 * 60 }

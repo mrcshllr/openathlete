@@ -88,6 +88,26 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **Sensorausfall:** Kommt 30 Sekunden kein Puls oder 15 Sekunden keine Leistung, zeigt das
   Feld nichts mehr an, statt den letzten Wert stehen zu lassen.
 
+### Sensoren (Laufsensor und HF-Gurt)
+
+Unter „Sensoren“ koppelst du einen Laufsensor (Stryd oder einen anderen Footpod) und einen
+HF-Gurt direkt mit der App: Art wählen, in der Suche antippen, fertig. watchOS gibt einer App zwei
+Bluetooth-Verbindungen, deshalb gibt es je einen. Radsensoren kann die App noch nicht koppeln.
+
+- **Vor dem Start** verbinden sie sich von selbst; die Startseite zeigt für jeden, ob er bereit
+  ist. Fehlt einer, startest du trotzdem, er verbindet sich auch noch unterwegs.
+- **Laufsensor:** liefert Leistung, Pace, Distanz und Kadenz, jeder Wert einzeln abschaltbar. Er
+  gilt beim Laufen, Wandern und Bergsteigen, der Gurt bei allen Sportarten. Ein Stryd hält nur eine
+  Verbindung: Ist er mit einer anderen Uhr oder dem iPhone verbunden, findet ihn die Suche nicht.
+- **Abriss:** Die Uhr vibriert und misst Pace, Distanz, Kadenz und Puls selbst weiter. Die Leistung
+  bleibt leer, weil Apple sie anders berechnet als ein Stryd.
+- **Apple Health:** Solange ein Sensor misst, speichert die App dessen Werte statt der eigenen der
+  Uhr (`Workout/SensorRecorder.swift`). Dafür fragt sie nach dem Koppeln um Erlaubnis.
+- **Letzte Aufzeichnung:** Beim Sensor stehen Verbindungsdauer, Abbrüche (mit Zeitpunkt und ob das
+  Display an war) und die längste Stille. Ob watchOS die Verbindung bei gesenktem Arm hält, zeigt
+  nur ein echter Lauf. `bluetooth-central` fehlt in der Info.plist mit Absicht, siehe
+  `Sensors/SensorManager.swift`.
+
 ### Routen
 
 Routen legst du in der OpenAthlete-App an (*Einstellungen → Routen*): GPX-Datei importieren,

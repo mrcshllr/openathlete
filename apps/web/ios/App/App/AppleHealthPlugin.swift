@@ -150,6 +150,8 @@ public class AppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     let end: Date
     let value: Double
     var source = ""
+    /// From a sensor of the athlete, saved by this fork's watch app
+    var isSensor = false
   }
 
   struct Series {
@@ -169,7 +171,7 @@ public class AppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     _ id: HKQuantityTypeIdentifier, unit: HKUnit, in workout: HKWorkout, anySource: Bool = false
   ) async -> [Sample] {
     let own = await query(id, unit: unit, HKQuery.predicateForObjects(from: workout))
-    if !own.isEmpty { return own }
+    if !own.isEmpty { return Self.preferringSensors(own) }
     let during = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate, options: [])
     if anySource {
       let all = await query(id, unit: unit, during)
@@ -182,6 +184,21 @@ public class AppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
       NSCompoundPredicate(andPredicateWithSubpredicates: [
         during, HKQuery.predicateForObjects(from: [workout.sourceRevision.source]),
       ]))
+  }
+
+  /// The watch app stops the watch's own measurement while a strap or foot
+  /// pod speaks. Should one of its values still lie beside theirs, distance
+  /// would count twice: only the sensor's is kept.
+  static func preferringSensors(_ samples: [Sample]) -> [Sample] {
+    let sensors = samples.filter(\.isSensor)
+    guard !sensors.isEmpty else { return samples }
+    var next = 0
+    return samples.filter { sample in
+      if sample.isSensor { return true }
+      let middle = sample.start.addingTimeInterval(sample.end.timeIntervalSince(sample.start) / 2)
+      while next < sensors.count, sensors[next].end.addingTimeInterval(2) < middle { next += 1 }
+      return next == sensors.count || sensors[next].start.addingTimeInterval(-2) > middle
+    }
   }
 
   private func query(_ id: HKQuantityTypeIdentifier, unit: HKUnit, _ predicate: NSPredicate) async -> [Sample] {
@@ -199,13 +216,20 @@ public class AppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     for sample in found {
       let whole = Sample(
         start: sample.startDate, end: sample.endDate, value: sample.quantity.doubleValue(for: unit),
-        source: sample.sourceRevision.source.bundleIdentifier)
+        source: sample.sourceRevision.source.bundleIdentifier,
+        isSensor: sample.metadata?["OpenAthleteSensor"] != nil)
       guard sample.count > 1 else {
         samples.append(whole)
         continue
       }
       let parts = await quantities(of: sample, type: type, unit: unit)
-      samples += parts.isEmpty ? [whole] : parts
+      samples += parts.isEmpty
+        ? [whole]
+        : parts.map {
+          var part = $0
+          part.isSensor = whole.isSensor
+          return part
+        }
     }
     return samples.sorted { $0.start < $1.start }
   }

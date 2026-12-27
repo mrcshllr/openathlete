@@ -98,6 +98,11 @@ struct WorkoutView: View {
         RouteNoticeOverlay(notice: notice, onDismiss: { workout.dismissRouteNotice() })
       }
     }
+    .overlay(alignment: .top) {
+      if let notice = workout.sensorNotice {
+        SensorNoticeBanner(notice: notice) { workout.dismissSensorNotice() }
+      }
+    }
     .sheet(isPresented: $isShowingSteps, onDismiss: { hasCrown = true }) { StepListView() }
     .onAppear { showIntervalFirst() }
     // One listener for all pages, so that none of them can keep the crown
@@ -500,6 +505,7 @@ struct ControlsView: View {
           WKInterfaceDevice.current().enableWaterLock()
         }
       }
+      HStack(spacing: 12) { SensorStates(sport: workout.sport, isShort: true) }
     }
     .padding(.top, 4)
     .confirmationDialog("Aufzeichnung beenden?", isPresented: $confirmEnd) {

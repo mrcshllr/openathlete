@@ -20,10 +20,12 @@ struct RootView: View {
     }
     .task {
       #if DEBUG
+        if SensorManager.isDemo { SensorManager.shared.startDemo() }
         if WorkoutManager.isDemo {
           workout.startDemo()
           return
         }
+        if SensorManager.isDemo { return }
       #endif
       await workout.requestAuthorization()
       await account.refreshToday()
@@ -83,6 +85,11 @@ private struct StartList: View {
             Label("Routen", systemImage: "map")
           }
           NavigationLink {
+            SensorListView()
+          } label: {
+            Label("Sensoren", systemImage: "sensor.tag.radiowaves.forward")
+          }
+          NavigationLink {
             SettingsListView()
           } label: {
             Label("Datenseiten", systemImage: "square.grid.2x2")
@@ -120,6 +127,7 @@ struct PreStartView: View {
             .frame(width: 8, height: 8)
           Text(workout.gpsReady ? "GPS bereit" : "GPS sucht …").font(.footnote)
         }
+        SensorStates(sport: sport)
         if let session, let day = PlannedDay.title(session.date) {
           Text("Geplant für \(day)").font(.footnote).foregroundStyle(.secondary)
         }
@@ -127,10 +135,15 @@ struct PreStartView: View {
           workout.start(
             sport: sport, planned: session, route: routeId.flatMap(RouteStore.shared.route))
         } label: {
-          Label("Start", systemImage: "play.fill").frame(maxWidth: .infinity)
+          Label(sensorsReady ? "Start" : "Trotzdem starten", systemImage: "play.fill")
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
-        .tint(.green)
+        .tint(sensorsReady ? .green : .gray)
+        if !sensorsReady {
+          Text("Verbindet sich auch noch während der Aufzeichnung.")
+            .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
 
         RouteChoice(sport: sport, routeId: $routeId)
 
@@ -150,7 +163,18 @@ struct PreStartView: View {
         }
       }
     }
-    .onAppear { workout.warmUp() }
-    .onDisappear { if !workout.isRecording { workout.coolDown() } }
+    .onAppear {
+      workout.warmUp()
+      SensorManager.shared.hold(SensorManager.shared.sensors(for: sport), for: "start")
+    }
+    .onDisappear {
+      if !workout.isRecording { workout.coolDown() }
+      SensorManager.shared.release("start")
+    }
+  }
+
+  private var sensorsReady: Bool {
+    let manager = SensorManager.shared
+    return manager.sensors(for: sport).allSatisfy { manager.connected.contains($0.id) }
   }
 }

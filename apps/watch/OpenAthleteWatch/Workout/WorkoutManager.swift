@@ -51,6 +51,8 @@ final class WorkoutManager: NSObject {
   private(set) var mapRoute: MapRoute?
   /// A waypoint reached, or the route left, shown for 5 s over the pages
   private(set) var routeNotice: RouteNotice?
+  /// A sensor lost or back, shown for 5 s over the pages
+  private(set) var sensorNotice: SensorNotice?
   /// 3, 2, 1 before a timed step ends
   private(set) var countdown: Int?
 
@@ -72,6 +74,9 @@ final class WorkoutManager: NSObject {
   @ObservationIgnored private var metrics: MetricsEngine?
   @ObservationIgnored private var runner: IntervalRunner?
   @ObservationIgnored private var follower: RouteFollower?
+  @ObservationIgnored private var recorder: SensorRecorder?
+  /// The sensors reported as missing, whose return is worth a notice
+  @ObservationIgnored private var missingSensors: Set<UUID> = []
   @ObservationIgnored private var timer: Timer?
   @ObservationIgnored private var startDate: Date?
   @ObservationIgnored private var lapStartDate: Date?
@@ -110,7 +115,11 @@ final class WorkoutManager: NSObject {
     }
     var read: Set<HKObjectType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
     for identifier in identifiers { read.insert(HKQuantityType(identifier)) }
-    let share: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+    var share: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+    // Only with sensors of the athlete's own is there anything else to save
+    if !SensorManager.shared.sensors.isEmpty {
+      for identifier in SensorRecorder.types { share.insert(HKQuantityType(identifier)) }
+    }
     try? await healthStore.requestAuthorization(toShare: share, read: read)
     if locationManager.authorizationStatus == .notDetermined {
       locationManager.requestWhenInUseAuthorization()
@@ -157,6 +166,7 @@ final class WorkoutManager: NSObject {
     lastRoutePoint = nil
     stepSummary = nil
     routeNotice = nil
+    sensorNotice = nil
     countdown = nil
     relativeAltitude = nil
     altitudeLevel = AltitudeLevel()
@@ -337,6 +347,7 @@ final class WorkoutManager: NSObject {
   // MARK: - Sensors
 
   private func startSensors() {
+    connectSensors()
     locationManager.activityType = sport.kind == .bike ? .otherNavigation : .fitness
     locationManager.desiredAccuracy = kCLLocationAccuracyBest
     locationManager.distanceFilter = kCLDistanceFilterNone
@@ -367,7 +378,77 @@ final class WorkoutManager: NSObject {
     }
   }
 
+  /// The strap and the foot pod, for as long as the recording runs
+  private func connectSensors() {
+    let manager = SensorManager.shared
+    let sensors = manager.sensors(for: sport)
+    guard !sensors.isEmpty, let builder else { return }
+    recorder = SensorRecorder(healthStore: healthStore, builder: builder)
+    missingSensors = Set(sensors.map(\.id)).subtracting(manager.connected)
+    let uses = sensors.first { $0.kind == .footPod }?.uses ?? []
+
+    manager.onHeartRate = { [weak self] bpm in
+      guard let self else { return }
+      self.metrics?.addStrapHeartRate(bpm)
+      if self.state == .running { self.recorder?.add(heartRate: bpm) }
+    }
+    manager.onPower = { [weak self] watts in
+      guard let self, uses.contains(.power) else { return }
+      self.metrics?.addFootPodPower(watts)
+      if self.state == .running { self.recorder?.add(power: watts) }
+    }
+    manager.onFootPod = { [weak self] speed, cadence in
+      self?.metrics?.addFootPod(
+        pace: uses.contains(.pace) ? speed : nil,
+        distance: uses.contains(.distance) ? speed : nil,
+        cadence: uses.contains(.cadence) ? cadence : nil)
+    }
+    manager.onConnection = { [weak self] sensor, isConnected in
+      self?.changed(sensor, isConnected: isConnected)
+    }
+    manager.hold(sensors, for: "recording")
+    manager.beginLog(sensors)
+  }
+
+  private func disconnectSensors() {
+    let manager = SensorManager.shared
+    manager.endLog()
+    manager.onHeartRate = nil
+    manager.onPower = nil
+    manager.onFootPod = nil
+    manager.onConnection = nil
+    manager.release("recording")
+  }
+
+  private func changed(_ sensor: Sensor, isConnected: Bool) {
+    if isConnected {
+      if missingSensors.remove(sensor.id) != nil { show(sensor, isConnected: true) }
+      return
+    }
+    if sensor.kind == .heartRate { metrics?.forgetStrap() } else { metrics?.forgetFootPod() }
+    // Back within 3 s, it was not worth a word
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+      guard let self, self.isRecording,
+        !SensorManager.shared.connected.contains(sensor.id),
+        self.missingSensors.insert(sensor.id).inserted
+      else { return }
+      self.show(sensor, isConnected: false)
+    }
+  }
+
+  private func show(_ sensor: Sensor, isConnected: Bool) {
+    let notice = SensorNotice(sensor: sensor, isConnected: isConnected)
+    sensorNotice = notice
+    play(isConnected ? .success : .failure)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+      if self?.sensorNotice?.id == notice.id { self?.sensorNotice = nil }
+    }
+  }
+
+  func dismissSensorNotice() { sensorNotice = nil }
+
   private func stopSensors() {
+    disconnectSensors()
     locationManager.stopUpdatingLocation()
     altimeter.stopAbsoluteAltitudeUpdates()
     altimeter.stopRelativeAltitudeUpdates()
@@ -438,6 +519,7 @@ final class WorkoutManager: NSObject {
     let elapsed = now.timeIntervalSince(startDate ?? now)
     metrics.tick(
       now: now, activeTime: activeTime, elapsedTime: elapsed, isActive: state == .running)
+    recorder?.tick(metrics, now: now, isActive: state == .running)
 
     if state == .running {
       if let runner, !runner.finished {
@@ -538,6 +620,8 @@ final class WorkoutManager: NSObject {
       state = .idle
       return
     }
+    let recorder = self.recorder
+    self.recorder = nil
     if discarding {
       builder.discardWorkout()
       routeBuilder?.discard()
@@ -559,7 +643,7 @@ final class WorkoutManager: NSObject {
       "OpenAthleteSport": sport.serverSport,
       "OpenAthleteName": name,
     ]
-    builder.addMetadata(metadata) { [weak self] _, _ in
+    let close = { [weak self] in
       builder.endCollection(withEnd: date) { _, _ in
         builder.finishWorkout { workout, error in
           DispatchQueue.main.async {
@@ -582,6 +666,13 @@ final class WorkoutManager: NSObject {
             Task { await Account.shared.applyCorrections() }
           }
         }
+      }
+    }
+    let metrics = self.metrics
+    builder.addMetadata(metadata) { _, _ in
+      DispatchQueue.main.async {
+        guard let recorder else { return close() }
+        recorder.finish(metrics, now: date, done: close)
       }
     }
   }
@@ -733,6 +824,13 @@ final class WorkoutManager: NSObject {
       }
       position = route.last
       if ProcessInfo.processInfo.arguments.contains("-demoRoute") { startDemoRoute() }
+      if ProcessInfo.processInfo.arguments.contains("-demoSensorsLost") {
+        SensorManager.shared.sensors.first.map {
+          sensorNotice = SensorNotice(sensor: $0, isConnected: false)
+        }
+        snapshot.power = nil
+        snapshot.power3s = nil
+      }
       state = .running
     }
   }
