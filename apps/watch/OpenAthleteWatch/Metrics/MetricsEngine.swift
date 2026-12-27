@@ -34,6 +34,12 @@ final class MetricsEngine {
   /// What the slope makes of the speed, eased, and the NGP to show
   private var slopeFactor: Double?
   private var gradedNow: Double?
+  /// Seconds the NGP has been well above or below the one shown, negative
+  /// below, and whether the one shown is catching up with it
+  private var gradedAway = 0
+  private var gradedCatchesUp = false
+  /// The NGP in the field, in whole steps of 5 s/km
+  private var gradedPaceShown: Double?
 
   // Seconds since the sensors last spoke: a strap that slips off or a power
   // meter that sleeps must not leave its last value standing
@@ -417,8 +423,9 @@ final class MetricsEngine {
 
   /// The slope changes slowly under a runner, its measure wavers with every
   /// second: the factor is eased over some 10 s. The NGP to show is eased
-  /// once more, strongly while it wavers by a few percent and hardly when it
-  /// leaps, so that an interval's start still shows at once.
+  /// over 20 s more. Only once it has been 15 % off for 8 s the runner did
+  /// change the effort, and the one shown catches up in a few seconds. A
+  /// single leap, as the GPS makes them between trees, moves it but little.
   private func updateGradedSpeed() {
     if let grade = currentGrade() {
       let factor = Self.effortFactor(grade)
@@ -426,14 +433,33 @@ final class MetricsEngine {
     }
     guard let graded = gradedSpeed() else {
       gradedNow = nil
+      gradedPaceShown = nil
       return
     }
     guard let before = gradedNow, before > 0 else {
       gradedNow = graded
       return
     }
-    let leap = max(0, min(1, (abs(graded / before - 1) - 0.08) / 0.12))
-    gradedNow = before + (0.1 + 0.4 * leap) * (graded - before)
+    let off = graded / before - 1
+    if abs(off) > 0.15, gradedAway == 0 || (off > 0) == (gradedAway > 0) {
+      gradedAway += off > 0 ? 1 : -1
+    } else if abs(off) <= 0.075 || (off > 0) != (gradedAway > 0) {
+      gradedAway = 0
+      gradedCatchesUp = false
+    }
+    if abs(gradedAway) >= 8 { gradedCatchesUp = true }
+    let now = before + (gradedCatchesUp ? 0.3 : 0.05) * off * before
+    gradedNow = now
+
+    // The field keeps its figure until the pace has really left it: a last
+    // digit that flickers every second cannot be read while running
+    guard now > 0.3 else {
+      gradedPaceShown = nil
+      return
+    }
+    let pace = 1000 / now
+    if let shown = gradedPaceShown, abs(pace - shown) < 4 { return }
+    gradedPaceShown = (pace / 5).rounded() * 5
   }
 
   /// The flat speed costing the same effort as the current one on its slope,
@@ -477,7 +503,7 @@ final class MetricsEngine {
     m.speed = speed
     if let speed { m.maxSpeed = max(m.maxSpeed ?? 0, speed) }
     m.averageSpeed = totals.distanceTime > 10 ? totals.distance / totals.distanceTime : nil
-    m.gradeAdjustedSpeed = gradeAdjustedSpeed()
+    m.gradeAdjustedSpeed = gradedPaceShown.map { 1000 / $0 } ?? gradeAdjustedSpeed()
     m.normalizedGradedSpeed =
       totals.gradedCount > 0 ? pow(totals.gradedFourth / totals.gradedCount, 0.25) : nil
     // The same calculation over the last minutes only; shown once a third

@@ -99,12 +99,17 @@ final class MetricsEngineTests: XCTestCase {
   func testUnevenTrailKeepsNGPCalm() {
     // Every few seconds a little faster or slower, as between roots
     let run = record(seconds: 600, grade: -0.12) { 3 + 0.4 * sin(Double($0) / 2) }.dropFirst(120)
-    XCTAssertLessThan(largestLeap(run.map { pace($0.gradeAdjustedSpeed) }), 15)
+    let paces = run.map { pace($0.gradeAdjustedSpeed) }
+    XCTAssertLessThanOrEqual(largestLeap(paces), 10.01)
+    // In steps of 5 s, and not another one every second
+    for value in paces { XCTAssertEqual((value / 5).rounded() * 5, value, accuracy: 0.01) }
+    let changes = zip(paces, paces.dropFirst()).filter { abs($0 - $1) > 1 }.count
+    XCTAssertLessThan(changes, paces.count / 10)
   }
 
   func testFastStartOfAnIntervalShowsInNGP() {
     let run = record(seconds: 200) { $0 <= 120 ? 2.5 : 4.5 }
-    XCTAssertGreaterThan(run[136].gradeAdjustedSpeed ?? 0, 4)
+    XCTAssertGreaterThan(run[139].gradeAdjustedSpeed ?? 0, 4)
   }
 
   func testFastStartOfAnIntervalShowsWithinTenSeconds() {
