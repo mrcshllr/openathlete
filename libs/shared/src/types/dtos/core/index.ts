@@ -63,6 +63,7 @@ export * from './garmin-data.dto';
 export * from './training-plan.dto';
 export * from './questionnaire.dto';
 export * from './race-course.dto';
+export * from './route.dto';
 export * from './missing-targets.dto';
 export * from './watch.dto';
 export * from './recording-metadata.dto';

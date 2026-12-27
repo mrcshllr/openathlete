@@ -316,7 +316,8 @@ export class AccountDeletionService {
     // Cascades too; the coach was told this athlete lacked a target
     await tx.clubSessionTargetNotice.deleteMany({ where: ofAthlete });
     // Metrics, sleep nights, availability, training plans, load
-    // calculations and watch settings cascade
+    // calculations, watch settings, routes and their maps cascade; the map
+    // tiles are the official maps', shared and tied to nobody
   }
 
   private async deleteUserData(tx: Tx, userId: number) {

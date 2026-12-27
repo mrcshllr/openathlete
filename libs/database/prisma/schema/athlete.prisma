@@ -49,6 +49,7 @@ model Athlete {
   metricBatchEntries       MetricBatchEntry[]
   clubSessionTargetNotices ClubSessionTargetNotice[]
   watchSportSettings       WatchSportSettings[]
+  routes                   Route[]
 
   // timestamps
   createdAt DateTime @default(now()) @map("created_at")

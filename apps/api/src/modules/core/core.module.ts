@@ -26,6 +26,7 @@ import { MetricController } from './controllers/metric.controller';
 import { MonitoringViewController } from './controllers/monitoring-view.controller';
 import { RaceCourseController } from './controllers/race-course.controller';
 import { RecordController } from './controllers/record.controller';
+import { RouteController } from './controllers/route.controller';
 import { SleepNightController } from './controllers/sleep-night.controller';
 import { StatisticsController } from './controllers/statistics.controller';
 import { TrainingLoadController } from './controllers/training-load.controller';
@@ -85,6 +86,8 @@ import {
   RaceCourseService,
 } from './services/race-course.service';
 import { RecordService } from './services/record.service';
+import { RouteMapService } from './services/route-map/route-map.service';
+import { RouteService } from './services/route.service';
 import { SleepNightService } from './services/sleep-night.service';
 import { StatisticsService } from './services/statistics.service';
 import { StrengthSessionService } from './services/strength-session.service';
@@ -135,6 +138,7 @@ import { YearReviewService } from './services/year-review.service';
     TrainingPlanController,
     ManualFitImportController,
     RaceCourseController,
+    RouteController,
     WatchController,
   ],
   providers: [
@@ -146,6 +150,8 @@ import { YearReviewService } from './services/year-review.service';
     ActivityDuplicateService,
     ManualFitImportService,
     RaceCourseService,
+    RouteService,
+    RouteMapService,
     WatchService,
     {
       provide: COURSE_ROUTE_SENDER,
@@ -236,6 +242,7 @@ import { YearReviewService } from './services/year-review.service';
   ],
   exports: [
     EventService,
+    RouteMapService,
     ActivityDuplicateService,
     ActivityRecordsService,
     ActivityPipelineService,

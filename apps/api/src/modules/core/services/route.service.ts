@@ -1,0 +1,285 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
+
+import { Prisma, Route, RouteMap } from '@openathlete/database';
+import {
+  BuildRouteMapDto,
+  MAX_ROUTES,
+  MAX_ROUTE_MAP_TILES,
+  RouteDto,
+  RouteMapDto,
+  RouteSummaryDto,
+  UpdateRouteDto,
+  WatchRouteDto,
+  courseStretches,
+  routeMapDetailSchema,
+  routeMapTiles,
+  routeWaypointSchema,
+  speedOnSlope,
+} from '@openathlete/shared';
+
+import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
+import { PrismaService } from 'src/modules/prisma/services/prisma.service';
+import { QueueService } from 'src/modules/queue/queue.service';
+
+import { StoredCourseProfile, courseFromGpx } from '../helpers/race-course';
+import {
+  CourseFile,
+  MAX_COURSE_BYTES,
+  RaceCourseService,
+} from './race-course.service';
+import { MAP_SOURCES } from './route-map/map-sources';
+import { RouteMapService } from './route-map/route-map.service';
+
+/**
+ * The flat speed behind a route's expected times until the athlete has run
+ * enough for their own: only the shape matters, the watch scales the times
+ * to the day.
+ */
+const DEFAULT_SPEED = 2.6;
+
+type RouteWithMap = Route & { map: RouteMap | null };
+
+/** The routes an athlete follows on their watch, and their offline maps */
+@Injectable()
+export class RouteService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly courses: RaceCourseService,
+    private readonly maps: RouteMapService,
+    private readonly queue: QueueService,
+  ) {}
+
+  private athleteId(user: AuthUser): number {
+    const athleteId = user.athlete?.athleteId;
+    if (!athleteId) throw new ForbiddenException('Only an athlete has routes');
+    return athleteId;
+  }
+
+  private async route(user: AuthUser, routeId: number): Promise<RouteWithMap> {
+    const route = await this.prisma.route.findFirst({
+      where: { routeId, athleteId: this.athleteId(user) },
+      include: { map: true },
+    });
+    if (!route) throw new NotFoundException('Route not found');
+    return route;
+  }
+
+  async list(user: AuthUser): Promise<RouteSummaryDto[]> {
+    const routes = await this.prisma.route.findMany({
+      where: { athleteId: this.athleteId(user) },
+      include: { map: true },
+      // The samples of 200 routes would be megabytes
+      omit: { profile: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    return routes.map(toSummary);
+  }
+
+  async get(user: AuthUser, routeId: number): Promise<RouteDto> {
+    return toDto(await this.route(user, routeId));
+  }
+
+  /** A route as the watch follows it: with the sums that remain ahead */
+  async forWatch(user: AuthUser, routeId: number): Promise<WatchRouteDto> {
+    const route = await this.route(user, routeId);
+    const own = await this.courses.ownSpeeds(route.athleteId, new Date());
+    const dto = toDto(route);
+    return {
+      ...dto,
+      track: runningSums(dto.profile, speedOnSlope(own, DEFAULT_SPEED)),
+    };
+  }
+
+  async create(
+    user: AuthUser,
+    file: CourseFile | undefined,
+    fallbackName?: string,
+  ): Promise<RouteDto> {
+    const athleteId = this.athleteId(user);
+    if (!file?.buffer?.length) throw new BadRequestException('GPX_INVALID');
+    if (file.size > MAX_COURSE_BYTES)
+      throw new PayloadTooLargeException('GPX_LIMIT');
+    if ((await this.prisma.route.count({ where: { athleteId } })) >= MAX_ROUTES)
+      throw new ConflictException('ROUTE_LIMIT');
+    const parsed = courseFromGpx(file.buffer);
+    const route = await this.prisma.route.create({
+      data: {
+        athleteId,
+        name: (parsed.name || fallbackName?.trim() || 'Route').slice(0, 100),
+        distance: parsed.distance,
+        climb: parsed.climb,
+        descent: parsed.descent,
+        profile: parsed.profile as unknown as Prisma.InputJsonValue,
+        waypoints: parsed.waypoints.map(({ name, distance }) => ({
+          name,
+          distance,
+          lap: true,
+        })),
+      },
+      include: { map: true },
+    });
+    return toDto(route);
+  }
+
+  async update(
+    user: AuthUser,
+    routeId: number,
+    { name, waypoints }: UpdateRouteDto,
+  ): Promise<RouteDto> {
+    const route = await this.route(user, routeId);
+    if (waypoints?.some(({ distance }) => distance > route.distance))
+      throw new BadRequestException('WAYPOINT_OFF_COURSE');
+    return toDto(
+      await this.prisma.route.update({
+        where: { routeId },
+        data: {
+          ...(name && { name }),
+          ...(waypoints && {
+            waypoints: [...waypoints].sort((a, b) => a.distance - b.distance),
+          }),
+        },
+        include: { map: true },
+      }),
+    );
+  }
+
+  async remove(user: AuthUser, routeId: number): Promise<void> {
+    await this.route(user, routeId);
+    await this.prisma.route.delete({ where: { routeId } });
+    await this.maps.dropUnusedTiles();
+  }
+
+  /** Has the offline map of a route built, in place of the one before */
+  async buildMap(
+    user: AuthUser,
+    routeId: number,
+    { width, detail }: BuildRouteMapDto,
+  ): Promise<RouteMapDto> {
+    const route = await this.route(user, routeId);
+    const { latlng } = route.profile as unknown as StoredCourseProfile;
+    const tiles = routeMapTiles(latlng, width, detail, MAX_ROUTE_MAP_TILES);
+    if (tiles.length > MAX_ROUTE_MAP_TILES)
+      throw new BadRequestException('MAP_TOO_LARGE');
+    const version = Date.now().toString(36);
+    const data = {
+      width,
+      detail,
+      version,
+      status: 'BUILDING' as const,
+      failure: null,
+      done: 0,
+      total: tiles.length,
+      tiles: tiles.map(BigInt),
+      bytes: 0,
+    };
+    const map = await this.prisma.routeMap.upsert({
+      where: { routeId },
+      create: { ...data, routeId },
+      update: data,
+    });
+    await this.queue.addRouteMapJob({ routeId, version });
+    return toMap(map);
+  }
+
+  async removeMap(user: AuthUser, routeId: number): Promise<void> {
+    await this.route(user, routeId);
+    await this.prisma.routeMap.deleteMany({ where: { routeId } });
+    await this.maps.dropUnusedTiles();
+  }
+
+  /** A part of the map, as RouteMapService.chunk writes it */
+  async mapChunk(
+    user: AuthUser,
+    routeId: number,
+    version: string,
+    from: number,
+  ): Promise<Buffer> {
+    const { map } = await this.route(user, routeId);
+    if (map?.status !== 'READY') throw new NotFoundException('Map not ready');
+    // Built anew meanwhile: the numbers of its tiles are others
+    if (map.version !== version) throw new ConflictException('MAP_CHANGED');
+    return this.maps.chunk(map.tiles, from);
+  }
+}
+
+function toMap(map: RouteMap): RouteMapDto {
+  return {
+    width: map.width,
+    detail: routeMapDetailSchema.catch('normal').parse(map.detail),
+    status: map.status,
+    failure:
+      map.failure === 'OUTSIDE' || map.failure === 'SOURCE'
+        ? map.failure
+        : null,
+    done: map.done,
+    total: map.total,
+    tiles: map.status === 'READY' ? map.tiles.length : 0,
+    bytes: map.bytes,
+    version: map.version,
+    attribution: MAP_SOURCES.map(({ attribution }) => attribution).join(' · '),
+  };
+}
+
+function toSummary(route: Omit<RouteWithMap, 'profile'>): RouteSummaryDto {
+  return {
+    routeId: route.routeId,
+    name: route.name,
+    distance: route.distance,
+    climb: route.climb,
+    descent: route.descent,
+    waypoints: routeWaypointSchema.array().parse(route.waypoints),
+    updatedAt: route.updatedAt.toISOString(),
+    map: route.map && toMap(route.map),
+  };
+}
+
+function toDto(route: RouteWithMap): RouteDto {
+  const { distance, altitude, latlng } =
+    route.profile as unknown as StoredCourseProfile;
+  return { ...toSummary(route), profile: { distance, altitude, latlng } };
+}
+
+/**
+ * What has been climbed, descended and spent up to each sample. On the
+ * stretches the plan of a race is reckoned on, so the climb ahead at the
+ * start is the climb the route is listed with.
+ */
+export function runningSums(
+  profile: { distance: number[]; altitude: number[] },
+  speed: (slope: number) => number,
+): WatchRouteDto['track'] {
+  const track: WatchRouteDto['track'] = {
+    ascent: [],
+    descent: [],
+    seconds: [],
+  };
+  const stretches = courseStretches(profile);
+  let index = 0;
+  let ascent = 0;
+  let descent = 0;
+  let seconds = 0;
+  const round = (value: number) => Math.round(value * 10) / 10;
+  for (const metres of profile.distance) {
+    // The stretches wholly behind this sample
+    while (index < stretches.length && stretches[index].to <= metres) {
+      const { from, to, grade } = stretches[index++];
+      ascent += Math.max(0, grade * (to - from));
+      descent += Math.max(0, -grade * (to - from));
+      seconds += (to - from) / speed(grade);
+    }
+    const within = stretches[index];
+    const part = within ? Math.max(0, metres - within.from) : 0;
+    const grade = within?.grade ?? 0;
+    track.ascent.push(round(ascent + Math.max(0, grade * part)));
+    track.descent.push(round(descent + Math.max(0, -grade * part)));
+    track.seconds.push(round(seconds + (part ? part / speed(grade) : 0)));
+  }
+  return track;
+}

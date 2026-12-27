@@ -26,6 +26,8 @@ export interface StoredCourseProfile extends CourseProfile {
 }
 
 export interface ParsedCourse {
+  /** What the file calls the line; empty when it has no name */
+  name: string;
   distance: number;
   climb: number;
   descent: number;
@@ -68,6 +70,7 @@ const position = (point: GpxPoint): [number, number] | null =>
  */
 export function courseFromGpx(buffer: Buffer): ParsedCourse {
   let points: GpxPoint[] | undefined;
+  let name = '';
   let named: GpxPoint[];
   try {
     const [parsed, error] = parseGPXWithCustomParser(
@@ -76,9 +79,16 @@ export function courseFromGpx(buffer: Buffer): ParsedCourse {
     );
     if (error || !parsed) throw error;
     const lines = [...(parsed.tracks ?? []), ...(parsed.routes ?? [])] as {
+      name?: unknown;
       points?: GpxPoint[];
     }[];
-    points = lines.find((line) => (line.points?.length ?? 0) > 1)?.points;
+    const line = lines.find(({ points }) => (points?.length ?? 0) > 1);
+    points = line?.points;
+    // Tracks are often unnamed in a file that is
+    name =
+      [line?.name, parsed.metadata?.name]
+        .map((value) => (typeof value === 'string' ? value.trim() : ''))
+        .find(Boolean) ?? '';
     named = (parsed.waypoints ?? []) as GpxPoint[];
   } catch {
     throw new BadRequestException('GPX_INVALID');
@@ -169,6 +179,7 @@ export function courseFromGpx(buffer: Buffer): ParsedCourse {
   waypoints.sort((a, b) => a.distance - b.distance);
 
   return {
+    name,
     distance: Math.round(length),
     climb: Math.round(climb),
     descent: Math.round(descent),

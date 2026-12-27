@@ -1,0 +1,92 @@
+// ============================================================================
+// Routes
+// ============================================================================
+// Routes to follow on a watch, and the offline maps built for them.
+// ============================================================================
+
+enum RouteMapStatus {
+  BUILDING
+  READY
+  FAILED
+
+  @@map("route_map_status")
+}
+
+/// A route the athlete imported, to follow on the watch.
+model Route {
+  // primary key
+  routeId Int @id @default(autoincrement()) @map("route_id")
+
+  // fields
+  name      String
+  /// Length in metres
+  distance  Float
+  /// Metres climbed and descended, on smoothed altitude
+  climb     Float
+  descent   Float
+  /// `{ distance, altitude, latlng }`: one sample every 25 m along the route
+  profile   Json
+  /// `[{ name, distance, lap }]`, by distance (see routeWaypointSchema)
+  waypoints Json   @default("[]")
+
+  // relationships
+  athlete   Athlete   @relation(fields: [athleteId], references: [athleteId], onDelete: Cascade)
+  athleteId Int       @map("athlete_id")
+  map       RouteMap?
+
+  // timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([athleteId])
+  @@map("route")
+}
+
+/// The offline map of a route: which tiles it holds. The tiles themselves are
+/// shared between the maps (MapTile).
+model RouteMap {
+  // fields
+  /// Metres covered on each side of the route
+  width   Int
+  /// `normal` or `fine` (see ROUTE_MAP_ZOOMS)
+  detail  String
+  status  RouteMapStatus @default(BUILDING)
+  /// `OUTSIDE` or `SOURCE` when it failed
+  failure String?
+  /// Tiles looked at so far
+  done    Int            @default(0)
+  /// Tiles of the corridor
+  total   Int
+  /// The packed tiles (see packTileKey): the whole corridor while it is
+  /// built, then those that hold a map
+  tiles   BigInt[]
+  bytes   Int            @default(0)
+  /// Names the build: a job of an earlier one stops
+  version String
+
+  // relationships
+  route   Route @relation(fields: [routeId], references: [routeId], onDelete: Cascade)
+  routeId Int   @id @map("route_id")
+
+  // timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("route_map")
+}
+
+/// A tile of an official map, fetched once for all the maps that need it.
+/// Dropped when none does any more.
+model MapTile {
+  // fields
+  /// Which map it is from (see MAP_SOURCES)
+  source    String
+  /// See packTileKey
+  key       BigInt
+  /// PNG; null where the source has no map
+  image     Bytes?
+  fetchedAt DateTime @default(now()) @map("fetched_at")
+
+  @@id([source, key])
+  @@map("map_tile")
+}

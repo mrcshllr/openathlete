@@ -18,6 +18,7 @@ import { GarminNotificationProcessor } from './processors/garmin-notification.pr
 import { InvitationReminderProcessor } from './processors/invitation-reminder.processor';
 import { PolarNotificationProcessor } from './processors/polar-notification.processor';
 import { ProviderFullImportProcessor } from './processors/provider-full-import.processor';
+import { RouteMapProcessor } from './processors/route-map.processor';
 import { StravaDescriptionProcessor } from './processors/strava-description.processor';
 import { StravaUploadProcessor } from './processors/strava-upload.processor';
 import { SuuntoNotificationProcessor } from './processors/suunto-notification.processor';
@@ -457,6 +458,16 @@ function parseRedisUrl(redisUrl: string): {
       },
     }),
     BullModule.registerQueue({
+      name: 'route-map',
+      defaultJobOptions: {
+        // Over a quarter of an hour, for a map server that is down
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 60_000 },
+        removeOnComplete: { age: 24 * 3600, count: 1000 },
+        removeOnFail: { age: 7 * 24 * 3600 },
+      },
+    }),
+    BullModule.registerQueue({
       name: 'weekly-email',
       defaultJobOptions: {
         attempts: 3,
@@ -511,6 +522,7 @@ function parseRedisUrl(redisUrl: string): {
           TrainingPlanApplyProcessor,
           TrainingLoadRecalcProcessor,
           TilesBackfillProcessor,
+          RouteMapProcessor,
           // The Monday emails: queued and sent where jobs are processed,
           // so one process runs the schedule
           WeeklyEmailScheduler,

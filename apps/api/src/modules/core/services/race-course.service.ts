@@ -148,10 +148,7 @@ export class RaceCourseService {
   }
 
   /** The speeds the athlete held on each slope before the race */
-  private async ownSpeeds(
-    athleteId: number,
-    before: Date,
-  ): Promise<GradeSpeed[]> {
+  async ownSpeeds(athleteId: number, before: Date): Promise<GradeSpeed[]> {
     const until = new Date(Math.min(before.getTime(), Date.now()));
     const rows = await this.prisma.$queryRaw<
       { bin: number; seconds: number; vertical: number }[]

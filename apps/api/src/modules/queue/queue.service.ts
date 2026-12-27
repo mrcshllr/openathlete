@@ -127,6 +127,13 @@ export interface TilesBackfillJobData {
   athleteId: number;
 }
 
+/** The offline map of a route, fetched tile by tile from the official maps */
+export interface RouteMapJobData {
+  routeId: number;
+  /** The build asked for: one asked for later replaces it */
+  version: string;
+}
+
 export interface ActivityProcessingJobData {
   eventActivityId: number;
   eventId: number;
@@ -164,6 +171,8 @@ export class QueueService {
     private readonly trainingLoadRecalcQueue: Queue<TrainingLoadRecalcJobData>,
     @InjectQueue('tiles-backfill')
     private readonly tilesBackfillQueue: Queue<TilesBackfillJobData>,
+    @InjectQueue('route-map')
+    private readonly routeMapQueue: Queue<RouteMapJobData>,
   ) {}
 
   async addTrainingPlanApplyJob(
@@ -544,6 +553,13 @@ export class QueueService {
         `Could not queue the reading of map tiles for athlete ${athleteId}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  }
+
+  /** Queue the building of a route's offline map */
+  async addRouteMapJob(data: RouteMapJobData): Promise<void> {
+    await this.routeMapQueue.add('build', data, {
+      jobId: `route-map-${data.routeId}-${data.version}`,
+    });
   }
 
   private calculatePriority(startDate: string | Date): number {
