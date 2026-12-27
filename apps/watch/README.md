@@ -1,6 +1,6 @@
 # OpenAthlete für die Apple Watch (Fork)
 
-Eine eigenständige watchOS-App (watchOS 10 oder neuer), die Aktivitäten aufzeichnet wie
+Eine watchOS-App (watchOS 10 oder neuer), die mit der iPhone-App kommt, aber ohne sie läuft und Aktivitäten aufzeichnet wie
 eine Suunto- oder Garmin-Uhr: frei konfigurierbare Datenseiten, Runden, geplante Einheiten
 mit Intervallen und Zielbereichen, Alarme und eine Karte mit der Spur.
 
@@ -141,13 +141,21 @@ es die Offline-Karte einer Route.
 
 ## Auf die Uhr spielen
 
-1. `apps/watch/OpenAthleteWatch.xcodeproj` in Xcode öffnen.
-2. Projekt „OpenAthleteWatch“ → Target → *Signing & Capabilities* → *Team* auswählen.
-   Bei Bedarf die *Bundle Identifier* auf eine eigene ändern.
-3. iPhone per Kabel anschließen. Die Uhr muss mit diesem iPhone gekoppelt sein, und auf
-   beiden muss der Entwicklermodus an sein (*Einstellungen → Datenschutz & Sicherheit →
-   Entwicklermodus*).
-4. Oben in Xcode die Uhr als Ziel wählen und ▶︎ drücken.
+Die Watch-App steckt in der iPhone-App: `apps/web/ios/App/App.xcodeproj` bindet das Watch-Projekt
+ein, und das Schema „App“ baut beide.
+
+1. Einmalig und nach jeder Änderung der iPhone-Kennung oder des Teams:
+   `apps/watch/match-iphone-app.sh`. Die Kennung der Watch-App muss die der iPhone-App plus ein
+   weiterer Teil sein (`….watch`); das Script gleicht Kennung und Team im Watch-Projekt an.
+2. Die Oberfläche bauen (`pnpm build` und `npx cap sync ios` in `apps/web`) und
+   `apps/web/ios/App/App.xcworkspace` in Xcode öffnen.
+3. Schema „App“ und das iPhone wählen und ▶︎ drücken. Die Uhr muss mit diesem iPhone gekoppelt
+   sein, und auf beiden muss der Entwicklermodus an sein (*Einstellungen → Datenschutz &
+   Sicherheit → Entwicklermodus*).
+4. Das iPhone gibt die Watch-App an die Uhr weiter, wenn in der Watch-App des iPhones
+   *Allgemein → Automatische App-Installation* an ist, sonst dort unter „Verfügbare Apps“ auf
+   *Installieren* tippen. Mit Xcode klappt die Weitergabe nicht immer. Dann im selben Fenster das
+   Schema „OpenAthleteWatch“ und die Uhr wählen und ▶︎ drücken.
 5. Auf der Uhr unter „Anmelden“ die Server-Adresse eingeben (die API, z. B.
    `https://training.marcushaller.de/api`), dann E-Mail und Passwort.
 
@@ -162,6 +170,9 @@ Bei jeder Änderung unter `apps/watch` baut GitHub die App und prüft im Simulat
 Pace-Rechnung, die Datenseiten, das Blättern und die Karte (`.github/workflows/watch.yml`). Das
 Testprojekt dafür entsteht aus `apps/watch/Tests/project.yml`; das Xcode-Projekt oben
 bleibt davon unberührt.
+
+Den Bau der iPhone-App mit der Watch-App darin prüft derselbe Workflow nur auf Wunsch
+(*Run workflow* mit „iphone“), sinnvoll nach Änderungen an einem der beiden Xcode-Projekte.
 
 Jeder Push startet dafür einen zweiten Lauf „Watch app on a Mac“ und wiederholt ihn, wenn kein Mac
 frei war. Rot wird der Lauf des Pushs, und GitHub schickt eine Mail, nur wenn auf `selfhost` der Bau

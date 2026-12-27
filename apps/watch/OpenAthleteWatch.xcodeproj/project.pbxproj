@@ -211,7 +211,8 @@
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "OpenAthlete speichert deine Aufzeichnungen als Training in Apple Health, von dort holt sie die OpenAthlete-App auf dem iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "OpenAthlete zeichnet deine Strecke auf und zeigt sie auf der Karte.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "OpenAthlete misst mit dem Höhenmesser Auf- und Abstieg.";
-				INFOPLIST_KEY_WKWatchOnly = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(PRODUCT_BUNDLE_IDENTIFIER:base)";
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -219,7 +220,7 @@
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = de.marcushaller.openathlete.watch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = NO;
+				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -245,7 +246,8 @@
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "OpenAthlete speichert deine Aufzeichnungen als Training in Apple Health, von dort holt sie die OpenAthlete-App auf dem iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "OpenAthlete zeichnet deine Strecke auf und zeigt sie auf der Karte.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "OpenAthlete misst mit dem Höhenmesser Auf- und Abstieg.";
-				INFOPLIST_KEY_WKWatchOnly = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(PRODUCT_BUNDLE_IDENTIFIER:base)";
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -253,7 +255,7 @@
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = de.marcushaller.openathlete.watch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = NO;
+				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
