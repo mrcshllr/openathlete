@@ -3,8 +3,12 @@ import client, { routes } from '@/utils/axios';
 import {
   BuildRouteMapDto,
   RouteDto,
+  RouteLegDto,
+  RouteLegQuery,
   RouteMapDto,
+  RoutePlannerDto,
   RouteSummaryDto,
+  SavePlannedRouteDto,
   UpdateRouteDto,
 } from '@openathlete/shared';
 
@@ -38,6 +42,29 @@ export class RouteAPI {
 
   static async remove(routeId: number): Promise<void> {
     await client.delete(routes.route.route(routeId));
+  }
+
+  static async planner(): Promise<RoutePlannerDto> {
+    const res = await client.get<RoutePlannerDto>(routes.route.planner);
+    return res.data;
+  }
+
+  /** The way between two points of a plan */
+  static async leg(body: RouteLegQuery): Promise<RouteLegDto> {
+    const res = await client.post<RouteLegDto>(routes.route.leg, body);
+    return res.data;
+  }
+
+  /** A new route from a plan, or another line for the route `routeId` */
+  static async savePlanned(
+    routeId: number | null,
+    body: SavePlannedRouteDto,
+  ): Promise<RouteDto> {
+    const res =
+      routeId === null
+        ? await client.post<RouteDto>(routes.route.createPlanned, body)
+        : await client.put<RouteDto>(routes.route.updatePlanned(routeId), body);
+    return res.data;
   }
 
   /** Starts the building of the offline map, which goes on on the server */

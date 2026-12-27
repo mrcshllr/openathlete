@@ -123,6 +123,12 @@ const MigrationPage = lazy(() =>
   })),
 );
 
+const RoutePlannerPage = lazy(() =>
+  import('@/pages/dashboard/route-planner').then((module) => ({
+    default: module.RoutePlannerPage,
+  })),
+);
+
 const questionnairePage = (
   name:
     | 'QuestionnairesPage'
@@ -330,6 +336,10 @@ export const dashboardRoutes: RouteObject[] = [
       {
         path: getPath(['dashboard', 'migration']),
         element: <MigrationPage />,
+      },
+      {
+        path: getPath(['dashboard', 'routePlanner']),
+        element: <RoutePlannerPage />,
       },
       {
         path: getPath(['dashboard', 'profile']),

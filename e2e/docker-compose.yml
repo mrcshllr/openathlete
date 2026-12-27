@@ -23,6 +23,8 @@ x-api-env: &api-env
   GARMIN_WEBHOOK_SECRET: e2e-garmin-webhook-secret
   # Activity weather comes from the fake-open-meteo service, never the internet
   OPEN_METEO_BASE_URL: http://fake-open-meteo:8080
+  # The ways of the route planner come from the fake-brouter service
+  BROUTER_URL: http://fake-brouter:8080
 
 services:
   postgres:
@@ -81,6 +83,7 @@ services:
     depends_on:
       api: { condition: service_healthy }
       fake-open-meteo: { condition: service_healthy }
+      fake-brouter: { condition: service_healthy }
 
   # Stripe's official mock of its API: an instance "with billing" for the
   # Supporter perks tests, without any request to Stripe
@@ -136,6 +139,21 @@ services:
     command: ['node', '/srv/server.mjs']
     volumes:
       - ./fake-open-meteo/server.mjs:/srv/server.mjs:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget -qO /dev/null http://127.0.0.1:8080/health || exit 1',
+        ]
+      interval: 3s
+      retries: 20
+
+  # BRouter stand-in for the route planner (see fake-brouter/server.mjs)
+  fake-brouter:
+    image: node:22-alpine
+    command: ['node', '/srv/server.mjs']
+    volumes:
+      - ./fake-brouter/server.mjs:/srv/server.mjs:ro
     healthcheck:
       test:
         [

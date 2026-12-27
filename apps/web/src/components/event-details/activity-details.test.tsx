@@ -40,6 +40,7 @@ vi.mock('./tabs/activity-details-overview-tab', () => ({
     return <div data-overview />;
   },
 }));
+vi.mock('./save-as-route', () => ({ SaveAsRouteButton: () => null }));
 vi.mock('../activity-analysis/compare-activity-button', () => ({
   CompareActivityButton: ({ event }: { event: ActivityEvent }) => (
     <button data-activity-compare={event.eventId} />

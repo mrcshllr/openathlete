@@ -88,6 +88,7 @@ import {
 import { RecordService } from './services/record.service';
 import { RouteMapService } from './services/route-map/route-map.service';
 import { RouteService } from './services/route.service';
+import { RoutingService } from './services/routing.service';
 import { SleepNightService } from './services/sleep-night.service';
 import { StatisticsService } from './services/statistics.service';
 import { StrengthSessionService } from './services/strength-session.service';
@@ -151,6 +152,7 @@ import { YearReviewService } from './services/year-review.service';
     ManualFitImportService,
     RaceCourseService,
     RouteService,
+    RoutingService,
     RouteMapService,
     WatchService,
     {

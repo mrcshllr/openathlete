@@ -1,6 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 
-import { BuildRouteMapDto, UpdateRouteDto } from '@openathlete/shared';
+import {
+  BuildRouteMapDto,
+  RouteLegQuery,
+  SavePlannedRouteDto,
+  UpdateRouteDto,
+} from '@openathlete/shared';
 
 import { RouteAPI } from './route.api';
 
@@ -20,10 +31,35 @@ export const useRoutesQuery = () =>
         : false,
   });
 
-export const useRouteQuery = (routeId: number) =>
+export const useRouteQuery = (routeId: number, enabled = true) =>
   useQuery({
     queryKey: routeKey(routeId),
     queryFn: () => RouteAPI.get(routeId),
+    enabled,
+  });
+
+/** Whether this server can plan routes; one older than the planner cannot */
+export const useRoutePlannerQuery = () =>
+  useQuery({
+    queryKey: ['RouteAPI.planner'],
+    queryFn: RouteAPI.planner,
+    retry: false,
+  });
+
+/**
+ * The ways of a plan, one by one: moving a point asks for the two beside it
+ * only, and undoing asks for none.
+ */
+export const useRouteLegQueries = (legs: RouteLegQuery[]) =>
+  useQueries({
+    queries: legs.map((leg) => ({
+      queryKey: ['RouteAPI.leg', leg],
+      queryFn: () => RouteAPI.leg(leg),
+      staleTime: Infinity,
+      // The server's refusals (no path there) stay what they are
+      retry: (failures: number, error: Error) =>
+        failures < 1 && !(isAxiosError(error) && error.response),
+    })),
   });
 
 /** Each change shows in the list and, for one route, in its details */
@@ -35,9 +71,15 @@ function useRouteMutation<Input, Output>(
   return useMutation({
     mutationFn: change,
     onSettled: async () => {
+      // Also what is not on screen: the planner and an activity save a route
+      // and lead to the list, which does not ask again when it opens
+      const refetchType = 'all';
       if (routeId !== undefined)
-        void queryClient.invalidateQueries({ queryKey: routeKey(routeId) });
-      await queryClient.invalidateQueries({ queryKey: LIST });
+        void queryClient.invalidateQueries({
+          queryKey: routeKey(routeId),
+          refetchType,
+        });
+      await queryClient.invalidateQueries({ queryKey: LIST, refetchType });
     },
   });
 }
@@ -49,6 +91,17 @@ export const useUpdateRouteMutation = (routeId: number) =>
     (body: UpdateRouteDto) => RouteAPI.update(routeId, body),
     routeId,
   );
+
+export const useSavePlannedRouteMutation = (routeId: number | null) => {
+  const queryClient = useQueryClient();
+  return useRouteMutation(async (body: SavePlannedRouteDto) => {
+    const route = await RouteAPI.savePlanned(routeId, body);
+    // At once: opened again right away, the planner must not start from the
+    // line before
+    queryClient.setQueryData(routeKey(route.routeId), route);
+    return route;
+  });
+};
 
 export const useRemoveRouteMutation = () => useRouteMutation(RouteAPI.remove);
 

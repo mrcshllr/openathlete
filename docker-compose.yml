@@ -185,6 +185,10 @@ services:
       OPEN_METEO_BASE_URL: ${OPEN_METEO_BASE_URL:-}
       OPEN_METEO_ARCHIVE_BASE_URL: ${OPEN_METEO_ARCHIVE_BASE_URL:-}
 
+      # Route planner: the brouter service below, or your own BRouter. Set it
+      # to nothing (BROUTER_URL=) for no planner
+      BROUTER_URL: ${BROUTER_URL-http://brouter:17777}
+
       # Push notifications (optional)
       FIREBASE_FUNCTIONS_URL: ${FIREBASE_FUNCTIONS_URL:-}
 
@@ -226,6 +230,50 @@ services:
     networks:
       - openathlete-network
 
+  # Finds the paths of the routes drawn in the route planner. On its first
+  # start it downloads the path data of BROUTER_SEGMENTS from brouter.de, about
+  # 200 MB for each square of 5 by 5 degrees, named after its south-west corner
+  # (https://brouter.de/brouter/segments4/). E10_N45 holds southern Bavaria,
+  # Austria and South Tyrol, E5_N45 Switzerland and south-west Germany.
+  # Planning works in a square as soon as it is there.
+  brouter:
+    image: ghcr.io/abrensch/brouter:v1.7.11
+    environment:
+      BROUTER_SEGMENTS: ${BROUTER_SEGMENTS-E10_N45 E5_N45}
+      # The API runs two searches at a time: BRouter stops the oldest one
+      # when it has no thread left
+      MAXTHREADS: 4
+      JAVA_OPTS: ${BROUTER_JAVA_OPTS:--Xmx256M -DmaxRunningTime=60}
+    command:
+      - /bin/sh
+      - -c
+      - |
+        load() {
+          missing=
+          for segment in $$BROUTER_SEGMENTS; do
+            file=/segments4/$$segment.rd5
+            [ -f "$$file" ] && continue
+            echo "Downloading $$segment"
+            # Under another name until it is whole
+            if curl -fsSL -C - -o "$$file.part" "https://brouter.de/brouter/segments4/$$segment.rd5"; then
+              mv "$$file.part" "$$file" && echo "$$segment ready"
+            else
+              # Refused (22, 33): no such square, or nothing to go on from
+              case $$? in 22 | 33) rm -f "$$file.part" ;; esac
+              echo "$$segment not loaded, next try in 10 minutes"
+              missing=1
+            fi
+          done
+          [ -z "$$missing" ]
+        }
+        (until load; do sleep 600; done) &
+        exec /app/server.sh
+    volumes:
+      - brouter_segments:/segments4
+    restart: unless-stopped
+    networks:
+      - openathlete-network
+
   # HTTPS with automatic certificates (COMPOSE_PROFILES=https and DOMAIN).
   # Then set WEB_PORT=127.0.0.1:8080 so the web container leaves ports 80
   # and 443 to Caddy.
@@ -249,6 +297,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  brouter_segments:
   caddy_data:
   caddy_config:
 

@@ -8,6 +8,7 @@ import { CreateEventDialog } from '@/components/create-event-dialog';
 import { EventDetails } from '@/components/event-details/event-details';
 import { EventHeading } from '@/components/event-details/event-heading';
 import { useActivityDownloads } from '@/components/event-details/use-activity-downloads';
+import { useSaveAsRoute } from '@/components/event-details/use-save-as-route';
 import { Button } from '@/components/ui/button';
 import { ScreenSkeleton } from '@/components/ui/screen-skeleton';
 import { useAppBar } from '@/hooks/use-app-bar';
@@ -22,6 +23,7 @@ import {
   Download,
   GitCompareArrows,
   Link as LinkIcon,
+  MapPinned,
   Pencil,
   Share2,
 } from 'lucide-react';
@@ -99,6 +101,8 @@ export function ActivityView({ eventId }: P) {
   );
   useAppBar(appBar);
   const downloads = useActivityDownloads(isMobile ? activity : undefined);
+  const asRoute = useSaveAsRoute(isMobile ? activity : undefined);
+  const hasRoute = !!asRoute;
   // The array is new at each render, what it offers is not
   const formats = downloads.map((download) => download.format).join();
   const actions = useMemo(
@@ -120,6 +124,15 @@ export function ActivityView({ eventId }: P) {
               icon: native ? Share2 : Download,
               onClick: run,
             })),
+            ...(asRoute
+              ? [
+                  {
+                    label: m.routes_from_activity(),
+                    icon: MapPinned,
+                    onClick: () => void asRoute.run(),
+                  },
+                ]
+              : []),
             // A native app's own URL means nothing outside of it
             ...(isCapacitor()
               ? []
@@ -132,7 +145,7 @@ export function ActivityView({ eventId }: P) {
                 ]),
           ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isMobile, found, eventId, event?.athleteId, formats],
+    [isMobile, found, eventId, event?.athleteId, formats, hasRoute],
   );
   useSetPageActions(actions);
 

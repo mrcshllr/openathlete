@@ -109,6 +109,8 @@ export const paths: Paths = {
     messages: `${ROOTS.DASHBOARD}/messages`,
     // Bring plans, library and metrics from another platform
     migration: `${ROOTS.DASHBOARD}/migration`,
+    // Draw a route to follow on the watch
+    routePlanner: `${ROOTS.DASHBOARD}/route-planner`,
     profile: `${ROOTS.DASHBOARD}/profile`,
   },
 } as const;
@@ -193,3 +195,13 @@ export const questionnaireAnswersPath = (questionnaireId: number): string =>
 /** The editor of one of the coach's questionnaires */
 export const questionnaireEditPath = (questionnaireId: number): string =>
   `${ROOTS.DASHBOARD}/questionnaires/q/${questionnaireId}/edit`;
+
+/** The route planner, with a planned route to go on with */
+export const routePlannerPath = (routeId?: number): string =>
+  getPath(['dashboard', 'routePlanner']) +
+  (routeId === undefined ? '' : `?route=${routeId}`);
+
+/** The routes, in the settings, with one of them open */
+export const routesPath = (routeId?: number): string =>
+  `${getPath(['dashboard', 'settings'])}?tab=routes` +
+  (routeId === undefined ? '' : `&route=${routeId}`);

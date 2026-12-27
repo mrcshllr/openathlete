@@ -154,6 +154,10 @@ export const routes = {
     list: '/route',
     route: (routeId: number) => `/route/${routeId}`,
     map: (routeId: number) => `/route/${routeId}/map`,
+    planner: '/route/planner',
+    leg: '/route/leg',
+    createPlanned: '/route/plan',
+    updatePlanned: (routeId: number) => `/route/${routeId}/plan`,
   },
   watch: {
     getSettings: '/watch/settings',

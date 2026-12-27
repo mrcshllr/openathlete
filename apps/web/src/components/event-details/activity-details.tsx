@@ -20,6 +20,7 @@ import {
   ACTIVITY_STREAM_KEYS,
   ACTIVITY_STREAM_RESOLUTION,
 } from './activity-stream-keys';
+import { SaveAsRouteButton } from './save-as-route';
 import { ActivityDetailsOverviewTab } from './tabs/activity-details-overview-tab';
 import { ActivityDetailsWeatherTab } from './tabs/activity-details-weather-tab';
 
@@ -95,6 +96,7 @@ export function ActivityDetails({ event }: P) {
             )}
             <div className="ml-auto flex flex-wrap justify-end gap-2">
               <CompareActivityButton event={event} />
+              <SaveAsRouteButton event={event} />
               <ActivityDownloadMenu event={event} />
             </div>
           </div>

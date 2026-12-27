@@ -22,6 +22,93 @@ export const updateRouteDtoSchema = z.object({
 });
 export type UpdateRouteDto = z.infer<typeof updateRouteDtoSchema>;
 
+/** How the way between two points of a planned route is chosen */
+export const routePlanProfileSchema = z.enum(['HIKING', 'MTB', 'BIKE', 'ROAD']);
+export type RoutePlanProfile = z.infer<typeof routePlanProfileSchema>;
+
+/** Points an athlete can set in one plan */
+export const MAX_ROUTE_PLAN_POINTS = 100;
+/** Points of the line between them, about 400 km of mountain path */
+export const MAX_ROUTE_LINE_POINTS = 30_000;
+/** Metres as the crow flies between two points: beyond it takes too long */
+export const MAX_ROUTE_LEG_METRES = 100_000;
+
+const latitudeSchema = z.number().min(-90).max(90);
+const longitudeSchema = z.number().min(-180).max(180);
+/** [latitude, longitude] */
+const positionSchema = z.tuple([latitudeSchema, longitudeSchema]);
+/** [latitude, longitude, altitude where it is known] */
+const linePointSchema = z.tuple([
+  latitudeSchema,
+  longitudeSchema,
+  z.number().min(-500).max(9000).nullable(),
+]);
+
+export const routeLegQuerySchema = z.object({
+  profile: routePlanProfileSchema,
+  from: positionSchema,
+  to: positionSchema,
+  /** As the crow flies instead of along paths */
+  straight: z.boolean().default(false),
+});
+export type RouteLegQuery = z.infer<typeof routeLegQuerySchema>;
+
+export const routeLegDtoSchema = z.object({
+  line: z.array(linePointSchema).min(1),
+});
+export type RouteLegDto = z.infer<typeof routeLegDtoSchema>;
+
+/** Whether this server can plan routes */
+export const routePlannerDtoSchema = z.object({ available: z.boolean() });
+export type RoutePlannerDto = z.infer<typeof routePlannerDtoSchema>;
+
+export const savePlannedRouteDtoSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    profile: routePlanProfileSchema,
+    /** The points set by hand */
+    points: z
+      .array(
+        z.object({
+          latlng: positionSchema,
+          /** Whether the way to it was drawn straight */
+          straight: z.boolean().default(false),
+          /** Where it lies in `line` */
+          index: z.number().int().min(0),
+          /** Makes it a waypoint of the route */
+          waypoint: routeWaypointSchema
+            .pick({ name: true, lap: true })
+            .nullable()
+            .default(null),
+        }),
+      )
+      .min(2)
+      .max(MAX_ROUTE_PLAN_POINTS),
+    line: z.array(linePointSchema).min(2).max(MAX_ROUTE_LINE_POINTS),
+  })
+  .refine(
+    ({ points, line }) =>
+      points[0].index === 0 &&
+      points[points.length - 1].index === line.length - 1 &&
+      points.every(({ index }, i) => i === 0 || index >= points[i - 1].index),
+    { message: 'The points must follow the line', path: ['points'] },
+  );
+export type SavePlannedRouteDto = z.infer<typeof savePlannedRouteDtoSchema>;
+
+/** What a planned route was drawn with, to go on drawing it */
+export const routePlanSchema = z.object({
+  profile: routePlanProfileSchema,
+  points: z.array(
+    z.object({
+      latlng: positionSchema,
+      straight: z.boolean(),
+      /** Metres from the start: a waypoint there belongs to this point */
+      distance: z.number(),
+    }),
+  ),
+});
+export type RoutePlanDto = z.infer<typeof routePlanSchema>;
+
 export const routeMapDetailSchema = z.enum(['normal', 'fine']);
 
 export const buildRouteMapDtoSchema = z.object({
@@ -64,13 +151,15 @@ export const routeSummaryDtoSchema = z.object({
   climb: z.number(),
   descent: z.number(),
   waypoints: z.array(routeWaypointSchema),
-  /** Changes with the route's name and waypoints */
+  /** Changes with the route's name, waypoints and line */
   updatedAt: z.string(),
   map: routeMapDtoSchema.nullable(),
 });
 export type RouteSummaryDto = z.infer<typeof routeSummaryDtoSchema>;
 
 export const routeDtoSchema = routeSummaryDtoSchema.extend({
+  /** Null for a route that was imported */
+  plan: routePlanSchema.nullable(),
   /** One sample every 25 m */
   profile: z.object({
     distance: z.array(z.number()),

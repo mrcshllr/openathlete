@@ -39,11 +39,10 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   es NGP aktuell (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
   wählbar), je Runde, für die letzte Runde und über das ganze Training (NGP Ø). Gerechnet wird überall gleich: der
   Aufwand am Hang, dann 30 Sekunden geglättet und in der vierten Potenz gemittelt wie bei
-  TrainingPeaks. Bergauf gilt der Energiebedarf nach Minetti (2002, bis 30 % Steigung wie auf
-  dem Server). Bergab gilt eine eigene Kurve nach der Laufleistung einer Suunto (Faktor 0,79
-  bei -10 %, 0,81 bei -20 %, 0,89 ab -30 %), weil Minettis Kurve vom Laufband schnelles
-  Bergablaufen wie Gehen zeigt. Der Server rechnet mit derselben Kurve
-  (`grade-adjusted-speed.ts`): beide nur zusammen ändern.
+  TrainingPeaks. Der Aufwand folgt der Laufleistung einer Suunto auf zwei hügeligen Läufen
+  (Faktor 0,81 bei -20 %, 1,55 bei 10 %, 2,1 bei 20 %, 2,7 ab 30 %), nicht mehr Minettis Kurve
+  vom Laufband. Der Server rechnet mit derselben Kurve (`grade-adjusted-speed.ts`): beide nur
+  zusammen ändern.
 - **Pace, die nicht springt:** Pace, Geschwindigkeit und NGP kommen aus der
   Geschwindigkeit, die das GPS selbst misst, nicht aus der Distanz (Apple Health liefert
   sie in Schüben). Gezeigt wird das Mittel der letzten 10 Sekunden (Rad: 5), bei

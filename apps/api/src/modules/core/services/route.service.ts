@@ -10,18 +10,26 @@ import {
 import { Prisma, Route, RouteMap } from '@openathlete/database';
 import {
   BuildRouteMapDto,
+  MAX_COURSE_METRES,
   MAX_ROUTES,
   MAX_ROUTE_MAP_TILES,
   RouteDto,
   RouteMapDto,
+  RoutePlanDto,
   RouteSummaryDto,
+  RouteWaypointDto,
+  SavePlannedRouteDto,
   UpdateRouteDto,
   WatchRouteDto,
+  courseAlong,
   courseStretches,
+  metresAlong,
   routeMapDetailSchema,
   routeMapTiles,
+  routePlanSchema,
   routeWaypointSchema,
   speedOnSlope,
+  withAltitudes,
 } from '@openathlete/shared';
 
 import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
@@ -76,7 +84,7 @@ export class RouteService {
       where: { athleteId: this.athleteId(user) },
       include: { map: true },
       // The samples of 200 routes would be megabytes
-      omit: { profile: true },
+      omit: { profile: true, plan: true },
       orderBy: { createdAt: 'desc' },
     });
     return routes.map(toSummary);
@@ -106,8 +114,7 @@ export class RouteService {
     if (!file?.buffer?.length) throw new BadRequestException('GPX_INVALID');
     if (file.size > MAX_COURSE_BYTES)
       throw new PayloadTooLargeException('GPX_LIMIT');
-    if ((await this.prisma.route.count({ where: { athleteId } })) >= MAX_ROUTES)
-      throw new ConflictException('ROUTE_LIMIT');
+    await this.checkRoom(athleteId);
     const parsed = courseFromGpx(file.buffer);
     const route = await this.prisma.route.create({
       data: {
@@ -126,6 +133,55 @@ export class RouteService {
       include: { map: true },
     });
     return toDto(route);
+  }
+
+  private async checkRoom(athleteId: number): Promise<void> {
+    if ((await this.prisma.route.count({ where: { athleteId } })) >= MAX_ROUTES)
+      throw new ConflictException('ROUTE_LIMIT');
+  }
+
+  async createPlanned(
+    user: AuthUser,
+    body: SavePlannedRouteDto,
+  ): Promise<RouteDto> {
+    const athleteId = this.athleteId(user);
+    await this.checkRoom(athleteId);
+    return toDto(
+      await this.prisma.route.create({
+        data: { athleteId, ...plannedRoute(body) },
+        include: { map: true },
+      }),
+    );
+  }
+
+  /** Another line for a route; its offline map follows it */
+  async updatePlanned(
+    user: AuthUser,
+    routeId: number,
+    body: SavePlannedRouteDto,
+  ): Promise<RouteDto> {
+    const before = await this.route(user, routeId);
+    const data = plannedRoute(body);
+    const { latlng } = before.profile as unknown as StoredCourseProfile;
+    const moved = !sameLine(
+      latlng,
+      (data.profile as unknown as StoredCourseProfile).latlng,
+    );
+    const route = await this.prisma.route.update({
+      where: { routeId },
+      data,
+      include: { map: true },
+    });
+    if (!route.map || !moved) return toDto(route);
+    const { width, detail } = toMap(route.map);
+    try {
+      await this.buildMap(user, routeId, { width, detail });
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) throw error;
+      // Too large along the new line: none is better than one beside it
+      await this.removeMap(user, routeId);
+    }
+    return this.get(user, routeId);
   }
 
   async update(
@@ -227,7 +283,9 @@ function toMap(map: RouteMap): RouteMapDto {
   };
 }
 
-function toSummary(route: Omit<RouteWithMap, 'profile'>): RouteSummaryDto {
+function toSummary(
+  route: Omit<RouteWithMap, 'profile' | 'plan'>,
+): RouteSummaryDto {
   return {
     routeId: route.routeId,
     name: route.name,
@@ -243,7 +301,57 @@ function toSummary(route: Omit<RouteWithMap, 'profile'>): RouteSummaryDto {
 function toDto(route: RouteWithMap): RouteDto {
   const { distance, altitude, latlng } =
     route.profile as unknown as StoredCourseProfile;
-  return { ...toSummary(route), profile: { distance, altitude, latlng } };
+  return {
+    ...toSummary(route),
+    plan: route.plan ? routePlanSchema.parse(route.plan) : null,
+    profile: { distance, altitude, latlng },
+  };
+}
+
+/** The same to about a centimetre: the database rounds the last digits */
+function sameLine(a: [number, number][], b: [number, number][]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      ([latitude, longitude], i) =>
+        Math.abs(latitude - b[i][0]) < 1e-7 &&
+        Math.abs(longitude - b[i][1]) < 1e-7,
+    )
+  );
+}
+
+/** What is stored of a route drawn in the planner */
+function plannedRoute({ name, profile, points, line }: SavePlannedRouteDto) {
+  const along = withAltitudes(line);
+  // Drawn by hand only, away from every path
+  if (!along) throw new BadRequestException('ROUTE_NO_ALTITUDE');
+  const course = courseAlong(along);
+  if (!course) throw new BadRequestException('ROUTE_TOO_SHORT');
+  if (course.distance > MAX_COURSE_METRES)
+    throw new BadRequestException('ROUTE_TOO_LONG');
+  const metres = metresAlong(line);
+  const distanceOf = (index: number) =>
+    Math.min(course.distance, Math.round(metres[index] * 10) / 10);
+  const plan: RoutePlanDto = {
+    profile,
+    points: points.map(({ latlng, straight, index }) => ({
+      latlng,
+      straight,
+      distance: distanceOf(index),
+    })),
+  };
+  const waypoints: RouteWaypointDto[] = points.flatMap(({ waypoint, index }) =>
+    waypoint ? [{ ...waypoint, distance: distanceOf(index) }] : [],
+  );
+  return {
+    name,
+    distance: course.distance,
+    climb: course.climb,
+    descent: course.descent,
+    profile: course.profile as unknown as Prisma.InputJsonValue,
+    waypoints,
+    plan,
+  };
 }
 
 /**

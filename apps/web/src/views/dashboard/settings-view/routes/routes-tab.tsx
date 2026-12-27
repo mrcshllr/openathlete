@@ -1,9 +1,21 @@
-import { useCreateRouteMutation, useRoutesQuery } from '@/api/route';
+import {
+  useCreateRouteMutation,
+  useRoutePlannerQuery,
+  useRoutesQuery,
+} from '@/api/route';
 import { Button } from '@/components/ui/button';
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
-import { ChevronDown, ChevronUp, MapPinned, Upload } from 'lucide-react';
+import { routePlannerPath } from '@/routes/paths';
+import {
+  ChevronDown,
+  ChevronUp,
+  MapPinned,
+  PencilLine,
+  Upload,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { RouteSummaryDto } from '@openathlete/shared';
@@ -20,7 +32,12 @@ import { RouteDetails } from './route-details';
 export function RoutesTab() {
   const { data: list, isPending } = useRoutesQuery();
   const create = useCreateRouteMutation();
-  const [open, setOpen] = useState<number | null>(null);
+  const planner = useRoutePlannerQuery();
+  const [search] = useSearchParams();
+  // The planner comes back to the route it saved
+  const [open, setOpen] = useState<number | null>(
+    Number(search.get('route')) || null,
+  );
   const picker = useRef<HTMLInputElement>(null);
 
   const pick = (file: File | undefined) => {
@@ -44,19 +61,32 @@ export function RoutesTab() {
           change.target.value = '';
         }}
       />
-      <Button
-        onClick={() => picker.current?.click()}
-        disabled={create.isPending}
-      >
-        <Upload className="size-4" />
-        {m.routes_import()}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {planner.data?.available && (
+          <Button asChild>
+            <Link to={routePlannerPath()}>
+              <PencilLine className="size-4" />
+              {m.route_planner_open()}
+            </Link>
+          </Button>
+        )}
+        <Button
+          variant={planner.data?.available ? 'outline' : 'default'}
+          onClick={() => picker.current?.click()}
+          disabled={create.isPending}
+        >
+          <Upload className="size-4" />
+          {m.routes_import()}
+        </Button>
+      </div>
       {isPending ? (
         <SettingsRowsSkeleton />
       ) : !list ? (
         <SettingsEmpty>{m.routes_load_failed()}</SettingsEmpty>
       ) : list.length === 0 ? (
-        <SettingsEmpty>{m.routes_empty()}</SettingsEmpty>
+        <SettingsEmpty>
+          {planner.data?.available ? m.routes_empty_draw() : m.routes_empty()}
+        </SettingsEmpty>
       ) : (
         <SettingsPanel>
           {list.map((route) => (

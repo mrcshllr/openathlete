@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { apiHeaders, createAthlete } from '../../support/api';
 import { signIn } from '../../support/browser';
@@ -58,4 +60,28 @@ test('a route is imported, gets a waypoint and reaches the watch', async ({
     ['Spring', false],
   ]);
   expect(watch.track.ascent.at(-1)).toBeGreaterThan(185);
+});
+
+test('the track of an activity becomes a route', async ({ page, request }) => {
+  const athlete = await createAthlete(request);
+  const imported = await request.post(`${API_URL}/activity-import/gpx`, {
+    headers: apiHeaders(undefined, athlete.accessToken),
+    multipart: {
+      file: {
+        name: 'run.gpx',
+        mimeType: 'application/octet-stream',
+        buffer: readFileSync(
+          path.join(import.meta.dirname, '../../fixtures/synthetic-run.gpx'),
+        ),
+      },
+      name: 'Morning run',
+      sport: 'RUNNING',
+    },
+  });
+  expect(imported.status(), await imported.text()).toBe(201);
+  const { eventId } = (await imported.json()) as { eventId: number };
+  await signIn(page, athlete);
+  await page.goto(`/dashboard/activity/${eventId}`);
+  await page.getByRole('button', { name: 'Save as route' }).click();
+  await expect(page.locator('#route-name')).toHaveValue('Morning run');
 });
