@@ -162,3 +162,7 @@ Bei jeder Änderung unter `apps/watch` baut GitHub die App und prüft im Simulat
 Pace-Rechnung, die Datenseiten, das Blättern und die Karte (`.github/workflows/watch.yml`). Das
 Testprojekt dafür entsteht aus `apps/watch/Tests/project.yml`; das Xcode-Projekt oben
 bleibt davon unberührt.
+
+Rot wird der Lauf, und GitHub schickt eine Mail, nur wenn auf `selfhost` der Bau oder ein Test
+scheitert. Auf anderen Branches, oder wenn kein Mac frei war, steht das als Warnung am Lauf; der Job
+`test` selbst zeigt den Fehler immer.

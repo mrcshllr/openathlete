@@ -21,6 +21,12 @@ jobs:
     # Intel: the arm64 runners were out of capacity for over half an hour
     runs-on: macos-15-intel
     timeout-minutes: 45
+    # GitHub mails about every failed run. Often no Mac is free, and tests on a
+    # working branch may fail until the change is done: only `report` decides
+    # whether the run fails. This job itself still shows as failed.
+    continue-on-error: true
+    outputs:
+      result: ${{ steps.passed.outputs.result || steps.failed.outputs.result }}
     steps:
       - uses: actions/checkout@v7
       - name: Build the app's own project
@@ -50,3 +56,29 @@ jobs:
         with:
           name: watch-screenshots
           path: ${{ runner.temp }}/screenshots
+      - id: passed
+        run: echo "result=passed" >> "$GITHUB_OUTPUT"
+      - id: failed
+        if: failure()
+        run: echo "result=failed" >> "$GITHUB_OUTPUT"
+
+  report:
+    needs: test
+    if: ${{ !cancelled() && github.repository != 'openathleteorg/openathlete' }}
+    runs-on: ubuntu-latest
+    env:
+      # Empty when no Mac took the job
+      RESULT: ${{ needs.test.outputs.result }}
+    steps:
+      - name: Fail the run for a broken selfhost
+        run: |
+          case "$RESULT" in
+            passed) echo "The watch app builds and its tests pass" ;;
+            failed)
+              if [ "$GITHUB_REF" = refs/heads/selfhost ]; then
+                echo "::error::The watch app on selfhost does not build or fails its tests"
+                exit 1
+              fi
+              echo "::warning::The watch app does not build or fails its tests, see the job test" ;;
+            *) echo "::warning::Not tested: no Mac was free, or the job ran out of time" ;;
+          esac
