@@ -150,19 +150,17 @@ es die Offline-Karte einer Route.
 Die Watch-App steckt in der iPhone-App: `apps/web/ios/App/App.xcodeproj` bindet das Watch-Projekt
 ein, und das Schema „App“ baut beide.
 
-1. Einmalig und nach jeder Änderung der iPhone-Kennung oder des Teams:
-   `apps/watch/match-iphone-app.sh`. Die Kennung der Watch-App muss die der iPhone-App plus ein
-   weiterer Teil sein (`….watch`); das Script gleicht Kennung und Team im Watch-Projekt an.
-2. Die Oberfläche bauen (`pnpm build` und `npx cap sync ios` in `apps/web`) und
-   `apps/web/ios/App/App.xcworkspace` in Xcode öffnen.
-3. Schema „App“ und das iPhone wählen und ▶︎ drücken. Die Uhr muss mit diesem iPhone gekoppelt
+1. Auf dem Mac `selfhost/xcode.sh` starten. Das Script gleicht Kennung und Team der Watch-App an
+   die iPhone-App an (`apps/watch/match-iphone-app.sh`, die Kennung muss die der iPhone-App plus
+   ein weiterer Teil sein), baut die Oberfläche und öffnet Xcode.
+2. Schema „App“ und das iPhone wählen und ▶︎ drücken. Die Uhr muss mit diesem iPhone gekoppelt
    sein, und auf beiden muss der Entwicklermodus an sein (*Einstellungen → Datenschutz &
    Sicherheit → Entwicklermodus*).
-4. Das iPhone gibt die Watch-App an die Uhr weiter, wenn in der Watch-App des iPhones
+3. Das iPhone gibt die Watch-App an die Uhr weiter, wenn in der Watch-App des iPhones
    *Allgemein → Automatische App-Installation* an ist, sonst dort unter „Verfügbare Apps“ auf
    *Installieren* tippen. Mit Xcode klappt die Weitergabe nicht immer. Dann im selben Fenster das
    Schema „OpenAthleteWatch“ und die Uhr wählen und ▶︎ drücken.
-5. Auf der Uhr unter „Anmelden“ die Server-Adresse eingeben (die API, z. B.
+4. Auf der Uhr unter „Anmelden“ die Server-Adresse eingeben (die API, z. B.
    `https://training.marcushaller.de/api`), dann E-Mail und Passwort.
 
 ## Bauen ohne Uhr (nur prüfen)
