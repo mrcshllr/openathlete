@@ -38,13 +38,19 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **NGP:** ein Begriff mit verschiedenen Fenstern. Für die steigungsbereinigte Pace gibt
   es NGP aktuell (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
   wählbar), je Runde, für die letzte Runde und über das ganze Training (NGP Ø). Gerechnet wird überall gleich: der
-  Energiebedarf am Hang nach Minetti (2002, bis 30 % Steigung wie auf dem Server), dann 30 Sekunden geglättet und in der vierten
-  Potenz gemittelt wie bei TrainingPeaks.
+  Aufwand am Hang, dann 30 Sekunden geglättet und in der vierten Potenz gemittelt wie bei
+  TrainingPeaks. Bergauf gilt der Energiebedarf nach Minetti (2002, bis 30 % Steigung wie auf
+  dem Server). Bergab gilt eine eigene Kurve nach der Laufleistung einer Suunto (Faktor 0,79
+  bei -10 %, 0,81 bei -20 %, 0,89 ab -30 %), weil Minettis Kurve vom Laufband schnelles
+  Bergablaufen wie Gehen zeigt. Der Server rechnet bergab noch nach Minetti, seine Werte
+  sind dort also langsamer.
 - **Pace, die nicht springt:** Pace, Geschwindigkeit und NGP kommen aus der
   Geschwindigkeit, die das GPS selbst misst, nicht aus der Distanz (Apple Health liefert
   sie in Schüben). Gezeigt wird das Mittel der letzten 10 Sekunden (Rad: 5), bei
   gleichmäßigem Tempo bis zu 30 (Rad: 15). Die Steigung für die NGP kommt aus dem
-  Barometer über 20 Sekunden.
+  Barometer über 20 Sekunden, ihr Einfluss wird über rund 10 Sekunden geglättet. NGP aktuell
+  folgt kleinen Schwankungen langsam und großen Sprüngen schnell: Einen Antritt zeigt sie
+  nach etwa 15 Sekunden.
 - **Runden:** Auto-Runde je Sportart und eine Rundentaste. Die Runden werden als Runden
   im Training gespeichert.
 - **Geplante Einheiten:** Die Einheiten von heute und den nächsten 7 Tagen kommen von deinem
