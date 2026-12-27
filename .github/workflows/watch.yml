@@ -113,8 +113,9 @@ jobs:
   # On request, Macs are scarce: after a change to either Xcode project
   iphone:
     if: inputs.iphone && github.repository != 'openathleteorg/openathlete'
-    runs-on: macos-26
-    timeout-minutes: 60
+    # Intel as above; compiling the pods takes most of the time
+    runs-on: macos-15-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-mobile
