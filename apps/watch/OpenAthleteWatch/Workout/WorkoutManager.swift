@@ -56,6 +56,10 @@ final class WorkoutManager: NSObject {
   /// 3, 2, 1 before a timed step ends
   private(set) var countdown: Int?
 
+  /// Recordings that ended with a crash or with the watch, the newest first
+  private(set) var interrupted: [StoredRecording] = []
+  private(set) var isRecovering = false
+
   var isRecording: Bool {
     switch state {
     case .starting, .running, .paused, .ending: return true
@@ -82,10 +86,21 @@ final class WorkoutManager: NSObject {
   @ObservationIgnored private var lapStartDate: Date?
   @ObservationIgnored private var plannedName: String?
   @ObservationIgnored private var discarding = false
+  @ObservationIgnored private var hasOpenEnd = false
+
+  // What survives a crash
+  @ObservationIgnored private var file: RecordingFile?
+  @ObservationIgnored private var clock = ActiveClock(start: .distantPast)
+  @ObservationIgnored private var laps: [DateInterval] = []
+  @ObservationIgnored private var isRestored = false
+  @ObservationIgnored private var ticksUntilSave = 0
+  @ObservationIgnored private var recovery: Task<Void, Never>?
+  @ObservationIgnored var prepared: Prepared?
 
   // Altitude: the barometer's height, set at its level by the watch's
   // absolute altitude, or by the GPS's where the watch has none
   @ObservationIgnored private var absoluteAltitude = false
+  @ObservationIgnored private var barometer = Barometer()
   @ObservationIgnored private var relativeAltitude: Double?
   @ObservationIgnored private var altitudeLevel = AltitudeLevel()
   @ObservationIgnored private var currentAltitude: Double?
@@ -144,16 +159,50 @@ final class WorkoutManager: NSObject {
   // MARK: - Recording
 
   func start(sport: Sport, planned: PlannedSession?, route plannedRoute: WatchRoute? = nil) {
-    guard !isRecording else { return }
-    self.sport = sport
-    settings = SettingsStore.shared.settings(for: sport)
-    let profile = AthleteProfile(today: Account.shared.today, sport: sport)
-    metrics = MetricsEngine(sport: sport, profile: profile, rollingMinutes: settings.ngpMinutes)
-    follow(plannedRoute)
-    metrics?.autoLapMeters = lapsAtWaypoints ? nil : settings.autoLapMeters
-    runner = planned.map { IntervalRunner(session: $0, profile: profile) }
+    guard !isRecording, !isRecovering else { return }
+    let start = Date()
+    let setup = RecordingSetup(
+      start: start, sport: sport, settings: SettingsStore.shared.settings(for: sport),
+      profile: AthleteProfile(today: Account.shared.today, sport: sport), session: planned,
+      route: plannedRoute)
+    prepare(setup)
+
+    do {
+      let builder = try openSession(sport)
+      let file = RecordingStore.shared.begin(setup)
+      self.file = file
+      state = .starting
+      session?.startActivity(with: start)
+      builder.beginCollection(withStart: start) { [weak self] success, error in
+        guard !success else { return }
+        DispatchQueue.main.async { self?.fail(error, of: file) }
+      }
+      runner?.begin(activeTime: 0, distance: 0, calories: 0)
+      run()
+      play(.start)
+    } catch {
+      fail(error, of: file)
+    }
+  }
+
+  /// Everything a recording begins with, before the first sample
+  private func prepare(_ setup: RecordingSetup) {
+    sport = setup.sport
+    settings = setup.settings
+    let metrics = MetricsEngine(
+      sport: sport, profile: setup.profile, rollingMinutes: settings.ngpMinutes)
+    self.metrics = metrics
+    follow(setup.route)
+    metrics.autoLapMeters = lapsAtWaypoints ? nil : settings.autoLapMeters
+    runner = setup.session.map { IntervalRunner(session: $0, profile: setup.profile) }
     hasSession = runner?.steps.isEmpty == false
-    plannedName = planned?.name
+    plannedName = setup.session?.name
+    startDate = setup.start
+    lapStartDate = setup.start
+    clock = ActiveClock(start: setup.start)
+    laps = []
+    isRestored = false
+    file = nil
     route = []
     position = nil
     lastPosition = nil
@@ -168,45 +217,64 @@ final class WorkoutManager: NSObject {
     routeNotice = nil
     sensorNotice = nil
     countdown = nil
+    barometer = Barometer()
     relativeAltitude = nil
     altitudeLevel = AltitudeLevel()
     currentAltitude = nil
+  }
 
+  private func openSession(_ sport: Sport) throws -> HKLiveWorkoutBuilder {
     let configuration = HKWorkoutConfiguration()
     configuration.activityType = sport.activityType
     configuration.locationType = .outdoor
-    do {
-      let session = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
-      let builder = session.associatedWorkoutBuilder()
-      let source = HKLiveWorkoutDataSource(
-        healthStore: healthStore, workoutConfiguration: configuration)
-      // The cadence needs the steps, which not every workout collects by itself
-      if sport.kind != .bike {
-        source.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
-      }
-      builder.dataSource = source
-      session.delegate = self
-      builder.delegate = self
-      self.session = session
-      self.builder = builder
-      routeBuilder = HKWorkoutRouteBuilder(healthStore: healthStore, device: nil)
+    return attach(try HKWorkoutSession(healthStore: healthStore, configuration: configuration))
+  }
 
-      state = .starting
-      let start = Date()
-      startDate = start
-      lapStartDate = start
-      session.startActivity(with: start)
-      builder.beginCollection(withStart: start) { [weak self] success, error in
-        guard !success else { return }
-        DispatchQueue.main.async { self?.fail(error) }
-      }
-      runner?.begin(activeTime: 0, distance: 0, calories: 0)
-      startSensors()
-      startTimer()
-      play(.start)
-    } catch {
-      fail(error)
+  /// A session, new or found again, with what it measures. The one found
+  /// again has lost its data source and delegates.
+  @discardableResult
+  private func attach(_ session: HKWorkoutSession) -> HKLiveWorkoutBuilder {
+    let builder = session.associatedWorkoutBuilder()
+    let source = HKLiveWorkoutDataSource(
+      healthStore: healthStore, workoutConfiguration: session.workoutConfiguration)
+    // The cadence needs the steps, which not every workout collects by itself
+    if sport.kind != .bike {
+      source.enableCollection(for: HKQuantityType(.stepCount), predicate: nil)
     }
+    builder.dataSource = source
+    session.delegate = self
+    builder.delegate = self
+    self.session = session
+    self.builder = builder
+    if routeBuilder == nil {
+      routeBuilder = HKWorkoutRouteBuilder(healthStore: healthStore, device: nil)
+    }
+    return builder
+  }
+
+  private func run() {
+    hasOpenEnd = true
+    startSensors()
+    startTimer()
+    save()
+    ActionButton.offerLap()
+  }
+
+  /// Active seconds: Apple Health's, until it has lost the pauses
+  private func activeTime(at date: Date) -> TimeInterval {
+    guard !isRestored, let builder else { return clock.activeTime(at: date) }
+    return builder.elapsedTime(at: date)
+  }
+
+  /// Writes down how far the recording has come
+  private func save() {
+    ticksUntilSave = 10
+    guard let file, let metrics, let lapStartDate, state != .ending else { return }
+    file.save(
+      RecordingState(
+        savedAt: Date(), clock: clock, lapStart: lapStartDate, laps: laps, metrics: metrics,
+        runner: runner?.state, follower: follower?.state, barometer: barometer,
+        altitudeLevel: altitudeLevel))
   }
 
   func pause() { session?.pause() }
@@ -214,6 +282,7 @@ final class WorkoutManager: NSObject {
 
   func end() {
     guard isRecording else { return }
+    save()
     state = .ending
     session?.end()
   }
@@ -226,9 +295,9 @@ final class WorkoutManager: NSObject {
 
   /// The lap button: the next step of a planned session, else a new lap
   func lap() {
-    guard state == .running, let metrics, let builder else { return }
+    guard state == .running, let metrics else { return }
     if let runner, !runner.finished {
-      let event = runner.advance(activeTime: builder.elapsedTime(at: Date()), metrics: metrics)
+      let event = runner.advance(activeTime: activeTime(at: Date()), metrics: metrics)
       closeLap()
       showStepSummary(runner.lastResult)
       play(event == .finished ? .success : .notification)
@@ -245,23 +314,23 @@ final class WorkoutManager: NSObject {
 
   /// Takes the last change of steps back
   func stepBack() {
-    guard state == .running, let runner, let metrics, let builder else { return }
-    changedStep(runner.back(activeTime: builder.elapsedTime(at: Date()), metrics: metrics))
+    guard state == .running, let runner, let metrics else { return }
+    changedStep(runner.back(activeTime: activeTime(at: Date()), metrics: metrics))
   }
 
   func jump(to step: Int) {
-    guard state == .running, let runner, let metrics, let builder else { return }
+    guard state == .running, let runner, let metrics else { return }
     changedStep(
-      runner.jump(to: step, activeTime: builder.elapsedTime(at: Date()), metrics: metrics))
+      runner.jump(to: step, activeTime: activeTime(at: Date()), metrics: metrics))
   }
 
   private func changedStep(_ changed: Bool) {
-    guard changed, let metrics, let builder else { return }
+    guard changed, let metrics else { return }
     closeLap()
     countdown = nil
     stepSummary = nil
     outOfRangeSince = nil
-    interval = runner?.status(activeTime: builder.elapsedTime(at: Date()), metrics: metrics)
+    interval = runner?.status(activeTime: activeTime(at: Date()), metrics: metrics)
     play(.notification)
   }
 
@@ -276,14 +345,10 @@ final class WorkoutManager: NSObject {
 
   // MARK: - Route
 
-  private static let routeKey = "activeRoute"
-
-  /// Follows a route, also after a restart of the app during the workout
   private func follow(_ planned: WatchRoute?) {
     let valid = planned.flatMap { $0.isValid ? $0 : nil }
     follower = valid.map { RouteFollower(route: $0, kind: sport.kind) }
     mapRoute = valid.map(MapRoute.init)
-    UserDefaults.standard.set(valid?.routeId, forKey: Self.routeKey)
   }
 
   /// The route's waypoints make the laps, in place of the distance
@@ -292,11 +357,16 @@ final class WorkoutManager: NSObject {
   }
 
   private func followRoute(to location: CLLocation) {
-    guard let follower, let builder else { return }
+    guard let follower else { return }
     let events = follower.update(
       location.coordinate, accuracy: location.horizontalAccuracy,
-      activeTime: builder.elapsedTime(at: location.timestamp))
+      activeTime: activeTime(at: location.timestamp))
     for event in events { handle(event, follower, course: location.course) }
+    showProgress()
+  }
+
+  private func showProgress() {
+    guard let follower else { return }
     mapRoute?.progress = follower.index(before: follower.progress)
     mapRoute?.nextWaypoint = follower.nextWaypoint
   }
@@ -353,22 +423,23 @@ final class WorkoutManager: NSObject {
     locationManager.distanceFilter = kCLDistanceFilterNone
     locationManager.startUpdatingLocation()
 
-    let barometer = CMAltimeter.isRelativeAltitudeAvailable()
+    let hasBarometer = CMAltimeter.isRelativeAltitudeAvailable()
     absoluteAltitude = CMAltimeter.isAbsoluteAltitudeAvailable()
     if absoluteAltitude {
       altimeter.startAbsoluteAltitudeUpdates(to: .main) { [weak self] data, _ in
         guard let self, let data else { return }
         if let relative = self.relativeAltitude {
           self.altitudeLevel.compare(absolute: data.altitude, barometer: relative)
-        } else if !barometer {
+        } else if !hasBarometer {
           self.altitudeChanged(data.altitude)
         }
       }
     }
-    if barometer {
+    if hasBarometer {
       altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
         guard let self, let data else { return }
-        let relative = data.relativeAltitude.doubleValue
+        let relative = self.barometer.height(
+          relative: data.relativeAltitude.doubleValue, pressure: data.pressure.doubleValue)
         self.relativeAltitude = relative
         self.metrics?.setBarometer(relative)
         if let altitude = self.altitudeLevel.altitude(barometer: relative) {
@@ -383,7 +454,8 @@ final class WorkoutManager: NSObject {
     let manager = SensorManager.shared
     let sensors = manager.sensors(for: sport)
     guard !sensors.isEmpty, let builder else { return }
-    recorder = SensorRecorder(healthStore: healthStore, builder: builder)
+    recorder = SensorRecorder(
+      healthStore: healthStore, builder: builder, savedDistance: metrics?.footPodDistance ?? 0)
     missingSensors = Set(sensors.map(\.id)).subtracting(manager.connected)
     let uses = sensors.first { $0.kind == .footPod }?.uses ?? []
 
@@ -496,7 +568,11 @@ final class WorkoutManager: NSObject {
           course: location.course, speed: location.speed, timestamp: location.timestamp)
       } ?? location
     routeBuilder?.insertRouteData([stored]) { _, _ in }
+    file?.append(TrackPoint(stored))
+    draw(location)
+  }
 
+  private func draw(_ location: CLLocation) {
     // The map's line: a point every 10 m is plenty for a watch
     if let last = lastRoutePoint, location.distance(from: last) < 10 { return }
     lastRoutePoint = location
@@ -513,9 +589,9 @@ final class WorkoutManager: NSObject {
   }
 
   private func tick() {
-    guard let metrics, let builder else { return }
+    guard let metrics else { return }
     let now = Date()
-    let activeTime = builder.elapsedTime(at: now)
+    let activeTime = self.activeTime(at: now)
     let elapsed = now.timeIntervalSince(startDate ?? now)
     metrics.tick(
       now: now, activeTime: activeTime, elapsedTime: elapsed, isActive: state == .running)
@@ -550,6 +626,8 @@ final class WorkoutManager: NSObject {
     interval = runner?.status(activeTime: activeTime, metrics: metrics)
     snapshot = metrics.snapshot
     snapshot.route = follower?.status()
+    ticksUntilSave -= 1
+    if ticksUntilSave <= 0 { save() }
   }
 
   /// The step's figures for 5 s over whatever page is shown
@@ -565,16 +643,19 @@ final class WorkoutManager: NSObject {
 
   func dismissStepSummary() { stepSummary = nil }
 
-  private func closeLap() {
+  private func closeLap(at now: Date = Date()) {
     guard let builder, let start = lapStartDate else { return }
-    let now = Date()
     if now.timeIntervalSince(start) >= 1 {
-      let event = HKWorkoutEvent(
-        type: .lap, dateInterval: DateInterval(start: start, end: now), metadata: nil)
-      builder.addWorkoutEvents([event]) { _, _ in }
+      let lap = DateInterval(start: start, end: now)
+      laps.append(lap)
+      builder.addWorkoutEvents([HKWorkoutEvent(type: .lap, dateInterval: lap, metadata: nil)]) {
+        _, _ in
+      }
     }
     lapStartDate = now
     metrics?.newLap()
+    // After the caller has changed the step as well
+    ticksUntilSave = 0
   }
 
   /// A vibration when a value stays out of its range for 8 s, every 20 s
@@ -614,101 +695,380 @@ final class WorkoutManager: NSObject {
   // MARK: - The end
 
   private func finish(at date: Date) {
+    // The end can be told twice: by the session, and after a recovery
+    guard hasOpenEnd else { return }
+    hasOpenEnd = false
     stopSensors()
-    UserDefaults.standard.removeObject(forKey: Self.routeKey)
     guard let builder else {
       state = .idle
       return
     }
     let recorder = self.recorder
     self.recorder = nil
+    let routeBuilder = self.routeBuilder
+    self.routeBuilder = nil
     if discarding {
       builder.discardWorkout()
       routeBuilder?.discard()
+      file?.delete()
+      file = nil
       state = .idle
       return
     }
-    closeLap()
+    closeLap(at: date)
+    Task { @MainActor in
+      if let recorder {
+        await withCheckedContinuation { done in
+          recorder.finish(self.metrics, now: date) { done.resume() }
+        }
+      }
+      if self.isRestored { await self.addMissingEvents(to: builder) }
+      await self.complete(builder, routeBuilder, at: date)
+    }
+  }
+
+  /// Closes the workout in Apple Health. Until it is there, the recording
+  /// stays on the watch.
+  @MainActor
+  private func complete(
+    _ builder: HKWorkoutBuilder, _ routeBuilder: HKWorkoutRouteBuilder?, at date: Date
+  ) async {
+    let start = startDate ?? date
     let sport = self.sport
-    let name = plannedName ?? sport.recordingName(at: startDate ?? date)
+    let name = plannedName ?? sport.recordingName(at: start)
     let final = metrics?.snapshot ?? snapshot
     runner?.end(activeTime: final.activeTime)
     let results = runner?.results ?? []
     // Apple Health has no trail run, ski tour or gravel ride: the server
     // gets them from here after the import (Account.applyCorrections)
-    let metadata: [String: Any] = [
+    try? await builder.addMetadata([
       HKMetadataKeyIndoorWorkout: false,
       HKMetadataKeyElevationAscended: HKQuantity(unit: .meter(), doubleValue: final.ascent),
       HKMetadataKeyElevationDescended: HKQuantity(unit: .meter(), doubleValue: final.descent),
       "OpenAthleteSport": sport.serverSport,
       "OpenAthleteName": name,
-    ]
-    let close = { [weak self] in
-      builder.endCollection(withEnd: date) { _, _ in
-        builder.finishWorkout { workout, error in
-          DispatchQueue.main.async {
-            guard let self else { return }
-            guard let workout else {
-              self.fail(error)
-              return
-            }
-            self.routeBuilder?.finishRoute(with: workout, metadata: nil) { _, _ in }
-            Account.shared.queueCorrection(start: workout.startDate, sport: sport, name: name)
-            self.summary = WorkoutSummary(
-              name: name, sport: sport, activeTime: final.activeTime, distance: final.distance,
-              ascent: final.ascent, averageHeartRate: final.averageHeartRate,
-              normalizedGradedSpeed: final.normalizedGradedSpeed,
-              averageSpeed: final.averageSpeed,
-              stepResults: results,
-              executionScore: StepResult.score(results))
-            self.state = .saved
-            self.play(.stop)
-            Task { await Account.shared.applyCorrections() }
-          }
+    ])
+    do {
+      try? await builder.endCollection(at: date)
+      var workout = try await builder.finishWorkout()
+      // Nothing and no error: saved, but the watch is locked
+      if workout == nil { workout = await savedWorkout(from: start) }
+      guard let workout else {
+        fail(nil, of: file)
+        return
+      }
+      await saved(workout, routeBuilder)
+      summary = WorkoutSummary(
+        name: name, sport: sport, activeTime: final.activeTime, distance: final.distance,
+        ascent: final.ascent, averageHeartRate: final.averageHeartRate,
+        normalizedGradedSpeed: final.normalizedGradedSpeed, averageSpeed: final.averageSpeed,
+        stepResults: results, executionScore: StepResult.score(results))
+      state = .saved
+      play(.stop)
+      Task { await Account.shared.applyCorrections() }
+    } catch {
+      fail(error, of: file)
+    }
+  }
+
+  @MainActor
+  private func saved(_ workout: HKWorkout, _ routeBuilder: HKWorkoutRouteBuilder?) async {
+    _ = try? await routeBuilder?.finishRoute(with: workout, metadata: nil)
+    Account.shared.queueCorrection(
+      start: workout.startDate, sport: sport,
+      name: plannedName ?? sport.recordingName(at: workout.startDate))
+    file?.delete()
+    file = nil
+  }
+
+  /// This app's workout that began at a moment, if Apple Health has it
+  private func savedWorkout(from start: Date) async -> HKWorkout? {
+    let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      HKQuery.predicateForObjects(from: HKSource.default()),
+      HKQuery.predicateForSamples(
+        withStart: start.addingTimeInterval(-1), end: start.addingTimeInterval(1),
+        options: .strictStartDate),
+    ])
+    return await withCheckedContinuation { done in
+      healthStore.execute(
+        HKSampleQuery(
+          sampleType: HKObjectType.workoutType(), predicate: predicate, limit: 1,
+          sortDescriptors: nil
+        ) { _, samples, _ in done.resume(returning: samples?.first as? HKWorkout) })
+    }
+  }
+
+  /// Whatever was recorded stays on the watch: the start screen offers it
+  private func fail(_ error: Error?, of failed: RecordingFile?) {
+    // Of a recording that is over already
+    guard failed === file else { return }
+    if isRecording, state != .ending { save() }
+    stopSensors()
+    hasOpenEnd = false
+    recorder = nil
+    if let session, session.state != .ended { session.end() }
+    session = nil
+    builder = nil
+    routeBuilder = nil
+    file = nil
+    state = .failed(error?.localizedDescription ?? "Aufzeichnung fehlgeschlagen")
+    findInterrupted()
+  }
+
+  // MARK: - After a crash or a restart
+
+  /// Finds a workout that is still running, or what is left of one that is
+  /// not. Several can ask at once: the system, the start of the app and the
+  /// Action button.
+  @MainActor
+  func recover() async {
+    if let recovery { return await recovery.value }
+    guard !isRecording else { return }
+    isRecovering = true
+    let task = Task { @MainActor in await self.restore() }
+    recovery = task
+    await task.value
+    recovery = nil
+    isRecovering = false
+  }
+
+  @MainActor
+  private func restore() async {
+    guard let session = await runningSession() else {
+      findInterrupted()
+      return
+    }
+    let start = session.startDate ?? Date()
+    let configured = session.workoutConfiguration.activityType
+    if let stored = RecordingStore.shared.recordings().first(where: {
+      abs($0.setup.start.timeIntervalSince(start)) < 5
+    }) {
+      prepare(stored.setup)
+      attach(session)
+      take(stored)
+    } else {
+      let sport = Sport.allCases.first { $0.activityType == configured } ?? .running
+      let setup = RecordingSetup(
+        start: start, sport: sport, settings: SettingsStore.shared.settings(for: sport),
+        profile: AthleteProfile(today: Account.shared.today, sport: sport), session: nil,
+        route: nil)
+      prepare(setup)
+      attach(session)
+      isRestored = true
+      file = RecordingStore.shared.begin(setup)
+    }
+
+    let now = Date()
+    switch session.state {
+    case .ended, .stopped:
+      state = .ending
+      hasOpenEnd = true
+      if session.state == .stopped { session.end() }
+      finish(at: session.endDate ?? now)
+      return
+    case .paused:
+      clock.pause(at: now)
+      state = .paused
+    default:
+      clock.resume(at: now)
+      state = .running
+    }
+    metrics?.resume(activeTime: clock.activeTime(at: now), afterPause: state == .paused)
+    run()
+    play(.start)
+    findInterrupted()
+  }
+
+  /// Nil also when the system does not answer: the app must not wait for it
+  @MainActor
+  private func runningSession() async -> HKWorkoutSession? {
+    await withCheckedContinuation { done in
+      var isWaiting = true
+      let answer = { (session: HKWorkoutSession?) in
+        DispatchQueue.main.async {
+          guard isWaiting else { return }
+          isWaiting = false
+          done.resume(returning: session)
         }
       }
-    }
-    let metrics = self.metrics
-    builder.addMetadata(metadata) { _, _ in
-      DispatchQueue.main.async {
-        guard let recorder else { return close() }
-        recorder.finish(metrics, now: date, done: close)
-      }
+      healthStore.recoverActiveWorkoutSession { session, _ in answer(session) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 10) { answer(nil) }
     }
   }
 
-  private func fail(_ error: Error?) {
-    stopSensors()
-    state = .failed(error?.localizedDescription ?? "Aufzeichnung fehlgeschlagen")
+  /// Goes on from what was written down. After `prepare`, with the route's
+  /// builder in place.
+  private func take(_ stored: StoredRecording) {
+    file = stored.file
+    isRestored = true
+    clock = stored.clock
+    if let state = stored.state {
+      metrics = state.metrics
+      if let steps = state.runner { runner?.restore(steps) }
+      if let way = state.follower { follower?.restore(way) }
+      lapStartDate = state.lapStart
+      laps = state.laps
+      barometer = state.barometer
+      altitudeLevel = state.altitudeLevel
+    }
+    barometer.restart()
+
+    // A new builder for the route: what the old one held is lost
+    let locations = stored.track.map(\.location)
+    for start in stride(from: 0, to: locations.count, by: 500) {
+      routeBuilder?.insertRouteData(
+        Array(locations[start..<min(start + 500, locations.count)])) { _, _ in }
+    }
+    for location in locations { draw(location) }
+    lastPosition = locations.last
+    position = locations.last.map { WebMercator.world($0.coordinate) }
+    // Recorded after the figures were last written down
+    let savedAt = stored.state?.savedAt ?? .distantPast
+    for location in locations where location.timestamp > savedAt {
+      metrics?.addLocation(location, counting: true)
+      _ = follower?.update(
+        location.coordinate, accuracy: location.horizontalAccuracy,
+        activeTime: clock.activeTime(at: location.timestamp))
+    }
+    showProgress()
+    snapshot = metrics?.snapshot ?? snapshot
+    interval = metrics.flatMap {
+      runner?.status(activeTime: clock.activeTime(at: stored.end), metrics: $0)
+    }
   }
 
-  /// After a crash or a restart of the app during a workout
-  func recover() {
-    healthStore.recoverActiveWorkoutSession { [weak self] session, _ in
-      DispatchQueue.main.async {
-        guard let self, let session else { return }
-        let sport =
-          Sport.allCases.first { $0.activityType == session.workoutConfiguration.activityType }
-          ?? .running
-        self.sport = sport
-        self.settings = SettingsStore.shared.settings(for: sport)
-        self.metrics = MetricsEngine(
-          sport: sport, profile: AthleteProfile(today: Account.shared.today, sport: sport),
-          rollingMinutes: self.settings.ngpMinutes)
-        let routeId = UserDefaults.standard.integer(forKey: Self.routeKey)
-        self.follow(routeId > 0 ? RouteStore.shared.route(routeId) : nil)
-        let builder = session.associatedWorkoutBuilder()
-        session.delegate = self
-        builder.delegate = self
-        self.session = session
-        self.builder = builder
-        self.routeBuilder = HKWorkoutRouteBuilder(healthStore: self.healthStore, device: nil)
-        self.startDate = session.startDate ?? Date()
-        self.lapStartDate = Date()
-        self.state = session.state == .paused ? .paused : .running
-        self.startSensors()
-        self.startTimer()
+  /// The pauses and laps from before the crash, should the workout have lost
+  /// them: its duration depends on the pauses
+  @MainActor
+  private func addMissingEvents(to builder: HKWorkoutBuilder) async {
+    func moment(_ type: HKWorkoutEventType, _ date: Date) -> HKWorkoutEvent {
+      HKWorkoutEvent(
+        type: type, dateInterval: DateInterval(start: date, duration: 0), metadata: nil)
+    }
+    var events = laps.map { HKWorkoutEvent(type: .lap, dateInterval: $0, metadata: nil) }
+    for pause in clock.pauses {
+      events.append(moment(.pause, pause.start))
+      if let end = pause.end { events.append(moment(.resume, end)) }
+    }
+    let known = builder.workoutEvents
+    let missing = events.filter { event in
+      !known.contains {
+        $0.type == event.type
+          && abs($0.dateInterval.start.timeIntervalSince(event.dateInterval.start)) < 1
       }
+    }
+    if !missing.isEmpty { try? await builder.addWorkoutEvents(missing) }
+  }
+
+  // MARK: - Recordings nobody ended
+
+  private func findInterrupted() {
+    guard !RecordingStore.shared.isEmpty else {
+      interrupted = []
+      return
+    }
+    interrupted = RecordingStore.shared.recordings().filter { recording in
+      if isRecording, startDate.map({ abs($0.timeIntervalSince(recording.setup.start)) < 1 }) == true { return false }
+      // A few seconds are not worth a question
+      if recording.activeTime < 10 {
+        recording.file.delete()
+        return false
+      }
+      return true
+    }
+  }
+
+  /// Records on in a new session, as the old one ended with the watch. The
+  /// time between the two is a pause.
+  func goOn(with stored: StoredRecording) {
+    guard !isRecording, !isRecovering else { return }
+    prepare(stored.setup)
+    do {
+      let builder = try openSession(stored.setup.sport)
+      take(stored)
+      let now = Date()
+      clock.pause(at: stored.end)
+      clock.resume(at: now)
+      metrics?.resume(activeTime: clock.activeTime(at: now), afterPause: true)
+      interrupted.removeAll { $0.id == stored.id }
+      state = .starting
+      let file = self.file
+      session?.startActivity(with: stored.setup.start)
+      builder.beginCollection(withStart: stored.setup.start) { [weak self] success, error in
+        guard !success else { return }
+        DispatchQueue.main.async { self?.fail(error, of: file) }
+      }
+      run()
+      play(.start)
+    } catch {
+      fail(error, of: file)
+    }
+  }
+
+  /// Saves it as far as it came
+  @MainActor
+  func keep(_ stored: StoredRecording) async {
+    guard !isRecording, !isRecovering else { return }
+    prepare(stored.setup)
+    let routeBuilder = HKWorkoutRouteBuilder(healthStore: healthStore, device: nil)
+    self.routeBuilder = routeBuilder
+    take(stored)
+    self.routeBuilder = nil
+    state = .ending
+    interrupted.removeAll { $0.id == stored.id }
+    // It can be in Apple Health already, and only its route be missing
+    if let workout = await savedWorkout(from: stored.setup.start) {
+      await saved(workout, routeBuilder)
+      state = .idle
+      return
+    }
+    let configuration = HKWorkoutConfiguration()
+    configuration.activityType = sport.activityType
+    configuration.locationType = .outdoor
+    let builder = HKWorkoutBuilder(
+      healthStore: healthStore, configuration: configuration, device: .local())
+    do {
+      try await builder.beginCollection(at: stored.setup.start)
+    } catch {
+      fail(error, of: file)
+      return
+    }
+    if let lapStartDate, stored.end.timeIntervalSince(lapStartDate) >= 1 {
+      laps.append(DateInterval(start: lapStartDate, end: stored.end))
+    }
+    await addMissingEvents(to: builder)
+    await complete(builder, routeBuilder, at: stored.end)
+  }
+
+  func forget(_ stored: StoredRecording) {
+    stored.file.delete()
+    interrupted.removeAll { $0.id == stored.id }
+  }
+
+  // MARK: - Action button
+
+  /// What the start screen shows, which is what the button then starts
+  struct Prepared {
+    var sport: Sport
+    var session: PlannedSession?
+    var routeId: Int?
+    /// Once the app has gone to the background
+    var validUntil = Date.distantFuture
+  }
+
+  /// The first press starts, every further one is the lap button. The press
+  /// can be what starts the app, also after a crash during a workout.
+  @MainActor
+  func pressActionButton(sport: Sport?) async {
+    if !RecordingStore.shared.isEmpty || sport == nil { await recover() }
+    if isRecording {
+      lap()
+    } else if sport != nil, let shown = prepared, shown.validUntil > Date() {
+      start(
+        sport: shown.sport, planned: shown.session,
+        route: shown.routeId.flatMap(RouteStore.shared.route))
+    } else if let sport {
+      start(sport: sport, planned: nil)
     }
   }
 
@@ -844,9 +1204,16 @@ extension WorkoutManager: HKWorkoutSessionDelegate {
     from fromState: HKWorkoutSessionState, date: Date
   ) {
     DispatchQueue.main.async {
+      guard workoutSession === self.session else { return }
       switch toState {
-      case .running: self.state = .running
-      case .paused: self.state = .paused
+      case .running:
+        self.clock.resume(at: date)
+        self.state = .running
+        self.save()
+      case .paused:
+        self.clock.pause(at: date)
+        self.state = .paused
+        self.save()
       case .ended: self.finish(at: date)
       default: break
       }
@@ -854,7 +1221,10 @@ extension WorkoutManager: HKWorkoutSessionDelegate {
   }
 
   func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
-    DispatchQueue.main.async { self.fail(error) }
+    DispatchQueue.main.async {
+      guard workoutSession === self.session else { return }
+      self.fail(error, of: self.file)
+    }
   }
 }
 

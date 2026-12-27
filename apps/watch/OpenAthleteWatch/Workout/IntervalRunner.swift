@@ -1,8 +1,8 @@
 import Foundation
 
 /// A range a step asks to hold. Speeds in m/s for pace and speed.
-struct StepTarget: Hashable {
-  enum Kind { case heartRate, power, pace, speed, cadence }
+struct StepTarget: Codable, Hashable {
+  enum Kind: String, Codable { case heartRate, power, pace, speed, cadence }
   var kind: Kind
   var low: Double
   var high: Double
@@ -98,8 +98,8 @@ struct StepTarget: Hashable {
 }
 
 /// One step as the watch runs it: repeats unrolled
-struct RunStep: Hashable {
-  enum Duration: Hashable {
+struct RunStep: Codable, Hashable {
+  enum Duration: Codable, Hashable {
     case time(TimeInterval)
     case distance(Double)
     case calories(Double)
@@ -237,7 +237,7 @@ struct IntervalStatus {
 }
 
 /// How a finished step went: its average and the share of time on target
-struct StepResult: Identifiable {
+struct StepResult: Codable, Identifiable {
   var id: Int
   var step: RunStep
   var duration: TimeInterval
@@ -292,7 +292,7 @@ final class IntervalRunner {
   private(set) var results: [StepResult] = []
 
   /// Where the step before a change stood, to take the change back
-  private struct Mark {
+  fileprivate struct Mark: Codable {
     var index: Int
     var startTime: TimeInterval
     var startDistance: Double
@@ -308,6 +308,36 @@ final class IntervalRunner {
     self.session = session
     self.steps = RunStep.flatten(session.steps, profile: profile)
     finished = steps.isEmpty
+  }
+
+  // MARK: - After a restart of the app
+
+  struct State: Codable {
+    var index: Int
+    var finished: Bool
+    var results: [StepResult]
+    /// Where the current step began, and its figures so far
+    fileprivate var current: Mark
+    fileprivate var marks: [Mark]
+  }
+
+  var state: State {
+    State(
+      index: index, finished: finished, results: results, current: currentMark, marks: marks)
+  }
+
+  func restore(_ state: State) {
+    guard state.finished || steps.indices.contains(state.index) else { return }
+    index = state.index
+    finished = state.finished
+    results = state.results
+    marks = state.marks
+    startTime = state.current.startTime
+    startDistance = state.current.startDistance
+    startCalories = state.current.startCalories
+    measuredSeconds = state.current.measuredSeconds
+    inTargetSeconds = state.current.inTargetSeconds
+    valueSum = state.current.valueSum
   }
 
   var current: RunStep? { finished ? nil : steps[safe: index] }
@@ -392,13 +422,14 @@ final class IntervalRunner {
     return .advanced
   }
 
-  private func mark() {
-    marks.append(
-      Mark(
-        index: index, startTime: startTime, startDistance: startDistance,
-        startCalories: startCalories, measuredSeconds: measuredSeconds,
-        inTargetSeconds: inTargetSeconds, valueSum: valueSum, results: results.count))
+  private var currentMark: Mark {
+    Mark(
+      index: index, startTime: startTime, startDistance: startDistance,
+      startCalories: startCalories, measuredSeconds: measuredSeconds,
+      inTargetSeconds: inTargetSeconds, valueSum: valueSum, results: results.count)
   }
+
+  private func mark() { marks.append(currentMark) }
 
   /// Any step of the session, before or after the current one; also once all
   /// of them are done

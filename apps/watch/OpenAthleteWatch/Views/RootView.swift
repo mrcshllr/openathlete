@@ -14,6 +14,8 @@ struct RootView: View {
         WorkoutView()
       } else if workout.state == .saved, let summary = workout.summary {
         SummaryView(summary: summary)
+      } else if workout.isRecovering {
+        ProgressView("Training wird fortgesetzt …")
       } else {
         StartList()
       }
@@ -56,6 +58,11 @@ private struct StartList: View {
       List {
         if case .failed(let message) = workout.state {
           Text(message).font(.footnote).foregroundStyle(.red)
+        }
+        if !workout.interrupted.isEmpty {
+          Section("Unterbrochen") {
+            ForEach(workout.interrupted) { InterruptedLink(recording: $0) }
+          }
         }
         if !account.sessionsToday.isEmpty {
           Section("Heute geplant") {
@@ -114,7 +121,10 @@ struct PreStartView: View {
   let sport: Sport
   let session: PlannedSession?
   @Environment(WorkoutManager.self) private var workout
+  @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.dismiss) private var dismiss
   @State private var routeId: Int?
+  @State private var leftAt: Date?
 
   var body: some View {
     ScrollView {
@@ -164,13 +174,32 @@ struct PreStartView: View {
       }
     }
     .onAppear {
+      offer()
       workout.warmUp()
       SensorManager.shared.hold(SensorManager.shared.sensors(for: sport), for: "start")
     }
+    .onChange(of: routeId) { offer() }
+    // Left open some time ago, the page must not decide what the Action
+    // button starts now
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .background {
+        leftAt = Date()
+        workout.prepared?.validUntil = Date().addingTimeInterval(600)
+      } else if phase == .active, let left = leftAt {
+        leftAt = nil
+        if Date().timeIntervalSince(left) < 600 { offer() } else { dismiss() }
+      }
+    }
     .onDisappear {
+      workout.prepared = nil
       if !workout.isRecording { workout.coolDown() }
       SensorManager.shared.release("start")
     }
+  }
+
+  /// The Action button starts what this page shows
+  private func offer() {
+    workout.prepared = .init(sport: sport, session: session, routeId: routeId)
   }
 
   private var sensorsReady: Bool {

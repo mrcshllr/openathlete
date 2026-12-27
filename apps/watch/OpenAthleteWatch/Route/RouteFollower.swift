@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 
 /// What is left to a point ahead on the route
-struct RouteTarget {
+struct RouteTarget: Codable {
   var name: String
   var distance: Double
   var ascent: Double
@@ -12,14 +12,14 @@ struct RouteTarget {
 }
 
 /// Where the athlete stands on the route, for the data fields and the map
-struct RouteStatus {
+struct RouteStatus: Codable {
   /// The next waypoint; the end after the last one
   var waypoint: RouteTarget
   var end: RouteTarget
   /// Metres off the route and the way back to it, once it was left
   var offRoute: OffRoute?
 
-  struct OffRoute {
+  struct OffRoute: Codable {
     var distance: Double
     /// Degrees from north to the nearest point of the route
     var bearing: Double
@@ -100,6 +100,44 @@ final class RouteFollower {
     case .ski: return (10, 1.4)
     case .bike: return (15, 6.5)
     }
+  }
+
+  // MARK: - After a restart of the app
+
+  struct State: Codable {
+    var progress: Double
+    var hasJoined: Bool
+    var isOff: Bool
+    var isFinished: Bool
+    var nextWaypoint: Int
+    var latitude: Double?
+    var longitude: Double?
+    var fixTime: TimeInterval?
+    var missingSince: TimeInterval?
+    var taken: TimeInterval
+    var foreseen: TimeInterval
+  }
+
+  var state: State {
+    State(
+      progress: progress, hasJoined: hasJoined, isOff: isOff, isFinished: isFinished,
+      nextWaypoint: nextWaypoint, latitude: lastFix?.coordinate.latitude,
+      longitude: lastFix?.coordinate.longitude, fixTime: lastFix?.time,
+      missingSince: missingSince, taken: taken, foreseen: foreseen)
+  }
+
+  func restore(_ state: State) {
+    progress = state.progress
+    hasJoined = state.hasJoined
+    isOff = state.isOff
+    isFinished = state.isFinished
+    nextWaypoint = state.nextWaypoint
+    if let latitude = state.latitude, let longitude = state.longitude, let time = state.fixTime {
+      lastFix = (CLLocationCoordinate2D(latitude: latitude, longitude: longitude), time)
+    }
+    missingSince = state.missingSince
+    taken = state.taken
+    foreseen = state.foreseen
   }
 
   // MARK: - Fixes

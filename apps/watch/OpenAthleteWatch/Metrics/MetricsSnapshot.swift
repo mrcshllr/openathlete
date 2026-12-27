@@ -3,7 +3,7 @@ import Foundation
 /// Everything a data field can show, read once a second. Distances in
 /// meters, speeds in m/s, times in seconds, altitudes in meters, rates of
 /// climb in m/h. Nil means not measured (yet).
-struct MetricsSnapshot {
+struct MetricsSnapshot: Codable {
   var clock = Date()
 
   // Time
@@ -80,20 +80,20 @@ struct MetricsSnapshot {
   var lapGoal: Double?
 }
 
-struct TrendPoint {
+struct TrendPoint: Codable {
   var heartRate: Double?
   var speed: Double?
   var gradeAdjustedSpeed: Double?
   var power: Double?
 }
 
-struct PastLap {
+struct PastLap: Codable {
   var number: Int
   var averageSpeed: Double?
 }
 
 /// The borders between an athlete's zones
-struct ZoneScale {
+struct ZoneScale: Codable {
   /// Where zones 2, 3, … begin, ascending
   var limits: [Double]
 
@@ -125,7 +125,7 @@ struct ZoneScale {
 }
 
 /// The figures of one lap
-struct LapMetrics {
+struct LapMetrics: Codable {
   var startActiveTime: TimeInterval = 0
   var time: TimeInterval = 0
   var distance: Double = 0

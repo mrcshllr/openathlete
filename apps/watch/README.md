@@ -85,6 +85,20 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   VAM Ø ihr Mittel über die Zeit, in der es mit mehr als 200 m/h bergauf geht.
 - **Kadenz:** Schritte (beide Füße) pro Minute. Apple Health liefert die Schritte in Schüben;
   gerechnet wird deshalb über mindestens 15 Sekunden von einem Schub zum anderen.
+- **Absturzsicherung:** Während der Aufzeichnung schreibt die Uhr jeden Punkt der Spur sofort und
+  alles andere (Summen, Runden, Pausen, Schritt der Einheit, Stand auf der Route) spätestens
+  alle 10 Sekunden auf ihren Speicher (`Workout/RecordingStore.swift`). Gelöscht wird es erst,
+  wenn das Training in Apple Health steht.
+  - Stürzt nur die App ab, läuft das Training beim Neustart von selbst weiter, mit Sportart,
+    Einheit und Route. Die Zeit ohne App zählt mit; Aufstieg und Distanz in ihr werden aus
+    Luftdruck und Position ergänzt.
+  - Findet die App kein laufendes Training mehr (die Uhr ist neu gestartet oder war leer), steht es
+    auf der Startseite unter „Unterbrochen“: fortsetzen (bis 6 Stunden danach, die Lücke ist eine
+    Pause), speichern oder verwerfen. Dasselbe gilt, wenn das Speichern scheitert.
+- **Aktionstaste (Apple Watch Ultra):** Einmal einrichten: *Einstellungen → Aktionstaste → Aktion:
+  Training → App: OpenAthlete* und die Sportart wählen. Der erste Druck startet, jeder weitere ist
+  die Rundentaste; bei einer geplanten Einheit führt er zum nächsten Schritt. Ist gerade eine
+  Startseite offen, etwa die einer geplanten Einheit, startet der Druck genau diese.
 - **Sensorausfall:** Kommt 30 Sekunden kein Puls oder 15 Sekunden keine Leistung, zeigt das
   Feld nichts mehr an, statt den letzten Wert stehen zu lassen.
 

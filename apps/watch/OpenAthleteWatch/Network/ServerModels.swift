@@ -98,7 +98,7 @@ indirect enum PlannedStep: Codable, Hashable {
 }
 
 /// What the metrics need of the athlete: zones and reference values
-struct AthleteProfile {
+struct AthleteProfile: Codable {
   var heartRateMax: Double?
   var heartRateZones: [Zone] = []
   var powerZones: [Zone] = []

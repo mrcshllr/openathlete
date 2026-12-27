@@ -16,8 +16,19 @@ struct OpenAthleteWatchApp: App {
 }
 
 final class AppDelegate: NSObject, WKApplicationDelegate {
+  /// The system does not reliably announce a workout to recover: what the last
+  /// recording left behind is reason enough to look
+  func applicationDidFinishLaunching() {
+    if !RecordingStore.shared.isEmpty { recover() }
+  }
+
   /// watchOS relaunches the app during a workout after a crash or update
-  func handleActiveWorkoutRecovery() {
-    WorkoutManager.shared.recover()
+  func handleActiveWorkoutRecovery() { recover() }
+
+  private func recover() {
+    #if DEBUG
+      if WorkoutManager.isDemo { return }
+    #endif
+    Task { @MainActor in await WorkoutManager.shared.recover() }
   }
 }

@@ -1,10 +1,40 @@
 import CoreLocation
 import Foundation
 
+/// A sum of Apple Health that must not fall when the app comes back during a
+/// workout: whether the workout's builder still knows what came before is up to
+/// the system. If it starts over, the sum so far is added, until it is back.
+struct HealthSum: Codable {
+  /// Below this there is nothing worth telling a new start from
+  let least: Double
+  private var raw = 0.0
+  private var before = 0.0
+  private var added = 0.0
+  private var hasRestarted = false
+
+  init(least: Double) { self.least = least }
+
+  var total: Double { before + raw }
+
+  mutating func restart() { hasRestarted = true }
+
+  mutating func update(_ value: Double) {
+    if hasRestarted {
+      hasRestarted = false
+      added = raw >= least && value < raw * 0.9 ? raw : 0
+      before += added
+    } else if added > 0, value - raw > added * 0.9 {
+      before -= added
+      added = 0
+    }
+    raw = value
+  }
+}
+
 /// Turns the sensors' samples into the figures of the data fields. Fed by
 /// the workout manager as samples arrive, read once a second by `tick`.
 /// Only active time counts: a pause stops time, distance and averages.
-final class MetricsEngine {
+final class MetricsEngine: Codable {
   let sport: Sport
   var profile: AthleteProfile?
   /// Seconds of the rolling NGP (3, 5 or 10 minutes)
@@ -19,14 +49,15 @@ final class MetricsEngine {
   private var heartRate: Double?
   private var power: Double?
   private var cyclingCadence: Double?
-  private var builderDistance: Double = 0
+  private var builderDistance = HealthSum(least: 100)
+  private var calorieSum = HealthSum(least: 20)
   private var gpsDistance: Double = 0
   private var steps: Double?
   private var altitude: Double?
   private var barometer: Double?
   private var lastLocation: CLLocation?
   /// Where the GPS distance was last added up to
-  private var countedLocation: CLLocation?
+  private var countedLocation: TrackPoint?
   /// When Apple Health or the GPS last moved the distance, in active time
   private var distanceChangedAt: TimeInterval = 0
   private var stepsChangedAt: TimeInterval = 0
@@ -86,7 +117,7 @@ final class MetricsEngine {
   private var lapStart = Totals()
   private var lapStartTime: TimeInterval = 0
 
-  private struct Totals {
+  private struct Totals: Codable {
     var activeTime: TimeInterval = 0
     var distance: Double = 0
     /// The active time `distance` belongs to: Apple Health adds distance in
@@ -132,6 +163,33 @@ final class MetricsEngine {
     self.sport = sport
     self.profile = profile
     rollingWindow = max(3, rollingMinutes) * 60
+  }
+
+  // MARK: - After a restart of the app
+
+  /// The sums and what the fields have drawn. The latest values and the
+  /// windows over the last seconds are left out: they are old by then.
+  private enum CodingKeys: String, CodingKey {
+    case sport, profile, rollingWindow, autoLapMeters, snapshot
+    case builderDistance, calorieSum, gpsDistance, countedLocation, distanceChangedAt
+    case hasFootPodPower, footPodDistance, countedByWatch
+    case totals, lapStart, lapStartTime
+    case gradedWindow, gradedFourthHistory, powerWindow
+    case nextTrend, terrainStep, nextTerrain
+    case climb, climbsOnBarometer
+  }
+
+  /// Goes on at this active time. The seconds without the app count for time
+  /// and distance, but no pulse or power is made up for them. After a
+  /// `pause`, the way and the climb since then do not count either.
+  func resume(activeTime: TimeInterval, afterPause pause: Bool) {
+    totals.activeTime = max(totals.activeTime, activeTime)
+    builderDistance.restart()
+    calorieSum.restart()
+    if pause {
+      climb.restart()
+      countedLocation = nil
+    }
   }
 
   // MARK: - Samples
@@ -184,9 +242,12 @@ final class MetricsEngine {
     cadenceAge = 0
   }
 
-  func setBuilderDistance(_ meters: Double) { builderDistance = meters }
+  func setBuilderDistance(_ meters: Double) { builderDistance.update(meters) }
   func setSteps(_ count: Double) { steps = count }
-  func setCalories(_ kcal: Double) { snapshot.calories = kcal }
+  func setCalories(_ kcal: Double) {
+    calorieSum.update(kcal)
+    snapshot.calories = calorieSum.total
+  }
   func setStrideLength(_ meters: Double) { snapshot.strideLength = meters }
   func setGroundContactTime(_ ms: Double) { snapshot.groundContactTime = ms }
   func setVerticalOscillation(_ cm: Double) { snapshot.verticalOscillation = cm }
@@ -204,14 +265,14 @@ final class MetricsEngine {
   func addLocation(_ location: CLLocation, counting: Bool) {
     lastLocation = location
     guard counting, let from = countedLocation else {
-      countedLocation = location
+      countedLocation = TrackPoint(location)
       return
     }
-    let step = location.distance(from: from)
+    let step = location.distance(from: from.location)
     guard step >= 5 else { return }
-    countedLocation = location
+    countedLocation = TrackPoint(location)
     // Jumps of a bad fix are dropped rather than added
-    let elapsed = location.timestamp.timeIntervalSince(from.timestamp)
+    let elapsed = location.timestamp.timeIntervalSince(from.date)
     if elapsed > 0, step / elapsed < 40 { gpsDistance += step }
   }
 
@@ -243,8 +304,8 @@ final class MetricsEngine {
     let measured =
       footPodDistance > 0
       ? gpsDistance
-      : sport.kind == .ski || builderDistance == 0
-        ? max(builderDistance, gpsDistance) : builderDistance
+      : sport.kind == .ski || builderDistance.total == 0
+        ? max(builderDistance.total, gpsDistance) : builderDistance.total
     if footPodCountsDistance, let speed = footPodDistanceSpeed {
       if isActive, speed > 0 {
         let meters = speed * advanced

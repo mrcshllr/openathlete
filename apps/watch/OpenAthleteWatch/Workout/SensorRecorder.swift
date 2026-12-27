@@ -14,14 +14,17 @@ final class SensorRecorder {
   private var lastFlush = Date()
   /// What the watch does not collect at the moment
   private var taken: Set<HKQuantityTypeIdentifier> = []
-  private var savedDistance: Double = 0
+  private var savedDistance: Double
   private var distanceSince: Date?
 
   static let types: [HKQuantityTypeIdentifier] = [
     .heartRate, .runningPower, .distanceWalkingRunning,
   ]
 
-  init(healthStore: HKHealthStore, builder: HKLiveWorkoutBuilder) {
+  /// `savedDistance`: what the foot pod counted before a restart of the app,
+  /// which the workout holds already
+  init(healthStore: HKHealthStore, builder: HKLiveWorkoutBuilder, savedDistance: Double = 0) {
+    self.savedDistance = savedDistance
     self.healthStore = healthStore
     self.builder = builder
   }
