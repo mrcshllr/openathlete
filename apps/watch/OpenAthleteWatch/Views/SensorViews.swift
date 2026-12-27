@@ -50,7 +50,9 @@ private struct SensorLabel: View {
         Text(detail).font(.caption2).foregroundStyle(detailColor)
       }
     } icon: {
-      Image(systemName: symbol).foregroundStyle(.tint)
+      // The shoe is wider than the icon column and would touch the name
+      Image(systemName: symbol).resizable().scaledToFit().frame(width: 24, height: 20)
+        .foregroundStyle(.tint)
     }
   }
 }
