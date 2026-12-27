@@ -29,6 +29,8 @@ jobs:
             -configuration Release -destination 'generic/platform=watchOS' \
             CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Test in the simulator
+        # With pipefail: grep must not hide failed tests
+        shell: bash
         run: |
           brew install --quiet xcodegen
           cd apps/watch/Tests && xcodegen generate
