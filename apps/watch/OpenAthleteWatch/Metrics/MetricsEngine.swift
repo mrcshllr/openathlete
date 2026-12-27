@@ -31,6 +31,15 @@ final class MetricsEngine {
   private var distanceChangedAt: TimeInterval = 0
   private var stepsChangedAt: TimeInterval = 0
   private var speedNow: Double?
+  /// What the slope makes of the speed, eased, and the NGP to show
+  private var slopeFactor: Double?
+  private var gradedNow: Double?
+  /// Seconds the NGP has been well above or below the one shown, negative
+  /// below, and whether the one shown is catching up with it
+  private var gradedAway = 0
+  private var gradedCatchesUp = false
+  /// The NGP in the field, in whole steps of 5 s/km
+  private var gradedPaceShown: Double?
 
   // Seconds since the sensors last spoke: a strap that slips off or a power
   // meter that sleeps must not leave its last value standing
@@ -204,6 +213,7 @@ final class MetricsEngine {
       speedNow = steadySpeed().map { speed in
         speedNow.map { $0 + 0.35 * (speed - $0) } ?? speed
       }
+      updateGradedSpeed()
       accumulate(advanced)
       record(advanced)
     } else if !isActive {
@@ -243,7 +253,7 @@ final class MetricsEngine {
       totals.cadenceSum += cadence * dt
       totals.cadenceCount += dt
     }
-    if let graded = gradeAdjustedSpeed() ?? currentSpeed() {
+    if let graded = gradedSpeed() {
       push(&gradedWindow, graded)
       if gradedWindow.count == 30 {
         let mean = gradedWindow.reduce(0, +) / 30
@@ -389,19 +399,77 @@ final class MetricsEngine {
     return max(-0.6, min(0.6, climb / speed))
   }
 
-  /// Metabolic cost of running on a slope, J/kg/m (Minetti et al. 2002), up
-  /// to 30 % as on the server: the NGP is the same on the watch and there
-  static func runningCost(_ grade: Double) -> Double {
-    let i = max(-0.3, min(0.3, grade))
-    return 155.4 * pow(i, 5) - 30.4 * pow(i, 4) - 43.3 * pow(i, 3) + 46.3 * i * i + 19.5 * i + 3.6
+  /// Metabolic cost of running uphill, J/kg/m (Minetti et al. 2002)
+  private static func climbingCost(_ i: Double) -> Double {
+    155.4 * pow(i, 5) - 30.4 * pow(i, 4) - 43.3 * pow(i, 3) + 46.3 * i * i + 19.5 * i + 3.6
   }
 
-  /// The flat speed costing the same effort as the current one on its slope
-  func gradeAdjustedSpeed() -> Double? {
-    guard let speed = currentSpeed() else { return nil }
-    guard let grade = currentGrade() else { return speed }
-    return speed * Self.runningCost(grade) / Self.runningCost(0)
+  /// Effort downhill against the flat at the same speed, every 5 % from 0 to
+  /// -30 %. Minetti's curve, from a treadmill, halves it at -20 %: a fast
+  /// descent then showed the NGP of a walk. These values are the running
+  /// power per speed of a Suunto on two hilly runs; Strava's curve, drawn
+  /// from heart rates, has the same shape and lies a little higher.
+  private static let descentFactors = [1, 0.86, 0.79, 0.78, 0.81, 0.85, 0.89]
+
+  /// How much more effort a slope takes than the flat at the same speed.
+  /// Beyond 30 % it stays as it is there: nobody runs such slopes evenly.
+  static func effortFactor(_ grade: Double) -> Double {
+    guard grade < 0 else { return climbingCost(min(0.3, grade)) / climbingCost(0) }
+    let position = min(0.3, -grade) / 0.05
+    let index = min(Int(position), descentFactors.count - 2)
+    let from = descentFactors[index]
+    return from + (descentFactors[index + 1] - from) * (position - Double(index))
   }
+
+  /// The slope changes slowly under a runner, its measure wavers with every
+  /// second: the factor is eased over some 10 s. The NGP to show is eased
+  /// over 20 s more. Only once it has been 15 % off for 8 s the runner did
+  /// change the effort, and the one shown catches up in a few seconds. A
+  /// single leap, as the GPS makes them between trees, moves it but little.
+  private func updateGradedSpeed() {
+    if let grade = currentGrade() {
+      let factor = Self.effortFactor(grade)
+      slopeFactor = slopeFactor.map { $0 + 0.1 * (factor - $0) } ?? factor
+    }
+    guard let graded = gradedSpeed() else {
+      gradedNow = nil
+      gradedPaceShown = nil
+      return
+    }
+    guard let before = gradedNow, before > 0 else {
+      gradedNow = graded
+      return
+    }
+    let off = graded / before - 1
+    if abs(off) > 0.15, gradedAway == 0 || (off > 0) == (gradedAway > 0) {
+      gradedAway += off > 0 ? 1 : -1
+    } else if abs(off) <= 0.075 || (off > 0) != (gradedAway > 0) {
+      gradedAway = 0
+      gradedCatchesUp = false
+    }
+    if abs(gradedAway) >= 8 { gradedCatchesUp = true }
+    let now = before + (gradedCatchesUp ? 0.3 : 0.05) * off * before
+    gradedNow = now
+
+    // The field keeps its figure until the pace has really left it: a last
+    // digit that flickers every second cannot be read while running
+    guard now > 0.3 else {
+      gradedPaceShown = nil
+      return
+    }
+    let pace = 1000 / now
+    if let shown = gradedPaceShown, abs(pace - shown) < 4 { return }
+    gradedPaceShown = (pace / 5).rounded() * 5
+  }
+
+  /// The flat speed costing the same effort as the current one on its slope,
+  /// for the averages, which smooth it themselves
+  private func gradedSpeed() -> Double? {
+    currentSpeed().map { $0 * (slopeFactor ?? 1) }
+  }
+
+  /// The same, calm enough to read and to follow
+  func gradeAdjustedSpeed() -> Double? { gradedNow }
 
   /// Above this many meters an hour it goes uphill: 2 % at 10 km/h
   private static let climbing = 200.0
@@ -435,7 +503,7 @@ final class MetricsEngine {
     m.speed = speed
     if let speed { m.maxSpeed = max(m.maxSpeed ?? 0, speed) }
     m.averageSpeed = totals.distanceTime > 10 ? totals.distance / totals.distanceTime : nil
-    m.gradeAdjustedSpeed = gradeAdjustedSpeed()
+    m.gradeAdjustedSpeed = gradedPaceShown.map { 1000 / $0 } ?? gradeAdjustedSpeed()
     m.normalizedGradedSpeed =
       totals.gradedCount > 0 ? pow(totals.gradedFourth / totals.gradedCount, 0.25) : nil
     // The same calculation over the last minutes only; shown once a third

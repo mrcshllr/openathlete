@@ -76,11 +76,40 @@ final class MetricsEngineTests: XCTestCase {
 
   func testClimbCountsInNGP() {
     let run = record(seconds: 300, grade: 0.08) { _ in 2.5 }.dropFirst(60)
-    let expected = 2.5 * MetricsEngine.runningCost(0.08) / MetricsEngine.runningCost(0)
+    let expected = 2.5 * MetricsEngine.effortFactor(0.08)
     for m in run {
       XCTAssertEqual(m.grade ?? 0, 0.08, accuracy: 0.03)
       XCTAssertEqual(m.gradeAdjustedSpeed ?? 0, expected, accuracy: expected * 0.15)
     }
+  }
+
+  func testDescentIsNotShownAsAWalk() {
+    // 4:10 /km at -12 %: Minetti's curve made 7:40 of it
+    let run = record(seconds: 300, grade: -0.12) { _ in 4 }.dropFirst(60)
+    for m in run { XCTAssertEqual(pace(m.gradeAdjustedSpeed), 318, accuracy: 25) }
+    // Never a leap from one slope to the next
+    for percent in -40..<40 {
+      let step =
+        MetricsEngine.effortFactor(Double(percent + 1) / 100)
+        - MetricsEngine.effortFactor(Double(percent) / 100)
+      XCTAssertLessThan(abs(step), 0.2)
+    }
+  }
+
+  func testUnevenTrailKeepsNGPCalm() {
+    // Every few seconds a little faster or slower, as between roots
+    let run = record(seconds: 600, grade: -0.12) { 3 + 0.4 * sin(Double($0) / 2) }.dropFirst(120)
+    let paces = run.map { pace($0.gradeAdjustedSpeed) }
+    XCTAssertLessThanOrEqual(largestLeap(paces), 10.01)
+    // In steps of 5 s, and not another one every second
+    for value in paces { XCTAssertEqual((value / 5).rounded() * 5, value, accuracy: 0.01) }
+    let changes = zip(paces, paces.dropFirst()).filter { abs($0 - $1) > 1 }.count
+    XCTAssertLessThan(changes, paces.count / 10)
+  }
+
+  func testFastStartOfAnIntervalShowsInNGP() {
+    let run = record(seconds: 200) { $0 <= 120 ? 2.5 : 4.5 }
+    XCTAssertGreaterThan(run[139].gradeAdjustedSpeed ?? 0, 4)
   }
 
   func testFastStartOfAnIntervalShowsWithinTenSeconds() {

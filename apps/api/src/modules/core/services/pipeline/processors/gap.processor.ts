@@ -18,7 +18,7 @@ import { ActivityPipelineContext, ActivityProcessor } from '../types';
  * Bump when the grade adjustment changes: activities computed with an older
  * version are recomputed in the background (GapBackfillService).
  */
-export const GAP_VERSION = 1;
+export const GAP_VERSION = 2;
 
 @Injectable()
 export class GapProcessor implements ActivityProcessor {

@@ -18,6 +18,22 @@ describe('gradeAdjustedSpeed', () => {
     expect(gradeAdjustedSpeed(3, -0.1)).toBeLessThan(3);
   });
 
+  it('does not make a walk of a fast descent', () => {
+    // 4:03 /km at -13%: 7:31 with Minetti's curve, 5:12 by the running power
+    const pace = 1000 / gradeAdjustedSpeed(1000 / 243, -0.13);
+    expect(pace).toBeGreaterThan(300);
+    expect(pace).toBeLessThan(325);
+  });
+
+  it('changes smoothly from one slope to the next', () => {
+    for (let percent = -35; percent < 35; percent++) {
+      const step =
+        gradeAdjustedSpeed(1, (percent + 1) / 100) -
+        gradeAdjustedSpeed(1, percent / 100);
+      expect(Math.abs(step)).toBeLessThan(0.2);
+    }
+  });
+
   it('caps the grade', () => {
     expect(gradeAdjustedSpeed(3, 2)).toBe(gradeAdjustedSpeed(3, 0.3));
     expect(gradeAdjustedSpeed(3, -2)).toBe(gradeAdjustedSpeed(3, -0.3));

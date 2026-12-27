@@ -374,7 +374,7 @@ export const METRIC_REGISTRY = {
   gap: {
     verdict: 'reserved',
     formula:
-      'v × Cr(i) / Cr(0); Cr = 155.4i⁵ - 30.4i⁴ - 43.3i³ + 46.3i² + 19.5i + 3.6',
+      'uphill v × Cr(i) / Cr(0), Cr = 155.4i⁵ - 30.4i⁴ - 43.3i³ + 46.3i² + 19.5i + 3.6; downhill v × 0.86 at -5%, 0.79 at -10%, 0.78 at -15%, 0.81 at -20%, 0.85 at -25%, 0.89 from -30%',
     sources: [
       {
         label: 'Minetti et al. 2002',
