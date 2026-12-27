@@ -2,7 +2,7 @@ import HealthKit
 
 /// The sports the watch records, each with the Apple Health type it is saved
 /// as and the OpenAthlete sport it becomes on the server.
-enum Sport: String, CaseIterable, Codable, Identifiable, Hashable {
+enum Sport: String, CaseIterable, Codable, Identifiable, Hashable, Sendable {
   case running
   case trailRunning
   case skiTouring

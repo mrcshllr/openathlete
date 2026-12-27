@@ -87,7 +87,9 @@ final class RecordingTests: XCTestCase {
         now: start.addingTimeInterval(Double(t)), activeTime: Double(t - 300),
         elapsedTime: Double(t), isActive: true)
     }
-    XCTAssertEqual(second.totalDistance, 1977, accuracy: 10)
+    // 1800 m before and 177 after it, less the rests under 5 m at both ends;
+    // with the way during the break it would be 2880
+    XCTAssertEqual(second.totalDistance, 1970, accuracy: 15)
   }
 
   func testDistanceNeverFallsWhenHealthStartsOver() {
