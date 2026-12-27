@@ -1,5 +1,6 @@
 import {
   useRemoveRouteMutation,
+  useRoutePlannerQuery,
   useRouteQuery,
   useUpdateRouteMutation,
 } from '@/api/route';
@@ -12,8 +13,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
-import { Plus, Trash2 } from 'lucide-react';
+import { routePlannerPath } from '@/routes/paths';
+import { PencilLine, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
@@ -44,6 +47,7 @@ export function RouteDetails({
   onRemoved: () => void;
 }) {
   const { data } = useRouteQuery(route.routeId);
+  const planner = useRoutePlannerQuery();
   const remove = useRemoveRouteMutation();
   const [removing, setRemoving] = useState(false);
 
@@ -56,6 +60,14 @@ export function RouteDetails({
   return (
     <div className="space-y-6 border-t p-4">
       <RouteLine route={data} />
+      {data.plan && planner.data?.available && (
+        <Button variant="outline" asChild>
+          <Link to={routePlannerPath(route.routeId)}>
+            <PencilLine className="size-4" />
+            {m.route_planner_edit()}
+          </Link>
+        </Button>
+      )}
       <RouteForm
         // The fields start from what is stored, also after a save
         key={data.updatedAt}
