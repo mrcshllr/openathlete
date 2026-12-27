@@ -1,7 +1,8 @@
 /**
- * Port of apps/api/src/modules/core/helpers/grade-adjusted-speed.ts, so the
- * calculator gives the numbers the app shows on each activity. Keep the
- * coefficients and the clamp in sync with the API.
+ * Port of apps/api/src/modules/core/helpers/grade-adjusted-speed.ts. Uphill
+ * the calculator gives the numbers the app shows on each activity: keep the
+ * coefficients and the clamp in sync with the API. Downhill it stays with the
+ * published curve its page explains, while the app follows running power.
  */
 
 /** Grades beyond this are GPS or altitude noise, not terrain */

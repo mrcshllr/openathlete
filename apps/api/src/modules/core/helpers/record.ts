@@ -224,7 +224,7 @@ function computeSpeedRecords(
  * Fastest grade-adjusted time over the distances critical speed is read
  * from, as Smyth & Muniz-Pumares (2020) took them from training data: each
  * moment counts for the time the same ground would have taken on the flat
- * for the same energy (Minetti 2002), with the slope read over 100 m of
+ * for the same effort (gradeAdjustedSpeed), with the slope read over 100 m of
  * smoothed altitude. A climb run hard is then a best effort like a lap of
  * the track. Standing still counts as the time it took.
  */

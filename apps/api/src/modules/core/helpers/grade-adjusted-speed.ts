@@ -19,8 +19,28 @@ export function runningEnergyCost(grade: number): number {
   );
 }
 
-/** Flat speed that costs the same energy as `speed` at `grade`. */
+/**
+ * Effort downhill against the flat at the same speed, every 5% from 0 to -30%.
+ *
+ * Minetti's curve halves it at -20%, so a fast descent read like a walk. These
+ * values are the running power per speed of a Suunto on two hilly runs. The
+ * Apple Watch app uses the same (`descentFactors` in MetricsEngine.swift):
+ * change both together.
+ */
+const DESCENT_FACTORS = [1, 0.86, 0.79, 0.78, 0.81, 0.85, 0.89];
+const DESCENT_STEP = 0.05;
+
+/** How much more (or less) effort a metre takes at `grade` than on the flat. */
+export function effortFactor(grade: number): number {
+  if (grade >= 0)
+    return runningEnergyCost(Math.min(MAX_GRADE, grade)) / runningEnergyCost(0);
+  const position = Math.min(MAX_GRADE, -grade) / DESCENT_STEP;
+  const index = Math.min(Math.floor(position), DESCENT_FACTORS.length - 2);
+  const from = DESCENT_FACTORS[index];
+  return from + (DESCENT_FACTORS[index + 1] - from) * (position - index);
+}
+
+/** Flat speed that takes the same effort as `speed` at `grade`. */
 export function gradeAdjustedSpeed(speed: number, grade: number): number {
-  const clamped = Math.max(-MAX_GRADE, Math.min(MAX_GRADE, grade));
-  return (speed * runningEnergyCost(clamped)) / runningEnergyCost(0);
+  return speed * effortFactor(grade);
 }
