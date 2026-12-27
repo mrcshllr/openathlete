@@ -60,6 +60,9 @@ struct MetricsSnapshot {
   var lap = LapMetrics()
   var lastLap: LapMetrics?
 
+  /// What is left of the route; nil without one
+  var route: RouteStatus?
+
   // Graphic fields
   /// Pace (min/km) rather than speed (km/h), as the sport reads it
   var showsPace = true
@@ -197,6 +200,9 @@ extension MetricsSnapshot {
       PastLap(number: index + 4, averageSpeed: 1000 / seconds)
     }
     m.lapGoal = 1000
+    m.route = RouteStatus(
+      waypoint: RouteTarget(name: "Hütte", distance: 2350, ascent: 184, descent: 36, time: 1080),
+      end: RouteTarget(name: "Ziel", distance: 9700, ascent: 412, descent: 655, time: 3890))
     return m
   }
 }

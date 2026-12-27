@@ -14,7 +14,7 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **Datenseiten:** 1 bis 5 Seiten je Sportart, jede mit 1 bis 8 Feldern. Eingestellt
   werden sie auf der Uhr unter „Datenseiten“: Seite antippen, dann ein Feld in der Vorschau
   lange drücken. Die Auswahl ist nach Rubriken gruppiert (Grafik, Zeit, Distanz, Pace,
-  Geschwindigkeit, Höhe, Puls, Leistung, Kadenz & Laufstil, Runde, Intervall, Sonstiges).
+  Geschwindigkeit, Höhe, Puls, Leistung, Kadenz & Laufstil, Runde, Intervall, Route, Sonstiges).
   Ein Feld, das zu mehreren Rubriken passt (VAM etwa zu Höhe und Geschwindigkeit), steht
   in jeder davon. Die Ziffern werden so groß gezeichnet, wie es die Zahl der Felder zulässt;
   bei 5 und 7 Feldern steht das einzelne Feld groß unten in der Mitte.
@@ -22,6 +22,7 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   Handschuhen oder nassen Fingern blättert auch die Digital Crown, nur auf der Karte zoomt sie.
 - **Bezeichnungen:** Ø steht an jedem Durchschnitt, auch an den gewichteten (NGP Ø, NP Ø).
   Ohne Zusatz ist es der aktuelle Wert, „R-“ ist die laufende Runde, „LR-“ die letzte.
+  „WP-“ zählt bis zum nächsten Wegpunkt der Route, „ENDE-“ bis zu ihrem Ende.
 - **Grafische Felder:** Zonenbogen (Puls, Leistung), Verlauf der letzten 5 Minuten (Puls,
   Pace oder Geschwindigkeit, NGP, Leistung), Pace gegen Ø, Zeit in Zonen, Höhenprofil,
   Rundenvergleich, Fortschritt der Runde, Steigung und Kadenz gegen Ø. In einer ganzen Zeile
@@ -75,6 +76,34 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **Sensorausfall:** Kommt 30 Sekunden kein Puls oder 15 Sekunden keine Leistung, zeigt das
   Feld nichts mehr an, statt den letzten Wert stehen zu lassen.
 
+### Routen
+
+Routen legst du in der OpenAthlete-App an (*Einstellungen → Routen*): GPX-Datei importieren,
+Wegpunkte benennen und je Wegpunkt festlegen, ob dort eine Runde beginnt. Die Uhr holt sie
+beim Öffnen und behält sie für unterwegs. Vor dem Start wählst du die Route unter
+„Route wählen“ aus.
+
+- **Linie:** magenta voraus, blass hinter dir, mit nummerierten Wegpunkten; deine Spur
+  bleibt orange. Oben auf der Karte steht der nächste Wegpunkt mit Distanz.
+- **Felder:** Distanz, Aufstieg, Abstieg, ETE (Restzeit) und ETA (Ankunft), je zum nächsten
+  Wegpunkt (WP-) und zum Ende (ENDE-). Gemessen wird entlang der Route. Nach dem letzten
+  Wegpunkt zeigen die WP-Felder das Ende.
+- **Zeit:** Beim Laufen rechnet sie mit deinem Tempo je Steigung, das der Server aus deinen
+  Läufen kennt, bei den anderen Sportarten mit einem Richtwert aus Distanz und Aufstieg.
+  Je länger du unterwegs bist, desto mehr zählt dein Tempo von heute, Pausen nicht.
+- **Auto-Runde am Wegpunkt:** ersetzt auf einer Route die Auto-Runde nach Distanz; 5 Sekunden
+  lang erscheinen die Werte der Runde und der nächste Wegpunkt. Während einer geplanten
+  Einheit machen deren Schritte die Runden, der Wegpunkt meldet sich dann nur.
+- **Abseits der Route:** nach 10 Sekunden mit mehr als 40 m Abstand vibriert die Uhr und zeigt
+  Entfernung und Richtung zurück. Beides ist je Sportart abschaltbar.
+
+**Offline-Karte:** In der App stellst du zu einer Route eine Karte bereit (Breite und
+Feinheit wählbar), auf der Uhr lädst du sie mit „Karte laden“. Sie kommt von deinem eigenen
+Server, der sie aus den amtlichen Karten baut: Bayern (DTK, Bayerische
+Vermessungsverwaltung, CC BY 4.0) und Österreich (basemap.at, CC BY 4.0), an der Grenze
+zusammengesetzt. Woanders gibt es keine. Beim Laden muss die App offen bleiben; unterbrochen
+macht sie beim nächsten Öffnen weiter. Wo die Offline-Karte liegt, zeigt die Uhr immer sie.
+
 ### Karte
 
 Die Kartenseite zeigt OpenTopoMap (Höhenlinien, Schummerung) mit deiner Spur, genordet, und
@@ -93,8 +122,8 @@ Geladen wird nur, was die Karte gerade zeigt, über WLAN, iPhone oder Mobilfunk.
 Kachel bleibt im Cache der App (höchstens 150 MB, die ältesten gehen zuerst) und wird
 nach 30 Tagen bei Netz erneuert. Ohne Netz erscheint, was schon einmal angezeigt wurde.
 Fehlen Kacheln, steht auf der Karte der Grund („kein Netz“ oder der Fehler des Servers).
-Bereiche im Voraus herunterzuladen erlauben die öffentlichen Kachelserver nicht; dafür
-bräuchte es Kacheln vom eigenen Server.
+OpenTopoMap erlaubt nicht, Bereiche im Voraus herunterzuladen; für unterwegs ohne Netz gibt
+es die Offline-Karte einer Route.
 
 ## Wie die Aufzeichnung nach OpenAthlete kommt
 

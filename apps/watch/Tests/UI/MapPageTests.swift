@@ -71,6 +71,26 @@ final class MapPageTests: XCTestCase {
     turn("to the first pages", by: -1) { self.page(1).exists || self.page(0).exists }
   }
 
+  /// Pictures of a recording with a route: its fields, line and messages
+  func testFollowsARoute() {
+    app.launchArguments = ["-demoRecording", "-demoRoute"]
+    app.launch()
+    XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+    XCTAssertTrue(app.staticTexts["WP-ETE"].exists || app.otherElements["Wegpunkt ETE (Restzeit)"].exists)
+    keep("Route 1 Felder")
+    turn("to the map", by: 1) { self.page(200).exists }
+    sleep(8)
+    keep("Route 2 Karte")
+
+    for (argument, name) in [("-demoWaypoint", "Route 3 Wegpunkt"), ("-demoOffRoute", "Route 4 Abseits")] {
+      app.terminate()
+      app.launchArguments = ["-demoRecording", "-demoRoute", argument]
+      app.launch()
+      XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+      keep(name)
+    }
+  }
+
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }
 
   private func dragMap(_ recenter: XCUIElement) {

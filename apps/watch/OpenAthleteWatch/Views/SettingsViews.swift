@@ -76,6 +76,7 @@ struct SportSettingsView: View {
             Text(Self.lapTitle(meters)).tag(meters)
           }
         }
+        WaypointLapsToggle(sport: sport)
       }
 
       Section("Anzeige") {
@@ -110,6 +111,11 @@ struct SportSettingsView: View {
 
       Section("Alarme") {
         NavigationLink("Puls und Pace") { AlarmSettingsView(sport: sport) }
+        Toggle(
+          "Abseits der Route",
+          isOn: Binding(
+            get: { settings.hasOffRouteAlerts },
+            set: { value in store.update(sport) { $0.offRouteAlerts = value } }))
       }
 
       Section {

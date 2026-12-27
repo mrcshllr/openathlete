@@ -112,7 +112,10 @@ struct MapPageView: View {
       let scale = CGFloat(1 << camera.zoom) * TileMapView.tileSize
       let middle = camera.movedCenter ?? position
       let center = CGPoint(x: middle.x, y: middle.y - 16 / scale)
-      TileMapView(center: center, position: position, track: workout.route, zoom: camera.zoom)
+      TileMapView(
+        center: center, position: position, track: workout.route, zoom: camera.zoom,
+        route: workout.mapRoute
+      )
         .contentShape(Rectangle())
         // Before the pages' own swipe, which would turn the page instead
         .highPriorityGesture(camera.drag(from: position))
@@ -124,6 +127,9 @@ struct MapPageView: View {
         .overlay(alignment: .top) { ClockBand() }
         .overlay(alignment: .topLeading) {
           MapStatus().offset(x: 30, y: clockLine - 9)
+        }
+        .overlay(alignment: .top) {
+          RouteChip().padding(.top, clockLine + 13)
         }
         .overlay(alignment: .bottomLeading) {
           if showsScale {
@@ -167,7 +173,10 @@ struct LargeMapView: View {
         Color.black
         if let position = workout.position ?? workout.route.last {
           let center = camera.movedCenter ?? position
-          TileMapView(center: center, position: position, track: workout.route, zoom: camera.zoom)
+          TileMapView(
+            center: center, position: position, track: workout.route, zoom: camera.zoom,
+            route: workout.mapRoute
+          )
             .contentShape(Rectangle())
             .gesture(camera.drag(from: position))
             .overlay(alignment: .bottom) {
@@ -416,8 +425,9 @@ private struct MapSource: View {
           .foregroundStyle(.black)
       }
       // Shown at all times, as the tiles' licence asks
-      Text(TileStore.shared.source.attribution)
+      Text(TileStore.shared.attributions.joined(separator: "\n"))
         .font(.system(size: 8))
+        .multilineTextAlignment(.center)
         .foregroundStyle(.black)
         .padding(.horizontal, 3)
         .background(.white.opacity(0.7), ignoresSafeAreaEdges: [])

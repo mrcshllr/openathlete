@@ -145,6 +145,20 @@ function SportSettings({
             label={lapLabel}
             onChange={(autoLapMeters) => update({ autoLapMeters })}
           />
+          <SwitchRow
+            id="watch-waypoint-laps"
+            title={m.watch_waypoint_laps()}
+            description={m.watch_waypoint_laps_description()}
+            checked={settings.waypointLaps ?? true}
+            onChange={(waypointLaps) => update({ waypointLaps })}
+          />
+          <SwitchRow
+            id="watch-off-route"
+            title={m.watch_off_route()}
+            description={m.watch_off_route_description()}
+            checked={settings.offRouteAlerts ?? true}
+            onChange={(offRouteAlerts) => update({ offRouteAlerts })}
+          />
           <ChoiceRow
             id="watch-ngp-window"
             title={m.watch_ngp_window()}

@@ -28,6 +28,8 @@ struct TileMapView: View {
   let position: CGPoint
   let track: [CGPoint]
   let zoom: Int
+  /// The route to follow, under the track
+  var route: MapRoute?
   var store: TileStore = .shared
 
   /// Points per tile: the 256 px tiles a little larger than their pixels,
@@ -70,6 +72,9 @@ struct TileMapView: View {
                 x: CGFloat(key.x) * tile - origin.x + tile / 2,
                 y: CGFloat(key.y) * tile - origin.y + tile / 2)
           }
+        }
+        if let route {
+          RouteLayer(route: route, origin: origin, scale: scale).allowsHitTesting(false)
         }
         Canvas { context, _ in
           // Points closer than two screen points add nothing to the line, and

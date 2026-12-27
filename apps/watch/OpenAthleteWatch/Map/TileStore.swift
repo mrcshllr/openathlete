@@ -41,8 +41,9 @@ struct TileSource {
     attribution: "© OpenStreetMap · SRTM · OpenTopoMap")
 }
 
-/// The tiles of the map page: in memory while shown, on the watch's disk in
-/// the app's cache, from the network only when missing or old.
+/// The tiles of the map page: in memory while shown, from an offline map
+/// where one covers the place, else on the watch's disk in the app's cache,
+/// from the network only when missing or old.
 ///
 /// The public tile servers allow showing and caching what is looked at,
 /// not downloading areas ahead (OSM tile usage policy): tiles are fetched
@@ -56,6 +57,9 @@ final class TileStore {
   /// What the map can draw now; reading it in a view redraws on arrival
   private(set) var images: [TileKey: UIImage] = [:]
 
+  /// Those of them that came from an offline map
+  private var offline: Set<TileKey> = []
+
   /// Why tiles are missing, in a few words for the map; nil when they load
   private(set) var problem: String?
 
@@ -65,6 +69,7 @@ final class TileStore {
   @ObservationIgnored private var used: [TileKey: Date] = [:]
   @ObservationIgnored private let directory: URL
   @ObservationIgnored private let session: URLSession
+  @ObservationIgnored private let maps: OfflineMaps
   @ObservationIgnored private let disk = DispatchQueue(label: "tiles.disk", qos: .utility)
 
   /// A tile older than this is fetched again when the network allows; until
@@ -78,8 +83,9 @@ final class TileStore {
   /// A tile that failed is tried again after this
   private static let retryAfter: TimeInterval = 10
 
-  init(source: TileSource) {
+  init(source: TileSource, maps: OfflineMaps = .shared) {
     self.source = source
+    self.maps = maps
     let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     directory = caches.appendingPathComponent("Tiles/\(source.name)", isDirectory: true)
     try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -111,9 +117,28 @@ final class TileStore {
   func coarser(than key: TileKey) -> TileKey? {
     for step in 1...4 where key.z - step >= 0 {
       let parent = TileKey(z: key.z - step, x: key.x >> step, y: key.y >> step)
-      if images[parent] != nil { return parent }
+      if images[parent] != nil {
+        used[parent] = Date()
+        return parent
+      }
     }
     return nil
+  }
+
+  /// The sources of what is in memory, as their licences ask
+  var attributions: [String] {
+    (offline.isEmpty ? [] : [Self.offlineAttribution])
+      + (images.count > offline.count || images.isEmpty ? [source.attribution] : [])
+  }
+
+  /// The official maps the server builds the offline maps from (MAP_SOURCES)
+  private static let offlineAttribution = "© Bayer. Vermessungsverwaltung · BKG\nDatenquelle: basemap.at"
+
+  /// A map was loaded or removed: what is in memory is looked up again
+  func offlineMapsChanged() {
+    images = [:]
+    offline = []
+    failed = [:]
   }
 
   private func file(for key: TileKey) -> URL {
@@ -127,7 +152,27 @@ final class TileStore {
     let file = file(for: key)
     let url = source.url(for: key)
 
-    disk.async { [weak self] in
+    disk.async { [weak self, maps] in
+      // An offline map first, with network too: it is the finer one, and
+      // costs neither time nor battery
+      if let image = maps.image(for: key) {
+        DispatchQueue.main.async {
+          self?.show(key, image, done: true, offline: true)
+          self?.report(nil)
+        }
+        return
+      }
+      let covering = maps.ancestor(of: key)
+      if let covering {
+        DispatchQueue.main.async {
+          self?.show(covering.key, covering.image, done: false, offline: true)
+        }
+        // Closer than the map goes: enlarged, it is still the better one
+        if key.z > OfflineMaps.closest, covering.key.z == OfflineMaps.closest {
+          DispatchQueue.main.async { self?.finish(key, failed: true) }
+          return
+        }
+      }
       let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
       let modified = attributes?[.modificationDate] as? Date
       let stored = (try? Data(contentsOf: file)).flatMap(UIImage.init(data:))
@@ -140,7 +185,7 @@ final class TileStore {
         DispatchQueue.main.async { self?.finish(key, failed: stored == nil) }
         return
       }
-      self?.fetch(key, from: url, to: file, hadStored: stored != nil)
+      self?.fetch(key, from: url, to: file, hadStored: stored != nil || covering != nil)
     }
   }
 
@@ -168,7 +213,9 @@ final class TileStore {
     }.resume()
   }
 
-  private func show(_ key: TileKey, _ image: UIImage, done: Bool) {
+  private func show(
+    _ key: TileKey, _ image: UIImage, done: Bool, offline fromMap: Bool = false
+  ) {
     if images.count >= Self.memoryLimit {
       // Never one on screen: it would be loaded again at once
       let drop = images.keys.min {
@@ -177,9 +224,12 @@ final class TileStore {
       if let drop {
         images[drop] = nil
         used[drop] = nil
+        offline.remove(drop)
       }
     }
     images[key] = image
+    if fromMap { offline.insert(key) } else { offline.remove(key) }
+    if used[key] == nil { used[key] = Date() }
     if done { finish(key, failed: false) }
   }
 

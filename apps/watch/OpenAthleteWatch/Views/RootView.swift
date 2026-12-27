@@ -31,7 +31,10 @@ struct RootView: View {
     }
     // Each time the app opens, for what changed in the OpenAthlete app
     .onChange(of: scenePhase, initial: true) { _, phase in
-      if phase == .active { Task { await account.syncSettings() } }
+      if phase == .active {
+        Task { await account.syncSettings() }
+        Task { await RouteStore.shared.refresh() }
+      }
     }
     // After a change on the watch, once the fingers rest
     .task(id: settings.revision) {
@@ -80,6 +83,11 @@ private struct StartList: View {
         }
         Section {
           NavigationLink {
+            RouteListView()
+          } label: {
+            Label("Routen", systemImage: "map")
+          }
+          NavigationLink {
             SettingsListView()
           } label: {
             Label("Datenseiten", systemImage: "square.grid.2x2")
@@ -104,6 +112,7 @@ struct PreStartView: View {
   let sport: Sport
   let session: PlannedSession?
   @Environment(WorkoutManager.self) private var workout
+  @State private var routeId: Int?
 
   var body: some View {
     ScrollView {
@@ -117,12 +126,15 @@ struct PreStartView: View {
           Text(workout.gpsReady ? "GPS bereit" : "GPS sucht …").font(.footnote)
         }
         Button {
-          workout.start(sport: sport, planned: session)
+          workout.start(
+            sport: sport, planned: session, route: routeId.flatMap(RouteStore.shared.route))
         } label: {
           Label("Start", systemImage: "play.fill").frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
         .tint(.green)
+
+        RouteChoice(sport: sport, routeId: $routeId)
 
         if let session {
           let steps = RunStep.flatten(session.steps, profile: nil)

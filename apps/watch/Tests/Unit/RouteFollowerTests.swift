@@ -1,0 +1,169 @@
+import CoreLocation
+import XCTest
+
+@testable import OpenAthleteWatch
+
+final class RouteFollowerTests: XCTestCase {
+  /// A route through points given in metres east and north of the start, with
+  /// a sample every 25 m, 10 % uphill at 10 s a sample
+  private func route(
+    _ corners: [(Double, Double)], waypoints: [RouteWaypoint] = []
+  ) -> WatchRoute {
+    var latlng: [[Double]] = []
+    for (from, to) in zip(corners, corners.dropFirst()) {
+      let length = hypot(to.0 - from.0, to.1 - from.1)
+      let steps = Int((length / 25).rounded())
+      for step in 0..<steps {
+        let share = Double(step) / Double(steps)
+        let at = place(from.0 + share * (to.0 - from.0), from.1 + share * (to.1 - from.1))
+        latlng.append([at.latitude, at.longitude])
+      }
+    }
+    let end = place(corners[corners.count - 1].0, corners[corners.count - 1].1)
+    latlng.append([end.latitude, end.longitude])
+    let samples = latlng.indices.map(Double.init)
+    return WatchRoute(
+      routeId: 1, name: "Test", waypoints: waypoints, updatedAt: "",
+      profile: .init(
+        distance: samples.map { $0 * 25 }, altitude: samples.map { 500 + $0 * 2.5 },
+        latlng: latlng),
+      track: .init(
+        ascent: samples.map { $0 * 2.5 }, descent: samples.map { _ in 0 },
+        seconds: samples.map { $0 * 10 }))
+  }
+
+  private func place(_ east: Double, _ north: Double) -> CLLocationCoordinate2D {
+    CLLocationCoordinate2D(
+      latitude: 47.5 + north / 111_320,
+      longitude: 11 + east / (111_320 * cos(47.5 * .pi / 180)))
+  }
+
+  /// Walks along points, a fix every `step` metres and `seconds`
+  @discardableResult
+  private func walk(
+    _ follower: RouteFollower, _ corners: [(Double, Double)], from time: inout Double,
+    step: Double = 5, seconds: Double = 2
+  ) -> [RouteEvent] {
+    var events: [RouteEvent] = []
+    for (from, to) in zip(corners, corners.dropFirst()) {
+      let steps = max(1, Int(hypot(to.0 - from.0, to.1 - from.1) / step))
+      for i in 1...steps {
+        time += seconds
+        let share = Double(i) / Double(steps)
+        events += follower.update(
+          place(from.0 + share * (to.0 - from.0), from.1 + share * (to.1 - from.1)),
+          accuracy: 5, activeTime: time)
+      }
+    }
+    return events
+  }
+
+  func testWaypointsAndWhatIsLeft() {
+    let follower = RouteFollower(
+      route: route(
+        [(0, 0), (1000, 0)],
+        waypoints: [
+          .init(name: "Hütte", distance: 400, lap: true),
+          .init(name: "Gipfel", distance: 1000, lap: true),
+        ]), kind: .run)
+    var time = 0.0
+    var events = walk(follower, [(0, 0), (200, 0)], from: &time)
+    XCTAssertEqual(events, [])
+    var status = follower.status()
+    XCTAssertEqual(status.waypoint.name, "Hütte")
+    XCTAssertEqual(status.waypoint.distance, 200, accuracy: 3)
+    XCTAssertEqual(status.waypoint.ascent, 20, accuracy: 1)
+    XCTAssertEqual(status.end.distance, 800, accuracy: 3)
+    // As fast as expected: 10 s for 25 m
+    XCTAssertEqual(status.end.time, 320, accuracy: 5)
+
+    events = walk(follower, [(200, 0), (450, 0)], from: &time)
+    XCTAssertEqual(events, [.waypoint(0)])
+    status = follower.status()
+    XCTAssertEqual(status.waypoint.name, "Gipfel")
+
+    events = walk(follower, [(450, 0), (1000, 0)], from: &time)
+    XCTAssertEqual(events, [.waypoint(1), .finished])
+    XCTAssertEqual(follower.status().end.distance, 0, accuracy: 11)
+  }
+
+  func testASlowDayTakesLonger() {
+    let slow = RouteFollower(route: route([(0, 0), (20_000, 0)]), kind: .run)
+    var time = 0.0
+    // Half the expected speed for 100 min
+    walk(slow, [(0, 0), (7500, 0)], from: &time, step: 5, seconds: 4)
+    XCTAssertEqual(slow.dayFactor, 1.83, accuracy: 0.05)
+  }
+
+  func testSwitchbacks() {
+    // Legs 30 m apart: closer than a fix may lie from the line
+    let legs: [(Double, Double)] = [
+      (0, 0), (500, 0), (500, 30), (0, 30), (0, 60), (500, 60),
+    ]
+    let follower = RouteFollower(route: route(legs), kind: .run)
+    var time = 0.0
+    walk(follower, [(0, 0), (500, 0), (500, 30), (250, 30)], from: &time)
+    // Beside the middle leg, 8 m to the side of the first
+    XCTAssertEqual(follower.progress, 780, accuracy: 30)
+    let events = walk(follower, [(250, 22), (0, 25), (0, 60), (500, 55)], from: &time)
+    XCTAssertEqual(events, [.finished])
+  }
+
+  func testALoopStartsAtItsStart() {
+    let loop: [(Double, Double)] = [(0, 0), (500, 0), (500, 500), (0, 500), (0, 0)]
+    let follower = RouteFollower(route: route(loop), kind: .run)
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(3, 0), (50, 0)], from: &time), [])
+    XCTAssertEqual(follower.progress, 50, accuracy: 5)
+    XCTAssertEqual(walk(follower, Array(loop.dropFirst()), from: &time).last, .finished)
+  }
+
+  func testAWayOutAndBack() {
+    let way: [(Double, Double)] = [(0, 0), (1000, 0), (0, 0)]
+    let follower = RouteFollower(
+      route: route(way, waypoints: [.init(name: "Wende", distance: 1000, lap: true)]), kind: .run)
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(0, 0), (600, 0)], from: &time), [])
+    XCTAssertEqual(follower.progress, 600, accuracy: 10)
+    XCTAssertEqual(walk(follower, [(600, 0), (1000, 0), (600, 0)], from: &time), [.waypoint(0)])
+    XCTAssertEqual(follower.progress, 1400, accuracy: 30)
+  }
+
+  func testLeavingAndComingBack() throws {
+    let follower = RouteFollower(
+      route: route(
+        [(0, 0), (2000, 0)],
+        waypoints: [
+          .init(name: "Ausgelassen", distance: 500, lap: true),
+          .init(name: "Danach", distance: 1500, lap: true),
+        ]), kind: .run)
+    var time = 0.0
+    walk(follower, [(0, 0), (300, 0)], from: &time)
+    XCTAssertEqual(walk(follower, [(300, 0), (300, 150)], from: &time), [.left])
+    let off = try XCTUnwrap(follower.status().offRoute)
+    XCTAssertEqual(off.distance, 150, accuracy: 5)
+    XCTAssertEqual(off.bearing, 180, accuracy: 5)
+    // Around the first waypoint, which is then not reached
+    let events = walk(follower, [(300, 150), (800, 150), (800, 0), (900, 0)], from: &time)
+    XCTAssertEqual(events, [.back])
+    XCTAssertNil(follower.status().offRoute)
+    XCTAssertEqual(follower.status().waypoint.name, "Danach")
+    XCTAssertEqual(follower.progress, 900, accuracy: 10)
+  }
+
+  func testTheWayToTheStartIsNotOffRoute() {
+    let follower = RouteFollower(route: route([(0, 0), (1000, 0)]), kind: .run)
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(0, -800), (0, -100)], from: &time), [])
+    XCTAssertNil(follower.status().offRoute)
+    XCTAssertEqual(walk(follower, [(0, -100), (0, 0), (100, 0)], from: &time), [])
+    XCTAssertEqual(follower.progress, 100, accuracy: 10)
+  }
+
+  func testABrokenRouteIsRefused() {
+    var broken = route([(0, 0), (100, 0)])
+    XCTAssertTrue(broken.isValid)
+    broken.track.ascent.removeLast()
+    XCTAssertFalse(broken.isValid)
+  }
+}

@@ -47,6 +47,10 @@ final class WorkoutManager: NSObject {
   private(set) var hasSession = false
   /// The step just finished, shown for 5 s over the pages
   private(set) var stepSummary: StepResult?
+  /// The route to follow, as the map draws it
+  private(set) var mapRoute: MapRoute?
+  /// A waypoint reached, or the route left, shown for 5 s over the pages
+  private(set) var routeNotice: RouteNotice?
   /// 3, 2, 1 before a timed step ends
   private(set) var countdown: Int?
 
@@ -67,6 +71,7 @@ final class WorkoutManager: NSObject {
   @ObservationIgnored private let altimeter = CMAltimeter()
   @ObservationIgnored private var metrics: MetricsEngine?
   @ObservationIgnored private var runner: IntervalRunner?
+  @ObservationIgnored private var follower: RouteFollower?
   @ObservationIgnored private var timer: Timer?
   @ObservationIgnored private var startDate: Date?
   @ObservationIgnored private var lapStartDate: Date?
@@ -129,13 +134,14 @@ final class WorkoutManager: NSObject {
 
   // MARK: - Recording
 
-  func start(sport: Sport, planned: PlannedSession?) {
+  func start(sport: Sport, planned: PlannedSession?, route plannedRoute: WatchRoute? = nil) {
     guard !isRecording else { return }
     self.sport = sport
     settings = SettingsStore.shared.settings(for: sport)
     let profile = AthleteProfile(today: Account.shared.today, sport: sport)
     metrics = MetricsEngine(sport: sport, profile: profile, rollingMinutes: settings.ngpMinutes)
-    metrics?.autoLapMeters = settings.autoLapMeters
+    follow(plannedRoute)
+    metrics?.autoLapMeters = lapsAtWaypoints ? nil : settings.autoLapMeters
     runner = planned.map { IntervalRunner(session: $0, profile: profile) }
     hasSession = runner?.steps.isEmpty == false
     plannedName = planned?.name
@@ -150,6 +156,7 @@ final class WorkoutManager: NSObject {
     lastAlarm = nil
     lastRoutePoint = nil
     stepSummary = nil
+    routeNotice = nil
     countdown = nil
     relativeAltitude = nil
     altitudeLevel = AltitudeLevel()
@@ -230,6 +237,76 @@ final class WorkoutManager: NSObject {
     hasSession = false
   }
 
+  // MARK: - Route
+
+  private static let routeKey = "activeRoute"
+
+  /// Follows a route, also after a restart of the app during the workout
+  private func follow(_ planned: WatchRoute?) {
+    let valid = planned.flatMap { $0.isValid ? $0 : nil }
+    follower = valid.map { RouteFollower(route: $0, kind: sport.kind) }
+    mapRoute = valid.map(MapRoute.init)
+    UserDefaults.standard.set(valid?.routeId, forKey: Self.routeKey)
+  }
+
+  /// The route's waypoints make the laps, in place of the distance
+  private var lapsAtWaypoints: Bool {
+    settings.hasWaypointLaps && follower?.route.waypoints.contains { $0.lap } == true
+  }
+
+  private func followRoute(to location: CLLocation) {
+    guard let follower, let builder else { return }
+    let events = follower.update(
+      location.coordinate, accuracy: location.horizontalAccuracy,
+      activeTime: builder.elapsedTime(at: location.timestamp))
+    for event in events { handle(event, follower, course: location.course) }
+    mapRoute?.progress = follower.index(before: follower.progress)
+    mapRoute?.nextWaypoint = follower.nextWaypoint
+  }
+
+  private func handle(_ event: RouteEvent, _ follower: RouteFollower, course: Double) {
+    let status = follower.status()
+    // The steps of a planned session make its laps: a waypoint within one is
+    // only told
+    let inSession = runner.map { !$0.finished } ?? false
+    switch event {
+    case .waypoint(let index):
+      let waypoint = follower.route.waypoints[index]
+      let makesLap = waypoint.lap && settings.hasWaypointLaps && !inSession
+      if makesLap { closeLap() }
+      show(
+        .waypoint(
+          name: waypoint.name, lap: makesLap ? metrics?.snapshot.lastLap : nil,
+          next: status.waypoint))
+      play(.notification)
+    case .finished:
+      // Not a second one where the last waypoint is the end
+      if lapsAtWaypoints, !inSession, lapStartDate.map({ -$0.timeIntervalSinceNow > 1 }) == true {
+        closeLap()
+      }
+      show(.finished)
+      play(.success)
+    case .left:
+      guard settings.hasOffRouteAlerts, let off = status.offRoute else { return }
+      show(.left(off, course: course >= 0 ? course : nil))
+      play(.failure)
+    case .back:
+      guard settings.hasOffRouteAlerts else { return }
+      if case .left = routeNotice?.kind { routeNotice = nil }
+      play(.success)
+    }
+  }
+
+  private func show(_ kind: RouteNotice.Kind) {
+    let notice = RouteNotice(kind: kind)
+    routeNotice = notice
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+      if self?.routeNotice?.id == notice.id { self?.routeNotice = nil }
+    }
+  }
+
+  func dismissRouteNotice() { routeNotice = nil }
+
   // MARK: - Sensors
 
   private func startSensors() {
@@ -299,6 +376,7 @@ final class WorkoutManager: NSObject {
     // be added as one straight line at the resume
     metrics?.addLocation(location, counting: state == .running)
     guard state == .running else { return }
+    followRoute(to: location)
 
     // The route keeps the barometer's altitude, steadier than the GPS's:
     // OpenAthlete then counts the climb from it
@@ -351,7 +429,9 @@ final class WorkoutManager: NSObject {
         case .none:
           if countdown != nil { countdown = nil }
         }
-      } else if let every = settings.autoLapMeters, every > 0, metrics.lapDistance >= every {
+      } else if !lapsAtWaypoints, let every = settings.autoLapMeters, every > 0,
+        metrics.lapDistance >= every
+      {
         // Steps make the laps of a planned session; the auto lap the others
         closeLap()
         play(.notification)
@@ -360,6 +440,7 @@ final class WorkoutManager: NSObject {
     }
     interval = runner?.status(activeTime: activeTime, metrics: metrics)
     snapshot = metrics.snapshot
+    snapshot.route = follower?.status()
   }
 
   /// The step's figures for 5 s over whatever page is shown
@@ -425,6 +506,7 @@ final class WorkoutManager: NSObject {
 
   private func finish(at date: Date) {
     stopSensors()
+    UserDefaults.standard.removeObject(forKey: Self.routeKey)
     guard let builder else {
       state = .idle
       return
@@ -495,6 +577,8 @@ final class WorkoutManager: NSObject {
         self.metrics = MetricsEngine(
           sport: sport, profile: AthleteProfile(today: Account.shared.today, sport: sport),
           rollingMinutes: self.settings.ngpMinutes)
+        let routeId = UserDefaults.standard.integer(forKey: Self.routeKey)
+        self.follow(routeId > 0 ? RouteStore.shared.route(routeId) : nil)
         let builder = session.associatedWorkoutBuilder()
         session.delegate = self
         builder.delegate = self
@@ -520,6 +604,51 @@ final class WorkoutManager: NSObject {
     /// The UI tests' recording: fixed figures and a line on the map, without
     /// Apple Health, the GPS or their permission dialogs
     static let isDemo = ProcessInfo.processInfo.arguments.contains("-demoRecording")
+
+    /// On through the first waypoint, with two ahead
+    private func startDemoRoute() {
+      let samples = 0..<200
+      let planned = WatchRoute(
+        routeId: 1, name: "Demo",
+        waypoints: [
+          RouteWaypoint(name: "Eibsee", distance: 500, lap: true),
+          RouteWaypoint(name: "Hochthörle", distance: 2600, lap: true),
+          RouteWaypoint(name: "Gamsalm", distance: 4100, lap: true),
+        ],
+        updatedAt: "",
+        profile: .init(
+          distance: samples.map { Double($0) * 25 },
+          altitude: samples.map { 1000 + Double($0) * 2 },
+          latlng: samples.map {
+            [47.4210 + Double($0) * 0.0002, 10.9850 + Double($0) * 0.0001]
+          }),
+        track: .init(
+          ascent: samples.map { Double($0) * 2 }, descent: samples.map { _ in 0 },
+          seconds: samples.map { Double($0) * 12 }))
+      let follower = RouteFollower(route: planned, kind: .run)
+      for (index, latlng) in planned.profile.latlng.prefix(31).enumerated() {
+        _ = follower.update(
+          CLLocationCoordinate2D(latitude: latlng[0], longitude: latlng[1]), accuracy: 5,
+          activeTime: Double(index) * 12)
+      }
+      mapRoute = MapRoute(planned)
+      mapRoute?.progress = follower.index(before: follower.progress)
+      mapRoute?.nextWaypoint = follower.nextWaypoint
+      snapshot.route = follower.status()
+      settings.mapValues = [.waypointDistance, .waypointAscent, .waypointArrival, .endArrival]
+      settings.pages[0] = DataPage([
+        .waypointDistance, .waypointTime, .waypointAscent, .waypointArrival, .endDistance,
+        .endTime, .endAscent, .endArrival,
+      ])
+      if ProcessInfo.processInfo.arguments.contains("-demoOffRoute") {
+        routeNotice = RouteNotice(kind: .left(.init(distance: 85, bearing: 60), course: 20))
+      }
+      if ProcessInfo.processInfo.arguments.contains("-demoWaypoint") {
+        routeNotice = RouteNotice(
+          kind: .waypoint(
+            name: "Eibsee", lap: MetricsSnapshot.preview.lastLap, next: follower.status().waypoint))
+      }
+    }
 
     func startDemo() {
       settings = .defaults(for: .running)
@@ -568,6 +697,7 @@ final class WorkoutManager: NSObject {
             latitude: 47.4210 + Double($0) * 0.0001, longitude: 10.9850 + Double($0) * 0.00005))
       }
       position = route.last
+      if ProcessInfo.processInfo.arguments.contains("-demoRoute") { startDemoRoute() }
       state = .running
     }
   }

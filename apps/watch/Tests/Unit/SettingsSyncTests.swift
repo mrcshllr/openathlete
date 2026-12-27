@@ -65,6 +65,22 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertEqual(page.fields, [.time, .pace])
   }
 
+  func testRouteSwitches() throws {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertTrue(store.settings(for: .hiking).hasWaypointLaps)
+    XCTAssertTrue(store.settings(for: .hiking).hasOffRouteAlerts)
+    var value = RemoteSportSettings(.defaults(for: .hiking))
+    value.waypointLaps = false
+    store.take(value, for: .hiking, sent: nil)
+    XCTAssertFalse(store.settings(for: .hiking).hasWaypointLaps)
+    // A server older than them answers without
+    value.waypointLaps = nil
+    value.offRouteAlerts = nil
+    store.take(value, for: .hiking, sent: nil)
+    XCTAssertFalse(store.settings(for: .hiking).hasWaypointLaps)
+    XCTAssertTrue(store.settings(for: .hiking).hasOffRouteAlerts)
+  }
+
   func testMapValues() throws {
     let store = SettingsStore(defaults: defaults)
     XCTAssertEqual(store.settings(for: .running).mapValues, [.distance, .ascent])

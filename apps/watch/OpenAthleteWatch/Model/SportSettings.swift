@@ -78,6 +78,14 @@ struct SportSettings: Codable, Hashable {
   /// Each quantity in its own colour; optional for the same reason
   var colouredValues: Bool?
 
+  /// On a route, a lap at each of its waypoints in place of the automatic one
+  var waypointLaps: Bool?
+  var hasWaypointLaps: Bool { waypointLaps ?? true }
+
+  /// Vibrate when leaving the route, and back on it
+  var offRouteAlerts: Bool?
+  var hasOffRouteAlerts: Bool { offRouteAlerts ?? true }
+
   static let maxMapFields = 6
   static let defaultMapFields: [DataField] = [.distance, .ascent]
 

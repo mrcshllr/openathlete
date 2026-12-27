@@ -140,6 +140,9 @@ final class Account {
     return (data, http)
   }
 
+  /// What the server answers to a path, for the stores beside this one
+  func load(_ path: String) async throws -> Data { try await send(path).0 }
+
   // MARK: - Today
 
   static func day(_ date: Date) -> String {

@@ -32,6 +32,7 @@ export const WATCH_CATEGORY_LABELS: Record<WatchFieldCategory, () => string> = {
   form: () => m.watch_group_form(),
   lap: () => m.watch_group_lap(),
   session: () => m.ui_interval(),
+  route: () => m.watch_group_route(),
   other: () => m.sport_other(),
 };
 
@@ -40,6 +41,8 @@ const average = (field: string) => `${field} Ø`;
 const max = (field: string) => m.watch_field_max({ field });
 const lap = (field: string) => m.watch_field_lap({ field });
 const lastLap = (field: string) => m.watch_field_last_lap({ field });
+const waypoint = (field: string) => m.watch_field_waypoint({ field });
+const end = (field: string) => m.watch_field_end({ field });
 const trend = (field: string) => m.watch_field_trend({ field });
 const zoneArc = (field: string) => m.watch_field_zone_arc({ field });
 const againstAverage = (field: string) =>
@@ -111,6 +114,16 @@ const FIELDS: Record<WatchField, [label: () => string, sample?: string]> = {
   lapProgress: [() => m.watch_field_lap_progress()],
   gradeSlope: [() => m.watch_field_slope_picture({ field: m.slope() })],
   cadenceBand: [() => againstAverage(m.cadence())],
+  waypointDistance: [() => waypoint(m.distance()), '3.42'],
+  waypointAscent: [() => waypoint(m.watch_field_ascent()), '286'],
+  waypointDescent: [() => waypoint(m.watch_field_descent()), '35'],
+  waypointTime: [() => waypoint(m.watch_field_ete()), '38:20'],
+  waypointArrival: [() => waypoint(m.watch_field_eta()), '11:02'],
+  endDistance: [() => end(m.distance()), '12.8'],
+  endAscent: [() => end(m.watch_field_ascent()), '640'],
+  endDescent: [() => end(m.watch_field_descent()), '905'],
+  endTime: [() => end(m.watch_field_ete()), '1:52:10'],
+  endArrival: [() => end(m.watch_field_eta()), '12:16'],
 };
 
 /** A field only a newer watch knows is shown by its raw name */

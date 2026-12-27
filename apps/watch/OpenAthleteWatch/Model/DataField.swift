@@ -31,6 +31,9 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
   case heartRateTrend, paceTrend, gradedPaceTrend, powerTrend
   case paceAgainstAverage, timeInZones, altitudeProfile, lapBars, lapProgress
   case gradeSlope, cadenceBand
+  // Route: to the next waypoint, and to the end
+  case waypointDistance, waypointAscent, waypointDescent, waypointTime, waypointArrival
+  case endDistance, endAscent, endDescent, endTime, endArrival
 
   var id: String { rawValue }
 
@@ -48,6 +51,7 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case form = "Kadenz & Laufstil"
     case lap = "Runde"
     case session = "Intervall"
+    case route = "Route"
     case other = "Sonstiges"
     var id: String { rawValue }
   }
@@ -89,12 +93,16 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .cadenceBand: return [.graphic, .form]
     case .stepRemaining: return [.session, .time, .distance]
     case .stepTarget: return [.session]
+    case .waypointDistance, .endDistance: return [.route, .distance]
+    case .waypointAscent, .waypointDescent, .endAscent, .endDescent: return [.route, .altitude]
+    case .waypointTime, .waypointArrival, .endTime, .endArrival: return [.route, .time]
     }
   }
 
   // One name for one meaning, in the picker and on the watch face: every
   // average carries Ø, the weighted ones (NGP, NP) included; the live value
-  // has the bare name; R- is the current lap, LR- the last one.
+  // has the bare name; R- is the current lap, LR- the last one. WP- is what is
+  // left to the next waypoint, ENDE- to the end of the route.
 
   /// The name in the field picker
   var title: String {
@@ -163,6 +171,16 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lapProgress: return "Runde Fortschritt"
     case .gradeSlope: return "Steigung Bild"
     case .cadenceBand: return "Kadenz gegen Ø"
+    case .waypointDistance: return "Wegpunkt Distanz"
+    case .waypointAscent: return "Wegpunkt Aufstieg"
+    case .waypointDescent: return "Wegpunkt Abstieg"
+    case .waypointTime: return "Wegpunkt ETE (Restzeit)"
+    case .waypointArrival: return "Wegpunkt ETA (Ankunft)"
+    case .endDistance: return "Ende Distanz"
+    case .endAscent: return "Ende Aufstieg"
+    case .endDescent: return "Ende Abstieg"
+    case .endTime: return "Ende ETE (Restzeit)"
+    case .endArrival: return "Ende ETA (Ankunft)"
     }
   }
 
@@ -231,6 +249,16 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lapProgress: return "RUNDE"
     case .gradeSlope: return "STEIGUNG"
     case .cadenceBand: return "KADENZ"
+    case .waypointDistance: return "WP-DISTANZ"
+    case .waypointAscent: return "WP-AUFSTIEG"
+    case .waypointDescent: return "WP-ABSTIEG"
+    case .waypointTime: return "WP-ETE"
+    case .waypointArrival: return "WP-ETA"
+    case .endDistance: return "ENDE-DISTANZ"
+    case .endAscent: return "ENDE-AUFSTIEG"
+    case .endDescent: return "ENDE-ABSTIEG"
+    case .endTime: return "ENDE-ETE"
+    case .endArrival: return "ENDE-ETA"
     }
   }
 
@@ -349,7 +377,25 @@ extension DataField {
       return DataField.lapDistance.value(m, interval: interval)
     case .gradeSlope: return DataField.grade.value(m, interval: interval)
     case .cadenceBand: return DataField.cadence.value(m, interval: interval)
+    case .waypointDistance: return remaining(m.route?.waypoint) { f.distance($0.distance) }
+    case .waypointAscent: return remaining(m.route?.waypoint) { f.meters($0.ascent) }
+    case .waypointDescent: return remaining(m.route?.waypoint) { f.meters($0.descent) }
+    case .waypointTime:
+      return remaining(m.route?.waypoint) { FieldValue(text: f.duration($0.time)) }
+    case .waypointArrival:
+      return remaining(m.route?.waypoint) { FieldValue(text: f.clock(m.clock + $0.time)) }
+    case .endDistance: return remaining(m.route?.end) { f.distance($0.distance) }
+    case .endAscent: return remaining(m.route?.end) { f.meters($0.ascent) }
+    case .endDescent: return remaining(m.route?.end) { f.meters($0.descent) }
+    case .endTime: return remaining(m.route?.end) { FieldValue(text: f.duration($0.time)) }
+    case .endArrival:
+      return remaining(m.route?.end) { FieldValue(text: f.clock(m.clock + $0.time)) }
     }
+  }
+
+  /// Nothing to show without a route
+  private func remaining(_ target: RouteTarget?, _ show: (RouteTarget) -> FieldValue) -> FieldValue {
+    target.map(show) ?? FieldValue(text: "--")
   }
 }
 
@@ -376,6 +422,10 @@ enum Format {
       return FieldValue(text: "\(Int(meters.rounded()))", unit: "m")
     }
     return FieldValue(text: String(format: "%.2f", meters / 1000), unit: "km")
+  }
+
+  static func meters(_ value: Double) -> FieldValue {
+    FieldValue(text: integer(value), unit: "m")
   }
 
   /// Minutes per kilometer; nothing when standing or crawling

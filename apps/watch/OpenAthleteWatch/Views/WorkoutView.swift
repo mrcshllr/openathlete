@@ -82,6 +82,8 @@ struct WorkoutView: View {
           onDismiss: { workout.dismissStepSummary() })
       } else if let seconds = workout.countdown {
         CountdownOverlay(seconds: seconds)
+      } else if let notice = workout.routeNotice {
+        RouteNoticeOverlay(notice: notice, onDismiss: { workout.dismissRouteNotice() })
       }
     }
     // One listener for all pages, so that none of them can keep the crown

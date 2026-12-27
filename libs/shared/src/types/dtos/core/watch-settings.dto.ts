@@ -35,6 +35,7 @@ export const WATCH_FIELD_CATEGORIES = [
   'form',
   'lap',
   'session',
+  'route',
   'other',
 ] as const;
 
@@ -106,6 +107,16 @@ export const WATCH_FIELDS = {
   lapProgress: ['graphic', 'lap'],
   gradeSlope: ['graphic', 'altitude'],
   cadenceBand: ['graphic', 'form'],
+  waypointDistance: ['route', 'distance'],
+  waypointAscent: ['route', 'altitude'],
+  waypointDescent: ['route', 'altitude'],
+  waypointTime: ['route', 'time'],
+  waypointArrival: ['route', 'time'],
+  endDistance: ['route', 'distance'],
+  endAscent: ['route', 'altitude'],
+  endDescent: ['route', 'altitude'],
+  endTime: ['route', 'time'],
+  endArrival: ['route', 'time'],
 } as const satisfies Record<string, readonly WatchFieldCategory[]>;
 
 export type WatchField = keyof typeof WATCH_FIELDS;
@@ -153,6 +164,13 @@ export const watchSportSettingsSchema = z.object({
     .min(1)
     .max(WATCH_MAX_PAGES),
   autoLapMeters: z.number().min(50).max(100_000).nullable(),
+  /**
+   * On a route, a lap at each of its waypoints in place of the automatic one.
+   * Left out, like the next one, by a watch app older than routes.
+   */
+  waypointLaps: z.boolean().optional(),
+  /** Vibrate when leaving the route, and back on it */
+  offRouteAlerts: z.boolean().optional(),
   showMap: z.boolean(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
@@ -280,6 +298,8 @@ export function defaultWatchSportSettings(
   return {
     pages: DEFAULT_PAGES[kind].map((fields) => ({ fields: [...fields] })),
     autoLapMeters: kind === 'bike' ? 5000 : sport === 'running' ? 1000 : null,
+    waypointLaps: true,
+    offRouteAlerts: true,
     showMap: true,
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalAlerts: true,
