@@ -374,8 +374,12 @@ export const METRIC_REGISTRY = {
   gap: {
     verdict: 'estimate',
     formula:
-      'v × f(slope): f = 0.89 at -30%, 0.85 at -25%, 0.81 at -20%, 0.78 at -15%, 0.79 at -10%, 0.86 at -5%, 1 on the flat, 1.2 at 5%, 1.55 at 10%, 1.8 at 15%, 2.1 at 20%, 2.4 at 25%, 2.7 at 30%',
+      'v × f(slope): f = 1 from -30% to -20%, 0.96 at -15%, 0.88 at -10%, 0.92 at -5%, 1 on the flat, 1.2 at 5%, 1.55 at 10%, 1.8 at 15%, 2.1 at 20%, 2.4 at 25%, 2.7 at 30%',
     sources: [
+      {
+        label: 'Strava, An improved GAP model (downhill)',
+        url: 'https://medium.com/strava-engineering/an-improved-gap-model-8b07ae8886c3',
+      },
       {
         label: 'Minetti et al. 2002 (treadmill, for comparison)',
         url: 'https://doi.org/10.1152/japplphysiol.01177.2001',

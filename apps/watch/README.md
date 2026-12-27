@@ -39,10 +39,10 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   es NGP aktuell (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
   wählbar), je Runde, für die letzte Runde und über das ganze Training (NGP Ø). Gerechnet wird überall gleich: der
   Aufwand am Hang, dann 30 Sekunden geglättet und in der vierten Potenz gemittelt wie bei
-  TrainingPeaks. Der Aufwand folgt der Laufleistung eines Stryd-Sensors am Schuh auf zwei hügeligen Läufen
-  (Faktor 0,81 bei -20 %, 1,55 bei 10 %, 2,1 bei 20 %, 2,7 ab 30 %), nicht mehr Minettis Kurve
-  vom Laufband. Der Server rechnet mit derselben Kurve (`grade-adjusted-speed.ts`): beide nur
-  zusammen ändern.
+  TrainingPeaks. Bergauf folgt der Aufwand der Laufleistung eines Stryd-Sensors am Schuh auf zwei
+  hügeligen Läufen (Faktor 1,55 bei 10 %, 2,1 bei 20 %, 2,7 ab 30 %), bergab Stravas Kurve aus
+  dem Puls von 6 Millionen Läufen (0,88 bei -10 %, 1 ab -20 %). Der Server rechnet mit
+  derselben Kurve (`grade-adjusted-speed.ts`): beide nur zusammen ändern.
 - **Pace, die nicht springt:** Pace, Geschwindigkeit und NGP kommen aus der
   Geschwindigkeit, die das GPS selbst misst, nicht aus der Distanz (Apple Health liefert
   sie in Schüben). Gezeigt wird das Mittel der letzten 10 Sekunden (Rad: 5), bei

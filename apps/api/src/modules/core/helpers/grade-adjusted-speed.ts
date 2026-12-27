@@ -3,7 +3,14 @@ const MAX_GRADE = 0.3;
 
 /**
  * Effort on a slope against the flat at the same speed, every 5% from -30% to
- * 30%: the running power per speed of a Stryd foot pod on two hilly runs.
+ * 30%.
+ *
+ * Uphill: the running power per speed of a Stryd foot pod on two hilly runs.
+ *
+ * Downhill: Strava's curve, drawn from the heart rates of 6 million runs, 0.88
+ * at -9% and 1 at -18%, and no more beyond, where it has little data. The
+ * oxygen a descent takes is less, but tells nothing of braking and footing.
+ * https://medium.com/strava-engineering/an-improved-gap-model-8b07ae8886c3
  *
  * Minetti's treadmill curve (2002), used before, made a fast descent read like
  * a walk and gave steep climbs a fifth more than the foot pod. The Apple Watch
@@ -11,7 +18,7 @@ const MAX_GRADE = 0.3;
  * both together.
  */
 const EFFORT_FACTORS = [
-  0.89, 0.85, 0.81, 0.78, 0.79, 0.86, 1, 1.2, 1.55, 1.8, 2.1, 2.4, 2.7,
+  1, 1, 1, 0.96, 0.88, 0.92, 1, 1.2, 1.55, 1.8, 2.1, 2.4, 2.7,
 ];
 const FACTOR_STEP = 0.05;
 
