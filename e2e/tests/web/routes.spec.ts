@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-import { apiHeaders, createAthlete, login } from '../../support/api';
+import { apiHeaders, createAthlete } from '../../support/api';
+import { signIn } from '../../support/browser';
 import { API_URL } from '../../support/env';
 
 /** 4.4 km going north: 2.2 km up at about 9 %, then down again */
@@ -12,24 +13,16 @@ const hillGpx = `<?xml version="1.0"?><gpx version="1.1" creator="e2e" xmlns="ht
     }</ele></trkpt>`,
 ).join('')}</trkseg></trk></gpx>`;
 
+// Its own athlete, not the one the other tests share
+test.use({ storageState: { cookies: [], origins: [] } });
+
 test('a route is imported, gets a waypoint and reaches the watch', async ({
-  browser,
+  page,
   request,
 }) => {
   const athlete = await createAthlete(request);
-  const tokens = await login(request, athlete.email, athlete.password);
-  const headers = apiHeaders(undefined, tokens.accessToken);
-  // Its own athlete, not the one the other tests share
-  const context = await browser.newContext({
-    storageState: { cookies: [], origins: [] },
-  });
-  const page = await context.newPage();
-  await page.goto('/auth/login');
-  await page.fill('input[name="email"]', athlete.email);
-  await page.fill('input[name="password"]', athlete.password);
-  await page.click('button[type="submit"]');
-  await expect(page).toHaveURL(/\/dashboard/);
-
+  const headers = apiHeaders(undefined, athlete.accessToken);
+  await signIn(page, athlete);
   await page.goto('/dashboard/settings?tab=routes');
   await page.locator('[data-route-file]').setInputFiles({
     name: 'hill.gpx',
@@ -65,5 +58,4 @@ test('a route is imported, gets a waypoint and reaches the watch', async ({
     ['Spring', false],
   ]);
   expect(watch.track.ascent.at(-1)).toBeGreaterThan(185);
-  await context.close();
 });
