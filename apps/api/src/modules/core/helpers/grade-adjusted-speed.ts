@@ -3,10 +3,10 @@ const MAX_GRADE = 0.3;
 
 /**
  * Effort on a slope against the flat at the same speed, every 5% from -30% to
- * 30%: the running power per speed of a Suunto on two hilly runs.
+ * 30%: the running power per speed of a Stryd foot pod on two hilly runs.
  *
  * Minetti's treadmill curve (2002), used before, made a fast descent read like
- * a walk and gave steep climbs a fifth more than the Suunto. The Apple Watch
+ * a walk and gave steep climbs a fifth more than the foot pod. The Apple Watch
  * app uses the same figures (`effortFactors` in MetricsEngine.swift): change
  * both together.
  */
