@@ -17,9 +17,10 @@ on:
         description: The run and attempt that asked for it, set by the workflow
         required: false
       iphone:
-        description: Build the iPhone app too, with the watch app inside (long)
-        type: boolean
-        default: false
+        description: Build the iPhone app with the watch app inside on this Mac instead of the tests
+        type: choice
+        options: ['', macos-15-intel, macos-26]
+        default: ''
 
 permissions:
   contents: read
@@ -113,8 +114,8 @@ jobs:
   # On request, Macs are scarce: after a change to either Xcode project
   iphone:
     if: inputs.iphone && github.repository != 'openathleteorg/openathlete'
-    # Intel as above; compiling the pods takes most of the time
-    runs-on: macos-15-intel
+    # Chosen by hand: which kind of Mac is free changes
+    runs-on: ${{ inputs.iphone }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7

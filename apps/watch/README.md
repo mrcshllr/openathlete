@@ -172,7 +172,7 @@ Testprojekt dafür entsteht aus `apps/watch/Tests/project.yml`; das Xcode-Projek
 bleibt davon unberührt.
 
 Den Bau der iPhone-App mit der Watch-App darin prüft derselbe Workflow nur auf Wunsch
-(*Run workflow* mit „iphone“), sinnvoll nach Änderungen an einem der beiden Xcode-Projekte.
+(*Run workflow*, unter „iphone“ einen Mac wählen), sinnvoll nach Änderungen an einem der beiden Xcode-Projekte.
 
 Jeder Push startet dafür einen zweiten Lauf „Watch app on a Mac“ und wiederholt ihn, wenn kein Mac
 frei war. Rot wird der Lauf des Pushs, und GitHub schickt eine Mail, nur wenn auf `selfhost` der Bau
