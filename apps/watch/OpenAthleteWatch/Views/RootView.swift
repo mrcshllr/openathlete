@@ -57,19 +57,7 @@ private struct StartList: View {
         }
         if !account.sessionsToday.isEmpty {
           Section("Heute geplant") {
-            ForEach(account.sessionsToday) { session in
-              let sport = Sport.from(server: session.sport) ?? .running
-              NavigationLink {
-                PreStartView(sport: sport, session: session)
-              } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                  Label(session.name, systemImage: sport.symbol).lineLimit(2)
-                  if let duration = session.goalDuration, duration > 0 {
-                    Text(Format.duration(duration)).font(.footnote).foregroundStyle(.secondary)
-                  }
-                }
-              }
-            }
+            ForEach(account.sessionsToday) { PlannedSessionLink(session: $0, day: nil) }
           }
         }
         Section("Frei aufzeichnen") {
@@ -78,6 +66,13 @@ private struct StartList: View {
               PreStartView(sport: sport, session: nil)
             } label: {
               Label(sport.title, systemImage: sport.symbol)
+            }
+          }
+        }
+        if !account.sessionsAhead.isEmpty {
+          Section("Nächste Tage") {
+            ForEach(account.sessionsAhead) {
+              PlannedSessionLink(session: $0, day: PlannedDay.title($0.date))
             }
           }
         }
@@ -125,6 +120,9 @@ struct PreStartView: View {
             .frame(width: 8, height: 8)
           Text(workout.gpsReady ? "GPS bereit" : "GPS sucht …").font(.footnote)
         }
+        if let session, let day = PlannedDay.title(session.date) {
+          Text("Geplant für \(day)").font(.footnote).foregroundStyle(.secondary)
+        }
         Button {
           workout.start(
             sport: sport, planned: session, route: routeId.flatMap(RouteStore.shared.route))
@@ -137,14 +135,14 @@ struct PreStartView: View {
         RouteChoice(sport: sport, routeId: $routeId)
 
         if let session {
-          let steps = RunStep.flatten(session.steps, profile: nil)
+          let profile = AthleteProfile(today: Account.shared.today, sport: sport)
+          let steps = RunStep.flatten(session.steps, profile: profile)
           if !steps.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-              ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
-                StepLine(step: step)
-              }
+            if steps.count > 1 {
+              SessionProfileView(steps: steps, sport: sport).frame(height: 34)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            PlannedStepList(steps: session.steps, profile: profile)
+              .frame(maxWidth: .infinity, alignment: .leading)
           }
           if !session.description.isEmpty {
             Text(session.description).font(.footnote).foregroundStyle(.secondary)
@@ -154,37 +152,5 @@ struct PreStartView: View {
     }
     .onAppear { workout.warmUp() }
     .onDisappear { if !workout.isRecording { workout.coolDown() } }
-  }
-}
-
-struct StepLine: View {
-  let step: RunStep
-
-  var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 4) {
-      Text(step.repeatLabel ?? "").font(.caption2).foregroundStyle(.secondary)
-        .frame(width: 26, alignment: .leading)
-      VStack(alignment: .leading, spacing: 0) {
-        Text("\(step.title) · \(durationText)").font(.caption)
-        if let target = step.target {
-          Text("\(target.rangeText) \(target.unit)").font(.caption2).foregroundStyle(.secondary)
-        } else if let note = step.targetNote {
-          Text(note).font(.caption2).foregroundStyle(.secondary)
-        }
-      }
-    }
-  }
-
-  private var durationText: String {
-    switch step.duration {
-    case .time(let seconds): return Format.duration(seconds)
-    case .distance(let meters):
-      let value = Format.distance(meters)
-      return "\(value.text) \(value.unit)"
-    case .calories(let kcal): return "\(Int(kcal)) kcal"
-    case .heartRateBelow(let bpm): return "bis Puls < \(Int(bpm))"
-    case .heartRateAbove(let bpm): return "bis Puls > \(Int(bpm))"
-    case .lapButton: return "bis Rundentaste"
-    }
   }
 }

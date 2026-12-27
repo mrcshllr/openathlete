@@ -107,6 +107,9 @@ export const WATCH_FIELDS = {
   lapProgress: ['graphic', 'lap'],
   gradeSlope: ['graphic', 'altitude'],
   cadenceBand: ['graphic', 'form'],
+  stepValue: ['session'],
+  stepAverage: ['session'],
+  stepNumber: ['session'],
   waypointDistance: ['route', 'distance'],
   waypointAscent: ['route', 'altitude'],
   waypointDescent: ['route', 'altitude'],
@@ -135,6 +138,14 @@ export const WATCH_MAX_MAP_FIELDS = 6;
 export const WATCH_DEFAULT_MAP_FIELDS: readonly WatchField[] = [
   'distance',
   'ascent',
+];
+/** Values under the target on the page of a planned session's step */
+export const WATCH_MAX_INTERVAL_FIELDS = 6;
+export const WATCH_DEFAULT_INTERVAL_FIELDS: readonly WatchField[] = [
+  'stepRemaining',
+  'stepValue',
+  'heartRate',
+  'stepAverage',
 ];
 /** Minutes the rolling NGP can average over */
 export const WATCH_NGP_WINDOWS = [3, 5, 10] as const;
@@ -177,6 +188,12 @@ export const watchSportSettingsSchema = z.object({
     .array(watchFieldNameSchema)
     .min(1)
     .max(WATCH_MAX_MAP_FIELDS)
+    .optional(),
+  /** The values of the interval page; left out by a watch app older than them */
+  intervalFields: z
+    .array(watchFieldNameSchema)
+    .min(1)
+    .max(WATCH_MAX_INTERVAL_FIELDS)
     .optional(),
   /** Vibrate at each step of a planned session and when off its target */
   intervalAlerts: z.boolean(),
@@ -302,6 +319,7 @@ export function defaultWatchSportSettings(
     offRouteAlerts: true,
     showMap: true,
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
+    intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],
     intervalAlerts: true,
     ngpWindow: 5,
     colouredValues: false,
@@ -328,7 +346,7 @@ export function watchPageRows(fields: string[]): number[][] {
   return rows;
 }
 
-/** Which values under the map share a row: one row or two, never more */
+/** Which values under the map, or of the interval page, share a row: one row or two, never more */
 export function watchMapRows(fields: string[]): number[][] {
   const count = fields.length;
   const first = count > 4 ? 3 : 2;

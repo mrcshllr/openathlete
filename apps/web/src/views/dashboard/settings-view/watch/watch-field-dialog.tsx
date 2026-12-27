@@ -39,7 +39,7 @@ export function WatchFieldDialog({
   onClose,
 }: {
   selected: string | null;
-  /** Off for the map, which has no room for them */
+  /** Off for the map and the interval page, which have no room for them */
   withGraphics?: boolean;
   onPick: (field: WatchField) => void;
   onClose: () => void;

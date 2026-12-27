@@ -102,6 +102,26 @@ final class SettingsSyncTests: XCTestCase {
       [.time, .time, .pace, .pace, .pace, .pace])
   }
 
+  func testIntervalValues() {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertEqual(
+      store.settings(for: .running).intervalValues,
+      [.stepRemaining, .stepValue, .heartRate, .stepAverage])
+    store.update(.running) { $0.setIntervalFieldCount(2) }
+    store.update(.running) { $0.intervalValues[1] = .power }
+
+    // A server older than them answers without: the watch keeps its own
+    var value = remote([["clock"]])
+    value.intervalFields = nil
+    store.take(value, for: .running, sent: store.unsent[.running])
+    XCTAssertEqual(store.settings(for: .running).intervalValues, [.stepRemaining, .power])
+
+    value.intervalFields = ["lapBars", "cadence"]
+    store.take(value, for: .running, sent: nil)
+    XCTAssertEqual(
+      SettingsStore(defaults: defaults).settings(for: .running).intervalValues, [.time, .cadence])
+  }
+
   func testMapRowsHoldEveryValue() {
     for count in 1...SportSettings.maxMapFields {
       let rows = MapValuesGrid.rows(count)
@@ -120,8 +140,8 @@ final class SettingsSyncTests: XCTestCase {
     let settings = try XCTUnwrap(json["settings"] as? [String: Any])
     XCTAssertEqual(
       Set(settings.keys),
-      ["pages", "autoLapMeters", "showMap", "mapFields", "intervalAlerts", "ngpWindow", "colouredValues",
-       "alarms"])
+      ["pages", "autoLapMeters", "showMap", "mapFields", "intervalFields", "intervalAlerts",
+       "ngpWindow", "colouredValues", "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
     XCTAssertEqual((settings["alarms"] as? [String: Any])?.count, 6)

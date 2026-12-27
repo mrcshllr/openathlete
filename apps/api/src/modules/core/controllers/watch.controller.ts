@@ -46,7 +46,7 @@ export class WatchController {
   @ApiOperation({
     summary: "A day's sessions for a watch app",
     description:
-      "The signed-in athlete's planned sessions of a day, each with its steps as a watch can follow them (durations in seconds or meters, targets as absolute ranges in bpm, watts, m/s or rpm, converted as for Garmin), and the athlete's zones and reference values (HR max, threshold, FTP, threshold pace). The day is the watch's own calendar day.",
+      "The signed-in athlete's planned sessions of a day and, as `upcoming`, of the 7 days after it, each with its steps as a watch can follow them (durations in seconds or meters, targets as absolute ranges in bpm, watts, m/s or rpm, converted as for Garmin), and the athlete's zones and reference values (HR max, threshold, FTP, threshold pace). The day is the watch's own calendar day.",
   })
   @ApiQuery({ name: 'date', example: '2026-12-19' })
   @ApiResponse({ status: 200, description: 'The sessions, zones and values' })

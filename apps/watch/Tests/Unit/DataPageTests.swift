@@ -46,7 +46,7 @@ final class DataPageTests: XCTestCase {
       .averageHeartRate, .power3s, .averagePower, .normalizedPower, .averageCadence,
       .averageAscentSpeed, .lapPace, .lapSpeed, .lapHeartRate, .lapPower,
       .lapNormalizedGradedPace, .lapAscentSpeed, .lastLapPace, .lastLapSpeed,
-      .lastLapNormalizedGradedPace,
+      .lastLapNormalizedGradedPace, .stepAverage,
     ]
     let figures = DataField.allCases.filter { !$0.isGraphic }
     for field in figures {

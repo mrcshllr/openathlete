@@ -58,6 +58,8 @@ export type WatchWorkoutStep =
 
 export const watchSessionSchema = z.object({
   eventId: z.number(),
+  /** The day it is planned for: YYYY-MM-DD */
+  date: z.string(),
   name: z.string(),
   sport: z.string(),
   description: z.string(),
@@ -78,6 +80,11 @@ export const watchZoneSchema = z.object({
 
 export const watchTodayResponseSchema = z.object({
   sessions: z.array(watchSessionSchema),
+  /**
+   * The week after, to look ahead, and for a watch without network on the
+   * days that follow
+   */
+  upcoming: z.array(watchSessionSchema),
   /** The athlete's latest reference values, by metric type */
   metrics: z.record(z.string(), z.number()),
   /** Heart rate in bpm, power in watts, pace in min/km */

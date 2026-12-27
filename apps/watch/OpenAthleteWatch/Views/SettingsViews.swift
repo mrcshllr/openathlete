@@ -102,6 +102,16 @@ struct SportSettingsView: View {
             }
           }
         }
+        NavigationLink {
+          IntervalValuesEditorView(sport: sport)
+        } label: {
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Werte auf der Intervall-Seite")
+            Text(settings.intervalValues.map { $0.label(ngpMinutes: settings.ngpMinutes) }
+              .joined(separator: ", "))
+              .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+          }
+        }
         Toggle(
           "Intervall-Hinweise",
           isOn: Binding(
@@ -204,21 +214,49 @@ struct PageEditorView: View {
 /// The values under the map: how many, and a long press to choose each
 struct MapValuesEditorView: View {
   let sport: Sport
+
+  var body: some View {
+    ValuesEditorView(
+      sport: sport, title: "Karte", height: 80, maxCount: SportSettings.maxMapFields,
+      interval: nil, values: \.mapValues, setCount: { $0.setMapFieldCount($1) })
+  }
+}
+
+/// The values of the interval page, with a step under way as the sample
+struct IntervalValuesEditorView: View {
+  let sport: Sport
+
+  var body: some View {
+    ValuesEditorView(
+      sport: sport, title: "Intervall", height: 110, maxCount: SportSettings.maxIntervalFields,
+      interval: .preview, values: \.intervalValues, setCount: { $0.setIntervalFieldCount($1) })
+  }
+}
+
+/// Figures without graphics, beside something else on their page
+private struct ValuesEditorView: View {
+  let sport: Sport
+  let title: String
+  /// As high as on the recording
+  let height: CGFloat
+  let maxCount: Int
+  let interval: IntervalStatus?
+  let values: WritableKeyPath<SportSettings, [DataField]>
+  let setCount: (inout SportSettings, Int) -> Void
   @Environment(SettingsStore.self) private var store
   @State private var editingSlot: Int?
 
   var body: some View {
     let settings = store.settings(for: sport)
-    let fields = settings.mapValues
+    let fields = settings[keyPath: values]
     ScrollView {
       VStack(spacing: 8) {
         MapValuesGrid(
-          fields: fields, snapshot: .preview, interval: nil, ngpMinutes: settings.ngpMinutes,
+          fields: fields, snapshot: .preview, interval: interval, ngpMinutes: settings.ngpMinutes,
           coloured: settings.colouredValues ?? false,
           onLongPress: { slot in editingSlot = slot }
         )
-        // As high as on the recording
-        .frame(height: 80)
+        .frame(height: height)
         .background(.black)
         .clipShape(RoundedRectangle(cornerRadius: 8))
 
@@ -228,16 +266,16 @@ struct MapValuesEditorView: View {
           "Felder",
           selection: Binding(
             get: { fields.count },
-            set: { count in store.update(sport) { $0.setMapFieldCount(count) } })
+            set: { count in store.update(sport) { setCount(&$0, count) } })
         ) {
-          ForEach(1...SportSettings.maxMapFields, id: \.self) { count in
+          ForEach(1...maxCount, id: \.self) { count in
             Text(count == 1 ? "1 Feld" : "\(count) Felder").tag(count)
           }
         }
         .frame(height: 50)
       }
     }
-    .navigationTitle("Karte")
+    .navigationTitle(title)
     .sheet(
       isPresented: Binding(
         get: { editingSlot != nil }, set: { if !$0 { editingSlot = nil } })
@@ -247,7 +285,7 @@ struct MapValuesEditorView: View {
           FieldPickerView(
             selected: fields[slot], ngpMinutes: settings.ngpMinutes, withGraphics: false
           ) { chosen in
-            store.update(sport) { $0.mapValues[slot] = chosen }
+            store.update(sport) { $0[keyPath: values][slot] = chosen }
             editingSlot = nil
           }
         }

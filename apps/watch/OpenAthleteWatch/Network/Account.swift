@@ -51,10 +51,13 @@ final class Account {
     }
   }
 
-  /// The sessions of today only: yesterday's cache is not today's plan
+  /// The sessions of today only: yesterday's are not today's plan
   var sessionsToday: [PlannedSession] {
-    todayDate == Self.day(Date()) ? today.sessions : []
+    today.sessions(on: Self.day(Date()), fetched: todayDate)
   }
+
+  /// The days ahead, up to a week after the last time there was network
+  var sessionsAhead: [PlannedSession] { today.sessions(after: Self.day(Date())) }
 
   // MARK: - Sign-in
 

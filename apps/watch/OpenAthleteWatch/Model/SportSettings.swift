@@ -97,13 +97,7 @@ struct SportSettings: Codable, Hashable {
   /// What stands under the map, 1 to 6 figures. There is no room for a
   /// graphic, so one shows the time, as an unknown field does.
   var mapValues: [DataField] {
-    get {
-      guard let mapFields, !mapFields.isEmpty else { return Self.defaultMapFields }
-      return mapFields.prefix(Self.maxMapFields).map {
-        guard let field = DataField(rawValue: $0), !field.isGraphic else { return .time }
-        return field
-      }
-    }
+    get { Self.figures(mapFields, max: Self.maxMapFields) ?? Self.defaultMapFields }
     set { mapFields = newValue.prefix(Self.maxMapFields).map(\.rawValue) }
   }
 
@@ -112,6 +106,37 @@ struct SportSettings: Codable, Hashable {
     var fields = Array(mapValues.prefix(max(1, count)))
     while fields.count < count { fields.append(.time) }
     mapValues = fields
+  }
+
+  static let maxIntervalFields = 6
+  static let defaultIntervalFields: [DataField] = [
+    .stepRemaining, .stepValue, .heartRate, .stepAverage,
+  ]
+
+  /// The values of the interval page, stored as those under the map
+  var intervalFields: [String]?
+
+  /// What stands under the target on the interval page, 1 to 6 figures
+  var intervalValues: [DataField] {
+    get {
+      Self.figures(intervalFields, max: Self.maxIntervalFields) ?? Self.defaultIntervalFields
+    }
+    set { intervalFields = newValue.prefix(Self.maxIntervalFields).map(\.rawValue) }
+  }
+
+  /// That many values on the interval page: the last go, or the time fills up
+  mutating func setIntervalFieldCount(_ count: Int) {
+    var fields = Array(intervalValues.prefix(max(1, count)))
+    while fields.count < count { fields.append(.time) }
+    intervalValues = fields
+  }
+
+  private static func figures(_ names: [String]?, max: Int) -> [DataField]? {
+    guard let names, !names.isEmpty else { return nil }
+    return names.prefix(max).map {
+      guard let field = DataField(rawValue: $0), !field.isGraphic else { return .time }
+      return field
+    }
   }
 
   /// Pages like a Suunto or Garmin default for the sport
