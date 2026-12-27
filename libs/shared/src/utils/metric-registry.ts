@@ -372,12 +372,12 @@ export const METRIC_REGISTRY = {
     sources: [FOSTER_1998],
   },
   gap: {
-    verdict: 'reserved',
+    verdict: 'estimate',
     formula:
-      'uphill v × Cr(i) / Cr(0), Cr = 155.4i⁵ - 30.4i⁴ - 43.3i³ + 46.3i² + 19.5i + 3.6; downhill v × 0.86 at -5%, 0.79 at -10%, 0.78 at -15%, 0.81 at -20%, 0.85 at -25%, 0.89 from -30%',
+      'v × f(slope): f = 0.89 at -30%, 0.85 at -25%, 0.81 at -20%, 0.78 at -15%, 0.79 at -10%, 0.86 at -5%, 1 on the flat, 1.2 at 5%, 1.55 at 10%, 1.8 at 15%, 2.1 at 20%, 2.4 at 25%, 2.7 at 30%',
     sources: [
       {
-        label: 'Minetti et al. 2002',
+        label: 'Minetti et al. 2002 (treadmill, for comparison)',
         url: 'https://doi.org/10.1152/japplphysiol.01177.2001',
       },
     ],
