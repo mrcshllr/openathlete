@@ -179,7 +179,7 @@ platform :ios do
       workspace: XCODE_WORKSPACE,
       scheme: "App",
       configuration: "Release",
-      sdk: "iphonesimulator",
+      # No sdk here: it would also apply to the embedded watch app and break it
       destination: "generic/platform=iOS Simulator",
       xcargs: "CODE_SIGNING_ALLOWED=NO",
       build: true,

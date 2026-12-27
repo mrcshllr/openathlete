@@ -16,12 +16,17 @@ on:
       for:
         description: The run and attempt that asked for it, set by the workflow
         required: false
+      iphone:
+        description: Build the iPhone app with the watch app inside on this Mac instead of the tests
+        type: choice
+        options: ['', macos-15-intel, macos-26]
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: watch-${{ github.event_name }}-${{ github.ref }}
+  group: watch-${{ github.event_name }}-${{ inputs.iphone }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -72,7 +77,7 @@ jobs:
           echo "::warning::Not tested: no Mac was free"
 
   test:
-    if: github.event_name == 'workflow_dispatch' && github.repository != 'openathleteorg/openathlete'
+    if: github.event_name == 'workflow_dispatch' && !inputs.iphone && github.repository != 'openathleteorg/openathlete'
     # Intel: the arm64 runners were out of capacity for over half an hour
     runs-on: macos-15-intel
     timeout-minutes: 45
@@ -105,3 +110,27 @@ jobs:
         with:
           name: watch-screenshots
           path: ${{ runner.temp }}/screenshots
+
+  # On request, Macs are scarce: after a change to either Xcode project
+  iphone:
+    if: inputs.iphone && github.repository != 'openathleteorg/openathlete'
+    # Chosen by hand: which kind of Mac is free changes
+    runs-on: ${{ inputs.iphone }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-mobile
+        with:
+          platform: ios
+      - run: apps/watch/match-iphone-app.sh
+      - run: bundle exec fastlane ios check
+        working-directory: apps/web
+      - name: The iPhone app carries the watch app
+        run: |
+          app=$(find ~/Library/Developer/Xcode/DerivedData -path '*Release-iphonesimulator/App.app' -type d | head -1)
+          id() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+          watch="$app/Watch/OpenAthleteWatch.app"
+          echo "$(id "$app" CFBundleIdentifier) carries $(id "$watch" CFBundleIdentifier)"
+          test "$(id "$watch" WKCompanionAppBundleIdentifier)" = "$(id "$app" CFBundleIdentifier)"
+          test "$(id "$watch" WKRunsIndependentlyOfCompanionApp)" = true
+          if id "$watch" WKWatchOnly; then exit 1; fi
