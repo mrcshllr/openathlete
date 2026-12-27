@@ -1,6 +1,6 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
-import { packTileKey } from '@openathlete/shared';
+import { SavePlannedRouteDto, packTileKey } from '@openathlete/shared';
 
 import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
 import {
@@ -37,6 +37,30 @@ const gpx = (latitude: number, longitude: number) =>
         `<trkpt lat="${latitude + i * 0.0009}" lon="${longitude}"><ele>${800 + 10 * Math.min(i, 20 - i)}</ele></trkpt>`,
     ).join('')}</trkseg></trk></gpx>`,
   );
+
+/** 2 km north in three points, the way to the last one drawn straight */
+const plan = (longitude = 11.1): SavePlannedRouteDto => ({
+  name: 'Up and on',
+  profile: 'HIKING',
+  points: [
+    { latlng: [47.6, longitude], straight: false, index: 0, waypoint: null },
+    {
+      latlng: [47.609, longitude],
+      straight: false,
+      index: 10,
+      waypoint: { name: 'Hut', lap: false },
+    },
+    { latlng: [47.618, longitude], straight: true, index: 11, waypoint: null },
+  ],
+  line: [
+    ...Array.from({ length: 11 }, (_, i): [number, number, number] => [
+      47.6 + i * 0.0009,
+      longitude,
+      800 + 10 * i,
+    ]),
+    [47.618, longitude, null],
+  ],
+});
 
 describe('routes (PostgreSQL)', () => {
   let prisma: PrismaService;
@@ -241,5 +265,52 @@ describe('routes (PostgreSQL)', () => {
         waypoints: [{ name: 'Far', distance: 99_000, lap: true }],
       }),
     ).rejects.toThrow('WAYPOINT_OFF_COURSE');
+  });
+
+  it('keeps a planned route and what it was drawn with', async () => {
+    const route = await service.createPlanned(athlete, plan());
+    expect(route.distance).toBeCloseTo(2000, -2);
+    expect(route.climb).toBeGreaterThan(85);
+    expect(route.waypoints).toEqual([
+      { name: 'Hut', lap: false, distance: route.plan!.points[1].distance },
+    ]);
+    expect(route.plan).toMatchObject({
+      profile: 'HIKING',
+      points: [
+        { distance: 0, straight: false },
+        { latlng: [47.609, 11.1], straight: false },
+        { latlng: [47.618, 11.1], straight: true },
+      ],
+    });
+    expect(route.plan!.points[2].distance).toBeCloseTo(route.distance, -1);
+    // An imported one has none
+    expect((await create()).plan).toBeNull();
+    await expect(
+      service.createPlanned(athlete, {
+        ...plan(),
+        line: plan().line.map(([a, b]) => [a, b, null]),
+      }),
+    ).rejects.toThrow('ROUTE_NO_ALTITUDE');
+  });
+
+  it('draws a route anew, its offline map with it', async () => {
+    const { routeId } = await service.createPlanned(athlete, plan());
+    const map = await build(routeId);
+    // Another name on the same line: the map stays
+    const renamed = await service.updatePlanned(athlete, routeId, {
+      ...plan(),
+      name: 'Renamed',
+    });
+    expect(renamed).toMatchObject({
+      name: 'Renamed',
+      map: { status: 'READY', version: map.version },
+    });
+    const moved = await service.updatePlanned(athlete, routeId, plan(11.2));
+    expect(moved.map).toMatchObject({ status: 'BUILDING', width: 500 });
+    expect(moved.map!.version).not.toBe(map.version);
+    expect(jobs).toHaveLength(2);
+    await expect(service.updatePlanned(other, routeId, plan())).rejects.toThrow(
+      NotFoundException,
+    );
   });
 });

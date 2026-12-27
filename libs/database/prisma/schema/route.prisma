@@ -12,7 +12,7 @@ enum RouteMapStatus {
   @@map("route_map_status")
 }
 
-/// A route the athlete imported, to follow on the watch.
+/// A route the athlete imported or planned, to follow on the watch.
 model Route {
   // primary key
   routeId Int @id @default(autoincrement()) @map("route_id")
@@ -28,6 +28,8 @@ model Route {
   profile   Json
   /// `[{ name, distance, lap }]`, by distance (see routeWaypointSchema)
   waypoints Json   @default("[]")
+  /// What it was planned with (see routePlanSchema); null when imported
+  plan      Json?
 
   // relationships
   athlete   Athlete   @relation(fields: [athleteId], references: [athleteId], onDelete: Cascade)

@@ -661,6 +661,14 @@ export const ApiEnvSchema = z
         'Open-Meteo to ask for past weather (/v1/archive) when it runs on another host than OPEN_METEO_BASE_URL. Unset, archive requests go to OPEN_METEO_BASE_URL, or to the public archive-api.open-meteo.com',
       ),
 
+    BROUTER_URL: z
+      .string()
+      .url('BROUTER_URL must be a URL')
+      .optional()
+      .describe(
+        'BRouter server that finds the paths of the route planner, such as http://brouter:17777. Unset, routes can be imported but not planned',
+      ),
+
     // Stripe (optional, required for subscription features)
     STRIPE_SECRET_KEY: z
       .string()

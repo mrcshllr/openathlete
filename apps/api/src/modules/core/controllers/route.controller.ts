@@ -30,8 +30,13 @@ import {
 
 import {
   BuildRouteMapDto,
+  RouteLegQuery,
+  RoutePlannerDto,
+  SavePlannedRouteDto,
   UpdateRouteDto,
   buildRouteMapDtoSchema,
+  routeLegQuerySchema,
+  savePlannedRouteDtoSchema,
   updateRouteDtoSchema,
 } from '@openathlete/shared';
 
@@ -39,13 +44,17 @@ import { AuthUser, JwtUser } from '../../auth/decorators/user.decorator';
 import { UserTypeGuard } from '../../auth/guards/user-type.guard';
 import { CourseFile, MAX_COURSE_BYTES } from '../services/race-course.service';
 import { RouteService } from '../services/route.service';
+import { RoutingService } from '../services/routing.service';
 
 @ApiTags('Routes')
 @ApiBearerAuth()
 @UseGuards(AuthGuard('jwt'), UserTypeGuard)
 @Controller('route')
 export class RouteController {
-  constructor(private readonly service: RouteService) {}
+  constructor(
+    private readonly service: RouteService,
+    private readonly routing: RoutingService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -86,6 +95,81 @@ export class RouteController {
         .toString('utf8')
         .replace(/\.gpx$/i, '');
     return this.service.create(user, file, fileName);
+  }
+
+  @Get('planner')
+  @ApiOperation({
+    summary: 'Whether routes can be planned here',
+    description: 'They can when the instance has a BRouter (BROUTER_URL).',
+  })
+  @ApiResponse({ status: 200, description: '`available`' })
+  planner(): RoutePlannerDto {
+    return { available: this.routing.available };
+  }
+
+  @Post('leg')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'The way between two points',
+    description:
+      'Along the paths and roads that suit the profile, or straight. Nothing is stored. `line` holds [latitude, longitude, altitude]; the altitude is null where it is not known.',
+  })
+  @ApiResponse({ status: 200, description: 'The line' })
+  @ApiResponse({
+    status: 422,
+    description:
+      'ROUTING_NO_PATH, ROUTING_TOO_FAR, or ROUTING_NO_DATA: the instance has no path data there',
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'ROUTING_OFF: no planner on this instance; ROUTING_UNAVAILABLE: BRouter does not answer',
+  })
+  leg(@Body(new ZodValidationPipe(routeLegQuerySchema)) body: RouteLegQuery) {
+    return this.routing.leg(body);
+  }
+
+  @Post('plan')
+  @ApiOperation({
+    summary: 'Save a planned route',
+    description:
+      'The points set on the map, each with its place in the line that joins them. Points with a `waypoint` become waypoints of the route.',
+  })
+  @ApiResponse({ status: 201, description: 'The route' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid body, ROUTE_TOO_SHORT, ROUTE_TOO_LONG or ROUTE_NO_ALTITUDE',
+  })
+  @ApiResponse({ status: 409, description: 'ROUTE_LIMIT: too many routes' })
+  createPlanned(
+    @JwtUser() user: AuthUser,
+    @Body(new ZodValidationPipe(savePlannedRouteDtoSchema))
+    body: SavePlannedRouteDto,
+  ) {
+    return this.service.createPlanned(user, body);
+  }
+
+  @Put(':routeId/plan')
+  @ApiOperation({
+    summary: 'Draw a route anew',
+    description:
+      'Replaces its line, name and waypoints. Its offline map is built again with the same width and detail; it is removed when it would become too large.',
+  })
+  @ApiResponse({ status: 200, description: 'The route' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid body, ROUTE_TOO_SHORT, ROUTE_TOO_LONG or ROUTE_NO_ALTITUDE',
+  })
+  @ApiResponse({ status: 404, description: 'No such route of this athlete' })
+  updatePlanned(
+    @JwtUser() user: AuthUser,
+    @Param('routeId', ParseIntPipe) routeId: number,
+    @Body(new ZodValidationPipe(savePlannedRouteDtoSchema))
+    body: SavePlannedRouteDto,
+  ) {
+    return this.service.updatePlanned(user, routeId, body);
   }
 
   @Get(':routeId')
