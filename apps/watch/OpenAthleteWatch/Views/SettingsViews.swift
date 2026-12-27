@@ -395,7 +395,7 @@ struct AccountView: View {
     @Bindable var account = account
     List {
       Section("Server") {
-        TextField("https://…/api", text: $account.serverURL)
+        TextField("https://…", text: $account.serverURL)
           .autocorrectionDisabled()
           .textInputAutocapitalization(.never)
       }

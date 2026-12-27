@@ -180,8 +180,9 @@ ein, und das Schema „App“ baut beide.
    *Allgemein → Automatische App-Installation* an ist, sonst dort unter „Verfügbare Apps“ auf
    *Installieren* tippen. Mit Xcode klappt die Weitergabe nicht immer. Dann im selben Fenster das
    Schema „OpenAthleteWatch“ und die Uhr wählen und ▶︎ drücken.
-4. Auf der Uhr unter „Anmelden“ die Server-Adresse eingeben (die API, z. B.
-   `https://training.marcushaller.de/api`), dann E-Mail und Passwort.
+4. Auf der Uhr unter „Anmelden“ die Server-Adresse eingeben, z. B.
+   `https://training.marcushaller.de` (das `/api` ergänzt die Uhr selbst), dann E-Mail und
+   Passwort.
 
 ## Bauen ohne Uhr (nur prüfen)
 

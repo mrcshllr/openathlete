@@ -11,6 +11,7 @@ enum ServerError: LocalizedError {
     case .notSignedIn: return "Nicht angemeldet"
     case .badServer: return "Server-Adresse ungültig"
     case .status(401): return "E-Mail oder Passwort falsch"
+    case .status(405): return "Server-Adresse stimmt nicht: Sie endet meist auf /api"
     case .status(let code): return "Server antwortet \(code)"
     }
   }
@@ -71,13 +72,45 @@ final class Account {
     UserDefaults.standard.set(serverURL, forKey: "serverURL")
     do {
       let body = try JSONEncoder().encode(["email": email, "password": password])
-      let (data, _) = try await send("auth/login", method: "POST", body: body, authorized: false)
-      store(try JSONDecoder().decode(Tokens.self, from: data))
+      store(try await logIn(body))
       await refreshToday()
       await syncSettings()
     } catch {
       lastError = error.localizedDescription
     }
+  }
+
+  /// The tokens for an e-mail and password. The address people know is the
+  /// one of the web app, whose server refuses the sign-in (405, or 404 behind
+  /// another one): the API is then looked for under /api.
+  private func logIn(_ body: Data) async throws -> Tokens {
+    func attempt() async throws -> Tokens {
+      let (data, _) = try await send("auth/login", method: "POST", body: body, authorized: false)
+      return try JSONDecoder().decode(Tokens.self, from: data)
+    }
+    do {
+      return try await attempt()
+    } catch ServerError.status(let code) where code == 404 || code == 405 {
+      let typed = serverURL
+      guard let api = Self.apiAddress(typed) else { throw ServerError.status(code) }
+      serverURL = api
+      do {
+        let tokens = try await attempt()
+        UserDefaults.standard.set(api, forKey: "serverURL")
+        return tokens
+      } catch {
+        serverURL = typed
+        throw error
+      }
+    }
+  }
+
+  /// The address of the API behind the one of the web app; nil when it is
+  /// the API's already
+  static func apiAddress(_ address: String) -> String? {
+    var base = address.trimmingCharacters(in: .whitespacesAndNewlines)
+    while base.hasSuffix("/") { base.removeLast() }
+    return base.isEmpty || base.lowercased().hasSuffix("/api") ? nil : base + "/api"
   }
 
   func signOut() {
