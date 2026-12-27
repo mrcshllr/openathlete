@@ -1,12 +1,4 @@
-import { gradeAdjustedSpeed, runningEnergyCost } from './grade-adjusted-speed';
-
-describe('runningEnergyCost', () => {
-  it('follows the published curve', () => {
-    expect(runningEnergyCost(0)).toBeCloseTo(3.6, 5);
-    expect(runningEnergyCost(0.1)).toBeCloseTo(5.97, 2);
-    expect(runningEnergyCost(-0.2)).toBeCloseTo(1.8, 1);
-  });
-});
+import { gradeAdjustedSpeed } from './grade-adjusted-speed';
 
 describe('gradeAdjustedSpeed', () => {
   it('leaves a flat speed unchanged', () => {
@@ -14,7 +6,7 @@ describe('gradeAdjustedSpeed', () => {
   });
 
   it('is faster than the speed uphill, slower on a gentle descent', () => {
-    expect(gradeAdjustedSpeed(3, 0.1)).toBeGreaterThan(4.9);
+    expect(gradeAdjustedSpeed(3, 0.1)).toBeCloseTo(4.65, 5);
     expect(gradeAdjustedSpeed(3, -0.1)).toBeLessThan(3);
   });
 
@@ -23,6 +15,13 @@ describe('gradeAdjustedSpeed', () => {
     const pace = 1000 / gradeAdjustedSpeed(1000 / 243, -0.13);
     expect(pace).toBeGreaterThan(300);
     expect(pace).toBeLessThan(325);
+  });
+
+  it('gives a steep climb the effort of the running power', () => {
+    // 13:38 /km at 24%: 4:46 with Minetti's curve, about 6:00 by the power
+    const pace = 1000 / gradeAdjustedSpeed(1000 / 818, 0.24);
+    expect(pace).toBeGreaterThan(335);
+    expect(pace).toBeLessThan(365);
   });
 
   it('changes smoothly from one slope to the next', () => {

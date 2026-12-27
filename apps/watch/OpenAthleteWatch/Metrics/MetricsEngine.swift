@@ -399,26 +399,23 @@ final class MetricsEngine {
     return max(-0.6, min(0.6, climb / speed))
   }
 
-  /// Metabolic cost of running uphill, J/kg/m (Minetti et al. 2002)
-  private static func climbingCost(_ i: Double) -> Double {
-    155.4 * pow(i, 5) - 30.4 * pow(i, 4) - 43.3 * pow(i, 3) + 46.3 * i * i + 19.5 * i + 3.6
-  }
-
-  /// Effort downhill against the flat at the same speed, every 5 % from 0 to
-  /// -30 %. Minetti's curve, from a treadmill, halves it at -20 %: a fast
-  /// descent then showed the NGP of a walk. These values are the running
-  /// power per speed of a Suunto on two hilly runs; Strava's curve, drawn
-  /// from heart rates, has the same shape and lies a little higher.
-  private static let descentFactors = [1, 0.86, 0.79, 0.78, 0.81, 0.85, 0.89]
+  /// Effort on a slope against the flat at the same speed, every 5 % from
+  /// -30 % to 30 %: the running power per speed of a Suunto on two hilly
+  /// runs. Minetti's curve, from a treadmill, made the NGP of a fast descent
+  /// that of a walk and gave steep climbs a fifth more than the Suunto. The
+  /// server has the same figures (`grade-adjusted-speed.ts`): change both
+  /// together.
+  private static let effortFactors = [
+    0.89, 0.85, 0.81, 0.78, 0.79, 0.86, 1, 1.2, 1.55, 1.8, 2.1, 2.4, 2.7,
+  ]
 
   /// How much more effort a slope takes than the flat at the same speed.
   /// Beyond 30 % it stays as it is there: nobody runs such slopes evenly.
   static func effortFactor(_ grade: Double) -> Double {
-    guard grade < 0 else { return climbingCost(min(0.3, grade)) / climbingCost(0) }
-    let position = min(0.3, -grade) / 0.05
-    let index = min(Int(position), descentFactors.count - 2)
-    let from = descentFactors[index]
-    return from + (descentFactors[index + 1] - from) * (position - Double(index))
+    let position = (max(-0.3, min(0.3, grade)) + 0.3) / 0.05
+    let index = min(Int(position), effortFactors.count - 2)
+    let from = effortFactors[index]
+    return from + (effortFactors[index + 1] - from) * (position - Double(index))
   }
 
   /// The slope changes slowly under a runner, its measure wavers with every
