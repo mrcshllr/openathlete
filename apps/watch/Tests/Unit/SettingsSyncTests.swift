@@ -140,8 +140,8 @@ final class SettingsSyncTests: XCTestCase {
     let settings = try XCTUnwrap(json["settings"] as? [String: Any])
     XCTAssertEqual(
       Set(settings.keys),
-      ["pages", "autoLapMeters", "showMap", "mapFields", "intervalFields", "intervalAlerts",
-       "ngpWindow", "colouredValues", "alarms"])
+      ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "showMap", "mapFields",
+       "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
     XCTAssertEqual((settings["alarms"] as? [String: Any])?.count, 6)
