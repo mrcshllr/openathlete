@@ -163,6 +163,7 @@ Pace-Rechnung, die Datenseiten, das Blättern und die Karte (`.github/workflows/
 Testprojekt dafür entsteht aus `apps/watch/Tests/project.yml`; das Xcode-Projekt oben
 bleibt davon unberührt.
 
-Rot wird der Lauf, und GitHub schickt eine Mail, nur wenn auf `selfhost` der Bau oder ein Test
-scheitert. Auf anderen Branches, oder wenn kein Mac frei war, steht das als Warnung am Lauf; der Job
-`test` selbst zeigt den Fehler immer.
+Jeder Push startet dafür einen zweiten Lauf „Watch app on a Mac“ und wiederholt ihn, wenn kein Mac
+frei war. Rot wird der Lauf des Pushs, und GitHub schickt eine Mail, nur wenn auf `selfhost` der Bau
+oder ein Test scheitert. Sonst steht das als Warnung daran; der Lauf auf dem Mac zeigt den Fehler
+immer, dort liegen auch die Bilder (`watch-screenshots`).

@@ -1,32 +1,81 @@
-# Builds the watch app of this fork and runs its tests in the simulator
+# Builds the watch app of this fork and runs its tests in the simulator.
+#
+# GitHub mails whoever started a run that failed, and a run always fails when
+# no Mac is free, which is often. So a push only starts `watch`, which starts
+# the run with the Mac in the name of github-actions, tries again without one,
+# and fails only when selfhost is broken.
 name: Watch app
+run-name: ${{ inputs.for && format('Watch app on a Mac for {0}', inputs.for) || github.event.head_commit.message || 'Watch app' }}
 
 on:
   push:
     branches: [selfhost, 'claude/**']
     paths: ['apps/watch/**', '.github/workflows/watch.yml']
   workflow_dispatch:
+    inputs:
+      for:
+        description: The run and attempt that asked for it, set by the workflow
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: watch-${{ github.ref }}
+  group: watch-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  test:
+  watch:
     # Only the fork has the watch app
-    if: github.repository != 'openathleteorg/openathlete'
+    if: github.event_name == 'push' && github.repository != 'openathleteorg/openathlete'
+    runs-on: ubuntu-latest
+    # Two attempts without a Mac, 15 minutes each, and one test
+    timeout-minutes: 90
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUNS: repos/${{ github.repository }}/actions
+    steps:
+      - name: Test on a Mac, at most three attempts
+        run: |
+          for attempt in 1 2 3; do
+            key="$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT.$attempt"
+            gh api -X POST "$RUNS/workflows/watch.yml/dispatches" -f ref="$GITHUB_REF_NAME" -f "inputs[for]=$key"
+            run=
+            for _ in $(seq 20); do
+              sleep "${WAIT:-6}"
+              run=$(gh api "$RUNS/workflows/watch.yml/runs?event=workflow_dispatch&per_page=30" \
+                --jq ".workflow_runs[] | select(.display_title | endswith(\" $key\")) | .id") || true
+              [ -n "$run" ] && break
+            done
+            [ -n "$run" ] || { echo "::error::The run on a Mac did not start"; exit 1; }
+            echo "Attempt $attempt: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+
+            # A failed request is only a look less
+            until [ "$(gh api "$RUNS/runs/$run" --jq .status || true)" = completed ]; do
+              sleep "${WAIT:-60}"
+            done
+            read -r result mac < <(gh api "$RUNS/runs/$run/jobs" \
+              --jq '.jobs[] | select(.name == "test") | "\(.conclusion) \(.runner_name // "" | length > 0)"')
+            if [ "$result" = success ]; then
+              echo "The watch app builds and its tests pass"
+              exit 0
+            fi
+            if [ "$mac" = true ]; then
+              message="The watch app does not build or fails its tests ($result), see run $run"
+              if [ "$GITHUB_REF_NAME" = selfhost ]; then echo "::error::$message"; exit 1; fi
+              echo "::warning::$message"
+              exit 0
+            fi
+          done
+          echo "::warning::Not tested: no Mac was free"
+
+  test:
+    if: github.event_name == 'workflow_dispatch' && github.repository != 'openathleteorg/openathlete'
     # Intel: the arm64 runners were out of capacity for over half an hour
     runs-on: macos-15-intel
     timeout-minutes: 45
-    # GitHub mails about every failed run. Often no Mac is free, and tests on a
-    # working branch may fail until the change is done: only `report` decides
-    # whether the run fails. This job itself still shows as failed.
-    continue-on-error: true
-    outputs:
-      result: ${{ steps.passed.outputs.result || steps.failed.outputs.result }}
     steps:
       - uses: actions/checkout@v7
       - name: Build the app's own project
@@ -56,29 +105,3 @@ jobs:
         with:
           name: watch-screenshots
           path: ${{ runner.temp }}/screenshots
-      - id: passed
-        run: echo "result=passed" >> "$GITHUB_OUTPUT"
-      - id: failed
-        if: failure()
-        run: echo "result=failed" >> "$GITHUB_OUTPUT"
-
-  report:
-    needs: test
-    if: ${{ !cancelled() && github.repository != 'openathleteorg/openathlete' }}
-    runs-on: ubuntu-latest
-    env:
-      # Empty when no Mac took the job
-      RESULT: ${{ needs.test.outputs.result }}
-    steps:
-      - name: Fail the run for a broken selfhost
-        run: |
-          case "$RESULT" in
-            passed) echo "The watch app builds and its tests pass" ;;
-            failed)
-              if [ "$GITHUB_REF" = refs/heads/selfhost ]; then
-                echo "::error::The watch app on selfhost does not build or fails its tests"
-                exit 1
-              fi
-              echo "::warning::The watch app does not build or fails its tests, see the job test" ;;
-            *) echo "::warning::Not tested: no Mac was free, or the job ran out of time" ;;
-          esac
