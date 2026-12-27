@@ -400,11 +400,10 @@ final class MetricsEngine {
   }
 
   /// Effort on a slope against the flat at the same speed, every 5 % from
-  /// -30 % to 30 %: the running power per speed of a Suunto on two hilly
-  /// runs. Minetti's curve, from a treadmill, made the NGP of a fast descent
-  /// that of a walk and gave steep climbs a fifth more than the Suunto. The
-  /// server has the same figures (`grade-adjusted-speed.ts`): change both
-  /// together.
+  /// -30 % to 30 %: the running power per speed of a Stryd foot pod on two
+  /// hilly runs. Minetti's curve, from a treadmill, made the NGP of a fast
+  /// descent that of a walk and gave steep climbs a fifth more. The server
+  /// has the same figures (`grade-adjusted-speed.ts`): change both together.
   private static let effortFactors = [
     0.89, 0.85, 0.81, 0.78, 0.79, 0.86, 1, 1.2, 1.55, 1.8, 2.1, 2.4, 2.7,
   ]
