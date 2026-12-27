@@ -30,6 +30,7 @@ const ATHLETE = [
   'settings?tab=connectors',
   'settings?tab=training_zones',
   'settings?tab=equipment',
+  'settings?tab=routes',
   'settings?tab=clubs',
   'settings?tab=coaches',
   'settings?tab=ai',

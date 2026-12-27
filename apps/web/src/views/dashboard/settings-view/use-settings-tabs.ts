@@ -14,6 +14,7 @@ import {
   type LucideIcon,
   Mail,
   Plug,
+  Route,
   ServerCog,
   Shield,
   ShieldUser,
@@ -28,6 +29,7 @@ export const SETTINGS_TAB_ICONS: Record<string, LucideIcon> = {
   connectors: Plug,
   import: Download,
   watch: Watch,
+  routes: Route,
   profile: UserRound,
   equipment: Bike,
   training_zones: Zap,
@@ -46,6 +48,7 @@ const TRAINING_TABS = [
   'connectors',
   'import',
   'watch',
+  'routes',
   'training_zones',
   'equipment',
   'coaches',
@@ -59,7 +62,7 @@ const TRAINING_TABS = [
 const TASK_GROUPS: { id: string; tabs: string[] }[] = [
   { id: 'account', tabs: ['subscription', 'contribute'] },
   { id: 'training', tabs: ['training_zones', 'equipment', 'ai', 'agents'] },
-  { id: 'connections', tabs: ['connectors', 'import', 'watch'] },
+  { id: 'connections', tabs: ['connectors', 'import', 'watch', 'routes'] },
   { id: 'team', tabs: ['coaches', 'athletes', 'clubs', 'invitations'] },
   { id: 'administration', tabs: ['administration'] },
 ];
@@ -87,7 +90,7 @@ export function useSettingsTabs() {
     // By task, the imports leave the connectors for a page of their own
     ...(byTask ? ['import'] : []),
     // Only an athlete records with a watch
-    ...(roles?.includes('ATHLETE') ? ['watch'] : []),
+    ...(roles?.includes('ATHLETE') ? ['watch', 'routes'] : []),
     'profile',
     'equipment',
     'training_zones',
@@ -106,6 +109,7 @@ export function useSettingsTabs() {
     connectors: term.connectors(),
     import: m.settings_import(),
     watch: m.watch_tab(),
+    routes: m.routes_tab(),
     profile: m.profile(),
     equipment: m.equipment(),
     training_zones: m.training_zones(),
@@ -123,6 +127,7 @@ export function useSettingsTabs() {
     connectors: m.connect_activity_tracking_services(),
     import: m.settings_import_description(),
     watch: m.watch_tab_description(),
+    routes: m.routes_tab_description(),
     profile: m.update_profile_information(),
     equipment: m.equipment_tab_description(),
     training_zones: m.training_zones_tab_description(),
