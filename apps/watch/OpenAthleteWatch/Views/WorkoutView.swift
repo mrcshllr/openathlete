@@ -48,7 +48,10 @@ struct WorkoutView: View {
         IntervalView().tag(Self.intervalPage)
       }
       if settings.showMap {
-        MapPageView(camera: camera) { isMapLarge = true }.tag(Self.mapPage)
+        MapPageView(camera: camera) { isMapLarge = true }
+          // Covered then: VoiceOver would find its buttons twice
+          .accessibilityHidden(isMapLarge)
+          .tag(Self.mapPage)
       }
     }
     // The system's dots would lie on the lowest figures
