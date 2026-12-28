@@ -66,7 +66,13 @@ final class SensorPageTests: XCTestCase {
 
     open(["-demoSensors", "-demoSensorsBike"])
     let bike = app.staticTexts["Rennrad"]
-    for _ in 0..<10 where !bike.isHittable { app.swipeUp() }
+    // In short steps: a swipe runs past the middle of the list
+    for _ in 0..<15 where !bike.exists || !bike.isHittable {
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(
+        forDuration: 0.05,
+        thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+        withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
     bike.tap()
     XCTAssertTrue(app.staticTexts["Wattmesser bereit"].waitForExistence(timeout: 10))
     XCTAssertFalse(app.staticTexts["Stryd bereit"].exists)
