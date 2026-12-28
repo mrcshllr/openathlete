@@ -102,17 +102,21 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **Sensorausfall:** Kommt 30 Sekunden kein Puls oder 15 Sekunden keine Leistung, zeigt das
   Feld nichts mehr an, statt den letzten Wert stehen zu lassen.
 
-### Sensoren (Laufsensor und HF-Gurt)
+### Sensoren (Laufsensor, HF-Gurt und Radsensor)
 
-Unter „Sensoren“ koppelst du einen Laufsensor (Stryd oder einen anderen Footpod) und einen
-HF-Gurt direkt mit der App: Art wählen, in der Suche antippen, fertig. watchOS gibt einer App zwei
-Bluetooth-Verbindungen, deshalb gibt es je einen. Radsensoren kann die App noch nicht koppeln.
+Unter „Sensoren“ koppelst du einen Laufsensor (Stryd oder einen anderen Footpod), einen HF-Gurt
+und einen Radsensor direkt mit der App: Art wählen, in der Suche antippen, fertig. watchOS gibt
+einer App zwei Bluetooth-Verbindungen, deshalb gibt es je einen: Jede Sportart nutzt den Gurt und
+ihren eigenen Sensor. Sind alle drei gekoppelt, zeigt die Liste ihre Art statt der Verbindung.
 
 - **Vor dem Start** verbinden sie sich von selbst; die Startseite zeigt für jeden, ob er bereit
   ist. Fehlt einer, startest du trotzdem, er verbindet sich auch noch unterwegs.
 - **Laufsensor:** liefert Leistung, Pace, Distanz und Kadenz, jeder Wert einzeln abschaltbar. Er
   gilt beim Laufen, Wandern und Bergsteigen, der Gurt bei allen Sportarten. Ein Stryd hält nur eine
   Verbindung: Ist er mit einer anderen Uhr oder dem iPhone verbunden, findet ihn die Suche nicht.
+- **Radsensor:** ein Wattmesser (Leistung, und Kadenz, wenn er sie sendet) oder ein
+  Trittfrequenzsensor, bei Rennrad, Gravel und Mountainbike. Tempo und Distanz kommen weiter vom
+  GPS, ein reiner Geschwindigkeitssensor bringt nichts. Reißt er ab, bleiben seine Felder leer.
 - **Abriss:** Die Uhr vibriert und misst Pace, Distanz, Kadenz und Puls selbst weiter. Die Leistung
   bleibt leer, weil Apple sie anders berechnet als ein Stryd.
 - **Apple Health:** Solange ein Sensor misst, speichert die App dessen Werte statt der eigenen der

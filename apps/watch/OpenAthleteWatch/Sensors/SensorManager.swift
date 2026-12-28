@@ -4,19 +4,53 @@ import Observation
 import WatchKit
 
 enum SensorKind: String, Codable, CaseIterable, Identifiable {
-  case footPod, heartRate
+  case footPod, heartRate, bike
   var id: String { rawValue }
 
-  var title: String { self == .footPod ? "Laufsensor" : "HF-Gurt" }
-  var examples: String { self == .footPod ? "Stryd, Footpod" : "Polar, Garmin …" }
-  var symbol: String { self == .footPod ? "shoe.fill" : "heart.fill" }
+  var title: String {
+    switch self {
+    case .footPod: return "Laufsensor"
+    case .heartRate: return "HF-Gurt"
+    case .bike: return "Radsensor"
+    }
+  }
 
+  var examples: String {
+    switch self {
+    case .footPod: return "Stryd, Footpod"
+    case .heartRate: return "Polar, Garmin …"
+    case .bike: return "Leistung, Kadenz"
+    }
+  }
+
+  var symbol: String {
+    switch self {
+    case .footPod: return "shoe.fill"
+    case .heartRate: return "heart.fill"
+    case .bike: return "bicycle"
+    }
+  }
+
+  /// What the athlete can take from it or leave to the watch
+  var values: [SensorValue] {
+    switch self {
+    case .footPod: return SensorValue.allCases
+    case .heartRate: return []
+    case .bike: return [.power, .cadence]
+    }
+  }
+
+  /// Never more than two for one sport, see SensorManager.maxConnections
   func serves(_ sport: Sport) -> Bool {
-    self == .heartRate || sport.kind == .run || sport.kind == .walk
+    switch self {
+    case .footPod: return sport.kind == .run || sport.kind == .walk
+    case .heartRate: return true
+    case .bike: return sport.kind == .bike
+    }
   }
 }
 
-/// What a foot pod can measure in place of the watch
+/// What a sensor can measure in place of the watch
 enum SensorValue: String, Codable, CaseIterable, Identifiable {
   case power, pace, distance, cadence
   var id: String { rawValue }
@@ -37,9 +71,16 @@ struct Sensor: Codable, Identifiable, Equatable {
   let id: UUID
   var name: String
   var kind: SensorKind
-  var uses: Set<SensorValue> = Set(SensorValue.allCases)
+  var uses: Set<SensorValue>
   /// See StepCadence; learned on the first run
   var countsOneFoot: Bool?
+
+  init(id: UUID, name: String, kind: SensorKind) {
+    self.id = id
+    self.name = name
+    self.kind = kind
+    uses = Set(kind.values)
+  }
 }
 
 struct FoundSensor: Identifiable, Equatable {
@@ -48,9 +89,9 @@ struct FoundSensor: Identifiable, Equatable {
   var signal: Int
 }
 
-/// Connects the paired sensors over Bluetooth, one of each kind: watchOS
-/// gives an app two connections. Views and the recording `hold` the sensors
-/// they need; one nobody holds is let go, so that it can sleep.
+/// Connects the paired sensors over Bluetooth, one of each kind. Views and
+/// the recording `hold` the sensors they need; one nobody holds is let go, so
+/// that it can sleep.
 ///
 /// The Info.plist deliberately has no `bluetooth-central`: a running workout
 /// already is a background session, and that mode puts the connection under
@@ -59,6 +100,8 @@ struct FoundSensor: Identifiable, Equatable {
 @Observable
 final class SensorManager: NSObject {
   static let shared = SensorManager()
+  /// watchOS gives an app no more at a time
+  static let maxConnections = 2
 
   private(set) var sensors: [Sensor] = [] { didSet { save(sensors, Self.sensorsKey) } }
   private(set) var connected: Set<UUID> = []
@@ -72,12 +115,16 @@ final class SensorManager: NSObject {
   @ObservationIgnored var onPower: ((Double) -> Void)?
   /// Speed in m/s and both feet's steps a minute, once these are known
   @ObservationIgnored var onFootPod: ((_ speed: Double, _ cadence: Double?) -> Void)?
+  /// Turns of a bike's cranks a minute
+  @ObservationIgnored var onCadence: ((Double) -> Void)?
   @ObservationIgnored var onConnection: ((Sensor, _ isConnected: Bool) -> Void)?
 
   @ObservationIgnored private var central: CBCentralManager?
   @ObservationIgnored private var peripherals: [UUID: CBPeripheral] = [:]
   @ObservationIgnored private var holders: [String: Set<UUID>] = [:]
   @ObservationIgnored private var searchedKind: SensorKind?
+  /// By the measurement the turns came with: each has a count of its own
+  @ObservationIgnored private var cranks: [CBUUID: CrankCadence] = [:]
   /// The logs of a running recording, written down only at its end
   @ObservationIgnored private var running: [UUID: SensorLog] = [:]
 
@@ -86,9 +133,19 @@ final class SensorManager: NSObject {
   private static let heartRateService = CBUUID(string: "180D")
   private static let runningService = CBUUID(string: "1814")
   private static let powerService = CBUUID(string: "1818")
+  private static let cadenceService = CBUUID(string: "1816")
   private static let heartRateValue = CBUUID(string: "2A37")
   private static let runningValue = CBUUID(string: "2A53")
   private static let powerValue = CBUUID(string: "2A63")
+  private static let cadenceValue = CBUUID(string: "2A5B")
+
+  private static func services(of kind: SensorKind) -> [CBUUID] {
+    switch kind {
+    case .footPod: return [runningService, powerService]
+    case .heartRate: return [heartRateService]
+    case .bike: return [powerService, cadenceService]
+    }
+  }
 
   override init() {
     super.init()
@@ -128,6 +185,8 @@ final class SensorManager: NSObject {
   func hold(_ sensors: [Sensor], for holder: String) {
     holders[holder] = Set(sensors.map(\.id))
     guard !sensors.isEmpty, !Self.isDemo else { return }
+    // One of these may need the place of a sensor just let go
+    if connected.union(wanted).count > Self.maxConnections { letGo() }
     if start() { wanted.forEach(link) }
   }
 
@@ -177,8 +236,7 @@ final class SensorManager: NSObject {
 
   private func scan() {
     guard let central, let kind = searchedKind else { return }
-    let services =
-      kind == .heartRate ? [Self.heartRateService] : [Self.runningService, Self.powerService]
+    let services = Self.services(of: kind)
     // Paired in the watch's settings, a strap is connected and silent
     for peripheral in central.retrieveConnectedPeripherals(withServices: services) {
       show(peripheral, name: peripheral.name, services: services, signal: 0)
@@ -196,6 +254,10 @@ final class SensorManager: NSObject {
     case .heartRate: guard services.contains(Self.heartRateService) else { return }
     // A power meter without running speed belongs to a bike, but for the Stryd
     case .footPod: guard isStryd || services.contains(Self.runningService) else { return }
+    case .bike:
+      guard !isStryd, !services.contains(Self.runningService),
+        services.contains(Self.powerService) || services.contains(Self.cadenceService)
+      else { return }
     }
     peripherals[peripheral.identifier] = peripheral
     let sensor = FoundSensor(
@@ -294,9 +356,8 @@ extension SensorManager: CBCentralManagerDelegate {
     }
     connected.insert(id)
     running[id]?.found(at: Date())
-    peripheral.discoverServices(
-      sensor.kind == .heartRate
-        ? [Self.heartRateService] : [Self.runningService, Self.powerService])
+    if sensor.kind == .bike { cranks = [:] }
+    peripheral.discoverServices(Self.services(of: sensor.kind))
     onConnection?(sensor, true)
   }
 
@@ -332,7 +393,8 @@ extension SensorManager: CBPeripheralDelegate {
   func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
     for service in peripheral.services ?? [] {
       peripheral.discoverCharacteristics(
-        [Self.heartRateValue, Self.runningValue, Self.powerValue], for: service)
+        [Self.heartRateValue, Self.runningValue, Self.powerValue, Self.cadenceValue],
+        for: service)
     }
   }
 
@@ -373,8 +435,21 @@ extension SensorManager: CBPeripheralDelegate {
       guard let watts = SensorData.power(data) else { return }
       running[id]?.read("Leistung", at: now)
       onPower?(watts)
+      if sensors[index].kind == .bike, let turns = SensorData.powerCranks(data) {
+        read(turns, from: Self.powerValue, of: id, at: now)
+      }
+    case Self.cadenceValue:
+      // A power meter may send its cranks twice
+      guard cranks[Self.powerValue] == nil, let turns = SensorData.cadenceCranks(data)
+      else { return }
+      read(turns, from: Self.cadenceValue, of: id, at: now)
     default: break
     }
+  }
+
+  private func read(_ turns: CrankTurns, from value: CBUUID, of id: UUID, at now: Date) {
+    running[id]?.read("Kadenz", at: now)
+    if let rpm = cranks[value, default: CrankCadence()].read(turns, at: now) { onCadence?(rpm) }
   }
 }
 
@@ -402,6 +477,11 @@ extension SensorManager {
       let strap = Sensor(id: UUID(), name: "Polar H10", kind: .heartRate)
       sensors = [stryd, strap]
       connected = arguments.contains("-demoSensorsLost") ? [strap.id] : [stryd.id, strap.id]
+      if arguments.contains("-demoSensorsBike") {
+        let bike = Sensor(id: UUID(), name: "Wattmesser", kind: .bike)
+        sensors.append(bike)
+        connected = [strap.id, bike.id]
+      }
       heartRate = 62
       let start = Date().addingTimeInterval(-1860)
       var log = SensorLog(start: start, isConnected: true, isActive: true)

@@ -10,6 +10,7 @@ final class SensorRecorder {
 
   private let healthStore: HKHealthStore
   private let builder: HKLiveWorkoutBuilder
+  private let powerType: HKQuantityTypeIdentifier
   private var waiting: [HKQuantitySample] = []
   private var lastFlush = Date()
   /// What the watch does not collect at the moment
@@ -18,12 +19,16 @@ final class SensorRecorder {
   private var distanceSince: Date?
 
   static let types: [HKQuantityTypeIdentifier] = [
-    .heartRate, .runningPower, .distanceWalkingRunning,
+    .heartRate, .runningPower, .distanceWalkingRunning, .cyclingPower, .cyclingCadence,
   ]
 
   /// `savedDistance`: what the foot pod counted before a restart of the app,
   /// which the workout holds already
-  init(healthStore: HKHealthStore, builder: HKLiveWorkoutBuilder, savedDistance: Double = 0) {
+  init(
+    healthStore: HKHealthStore, builder: HKLiveWorkoutBuilder, sport: Sport,
+    savedDistance: Double = 0
+  ) {
+    powerType = sport.kind == .bike ? .cyclingPower : .runningPower
     self.savedDistance = savedDistance
     self.healthStore = healthStore
     self.builder = builder
@@ -35,15 +40,21 @@ final class SensorRecorder {
   }
 
   func add(power watts: Double) {
-    guard taken.contains(.runningPower) else { return }
-    add(.runningPower, HKQuantity(unit: .watt(), doubleValue: watts))
+    guard taken.contains(powerType) else { return }
+    add(powerType, HKQuantity(unit: .watt(), doubleValue: watts))
+  }
+
+  func add(cyclingCadence rpm: Double) {
+    guard taken.contains(.cyclingCadence) else { return }
+    add(.cyclingCadence, HKQuantity(unit: .count().unitDivided(by: .minute()), doubleValue: rpm))
   }
 
   /// Once a second: which values come from the sensors now
   func tick(_ metrics: MetricsEngine, now: Date, isActive: Bool) {
     take(.heartRate, metrics.strapSpeaks, now)
-    // Never given back, see MetricsEngine.hasFootPodPower
-    if metrics.hasFootPodPower { take(.runningPower, true, now) }
+    // Never given back, see MetricsEngine.hasSensorPower
+    if metrics.hasSensorPower { take(powerType, true, now) }
+    take(.cyclingCadence, metrics.bikeCadenceSpeaks, now)
     let countsDistance = metrics.footPodCountsDistance
     if !countsDistance { saveDistance(metrics.footPodDistance, now) }
     take(.distanceWalkingRunning, countsDistance, now)

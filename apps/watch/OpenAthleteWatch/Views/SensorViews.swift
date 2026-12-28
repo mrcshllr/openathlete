@@ -12,8 +12,8 @@ struct SensorListView: View {
         } label: {
           SensorLabel(
             title: sensor.name, symbol: sensor.kind.symbol,
-            detail: manager.connected.contains(sensor.id) ? "Verbunden" : "Sucht …",
-            detailColor: manager.connected.contains(sensor.id) ? .green : .secondary)
+            detail: detail(sensor),
+            detailColor: isConnected(sensor) ? .green : .secondary)
         }
       }
       if !manager.missingKinds.isEmpty {
@@ -32,8 +32,21 @@ struct SensorListView: View {
       SensorProblem()
     }
     .navigationTitle("Sensoren")
-    .onAppear { manager.hold(manager.sensors, for: "list") }
+    .onAppear { if connectsAll { manager.hold(manager.sensors, for: "list") } }
     .onDisappear { manager.release("list") }
+  }
+
+  /// With a sensor of each kind they cannot all be connected at once: one
+  /// would look for ever. Each still connects on its page and before a start.
+  private var connectsAll: Bool { manager.sensors.count <= SensorManager.maxConnections }
+
+  private func isConnected(_ sensor: Sensor) -> Bool {
+    connectsAll && manager.connected.contains(sensor.id)
+  }
+
+  private func detail(_ sensor: Sensor) -> String {
+    guard connectsAll else { return sensor.kind.title }
+    return isConnected(sensor) ? "Verbunden" : "Sucht …"
   }
 }
 
@@ -113,6 +126,8 @@ struct SensorSearchView: View {
     case .footPod:
       return "Stryd fehlt? Kurz schütteln und an anderen Uhren und am iPhone trennen."
     case .heartRate: return "Gurt fehlt? Anlegen und die Elektroden anfeuchten."
+    case .bike:
+      return "Sensor fehlt? Kurbel drehen und am Radcomputer oder iPhone trennen."
     }
   }
 }
@@ -146,14 +161,12 @@ struct SensorDetailView: View {
         Section {
           SensorState(name: stateText(sensor), isReady: manager.connected.contains(id))
             .listRowBackground(Color.clear)
-          if sensor.kind == .footPod {
-            ForEach(SensorValue.allCases) { value in
-              Toggle(
-                value.title,
-                isOn: Binding(
-                  get: { sensor.uses.contains(value) },
-                  set: { manager.use(value, $0, of: id) }))
-            }
+          ForEach(sensor.kind.values) { value in
+            Toggle(
+              value.title,
+              isOn: Binding(
+                get: { sensor.uses.contains(value) },
+                set: { manager.use(value, $0, of: id) }))
           }
         }
         if let log = manager.logs[id] { SensorLogSection(log: log) }
@@ -263,6 +276,9 @@ struct SensorNotice: Identifiable {
   var detail: String {
     if isConnected { return "Misst jetzt mit" }
     if sensor.kind == .heartRate { return "Puls jetzt von der Uhr" }
+    if sensor.kind == .bike {
+      return sensor.uses.contains(.power) ? "Keine Leistung" : "Keine Kadenz"
+    }
     if sensor.uses.contains(.pace) || sensor.uses.contains(.distance) {
       return "Pace jetzt vom GPS"
     }

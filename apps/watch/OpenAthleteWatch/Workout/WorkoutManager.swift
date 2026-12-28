@@ -449,15 +449,16 @@ final class WorkoutManager: NSObject {
     }
   }
 
-  /// The strap and the foot pod, for as long as the recording runs
+  /// The sensors this sport uses, for as long as the recording runs
   private func connectSensors() {
     let manager = SensorManager.shared
     let sensors = manager.sensors(for: sport)
     guard !sensors.isEmpty, let builder else { return }
     recorder = SensorRecorder(
-      healthStore: healthStore, builder: builder, savedDistance: metrics?.footPodDistance ?? 0)
+      healthStore: healthStore, builder: builder, sport: sport,
+      savedDistance: metrics?.footPodDistance ?? 0)
     missingSensors = Set(sensors.map(\.id)).subtracting(manager.connected)
-    let uses = sensors.first { $0.kind == .footPod }?.uses ?? []
+    let uses = sensors.first { $0.kind != .heartRate }?.uses ?? []
 
     manager.onHeartRate = { [weak self] bpm in
       guard let self else { return }
@@ -466,7 +467,7 @@ final class WorkoutManager: NSObject {
     }
     manager.onPower = { [weak self] watts in
       guard let self, uses.contains(.power) else { return }
-      self.metrics?.addFootPodPower(watts)
+      self.metrics?.addSensorPower(watts)
       if self.state == .running { self.recorder?.add(power: watts) }
     }
     manager.onFootPod = { [weak self] speed, cadence in
@@ -474,6 +475,11 @@ final class WorkoutManager: NSObject {
         pace: uses.contains(.pace) ? speed : nil,
         distance: uses.contains(.distance) ? speed : nil,
         cadence: uses.contains(.cadence) ? cadence : nil)
+    }
+    manager.onCadence = { [weak self] rpm in
+      guard let self, uses.contains(.cadence) else { return }
+      self.metrics?.addSensorCyclingCadence(rpm)
+      if self.state == .running { self.recorder?.add(cyclingCadence: rpm) }
     }
     manager.onConnection = { [weak self] sensor, isConnected in
       self?.changed(sensor, isConnected: isConnected)
@@ -488,6 +494,7 @@ final class WorkoutManager: NSObject {
     manager.onHeartRate = nil
     manager.onPower = nil
     manager.onFootPod = nil
+    manager.onCadence = nil
     manager.onConnection = nil
     manager.release("recording")
   }
@@ -497,7 +504,11 @@ final class WorkoutManager: NSObject {
       if missingSensors.remove(sensor.id) != nil { show(sensor, isConnected: true) }
       return
     }
-    if sensor.kind == .heartRate { metrics?.forgetStrap() } else { metrics?.forgetFootPod() }
+    switch sensor.kind {
+    case .heartRate: metrics?.forgetStrap()
+    case .footPod: metrics?.forgetFootPod()
+    case .bike: metrics?.forgetBikeSensor()
+    }
     // Back within 3 s, it was not worth a word
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
       guard let self, self.isRecording,

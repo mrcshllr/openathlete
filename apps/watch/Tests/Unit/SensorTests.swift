@@ -71,7 +71,7 @@ final class SensorTests: XCTestCase {
       engine.addHeartRate(120)
       if footPod {
         engine.addFootPod(pace: 3, distance: 3, cadence: 174)
-        if power { engine.addFootPodPower(274) }
+        if power { engine.addSensorPower(274) }
         engine.addStrapHeartRate(150)
       }
       engine.tick(
@@ -141,6 +141,82 @@ final class SensorTests: XCTestCase {
       run(engine, t...t, footPod: false)
     }
     XCTAssertEqual(engine.snapshot.distance, 600, accuracy: 10)
+  }
+
+  func testReadsCranks() {
+    // Power 250 W, then the turns
+    XCTAssertEqual(
+      SensorData.powerCranks(Data([0x20, 0, 250, 0, 0x0A, 0, 0x00, 0x04])),
+      CrankTurns(count: 10, time: 1024))
+    // Behind balance, torque and wheel
+    XCTAssertEqual(
+      SensorData.powerCranks(
+        Data([0x35, 0, 250, 0, 100, 1, 1, 9, 9, 9, 9, 9, 9, 0x0A, 0, 0x00, 0x04])),
+      CrankTurns(count: 10, time: 1024))
+    XCTAssertNil(SensorData.powerCranks(Data([0, 0, 250, 0])))
+    XCTAssertNil(SensorData.powerCranks(Data([0x20, 0, 250, 0, 0x0A])))
+    XCTAssertEqual(
+      SensorData.cadenceCranks(Data([0b10, 0x0A, 0, 0x00, 0x04])),
+      CrankTurns(count: 10, time: 1024))
+    XCTAssertEqual(
+      SensorData.cadenceCranks(Data([0b11, 9, 9, 9, 9, 9, 9, 0x0A, 0, 0x00, 0x04])),
+      CrankTurns(count: 10, time: 1024))
+    XCTAssertNil(SensorData.cadenceCranks(Data([0b01, 9, 9, 9, 9, 9, 9])))
+    XCTAssertNil(SensorData.cadenceCranks(Data()))
+  }
+
+  func testCadenceFromCrankTurns() {
+    var cadence = CrankCadence()
+    func read(_ count: Int, _ time: Int, _ second: Double) -> Double? {
+      cadence.read(CrankTurns(count: count, time: time), at: start.addingTimeInterval(second))
+    }
+    XCTAssertNil(read(65535, 65024, 0))
+    // Both counters start over
+    XCTAssertEqual(read(0, 256, 1) ?? 0, 80, accuracy: 0.01)
+    XCTAssertNil(read(0, 256, 2))
+    XCTAssertEqual(read(0, 256, 5), 0)
+    // The turn that ends the rest says nothing about the pace after it
+    XCTAssertNil(read(1, 20736, 21))
+    XCTAssertEqual(read(2, 21419, 22) ?? 0, 90, accuracy: 0.1)
+    // Nor does one after a silence longer than the sensor's clock
+    XCTAssertNil(read(120, 22000, 100))
+  }
+
+  func testBikeSensorComesBeforeTheWatch() {
+    let engine = MetricsEngine(sport: .roadBike, profile: nil)
+    func ride(_ seconds: ClosedRange<Int>, sensor: Bool) {
+      for t in seconds {
+        if sensor {
+          engine.addSensorPower(250)
+          engine.addSensorCyclingCadence(90)
+        }
+        engine.addPower(200)
+        engine.addCyclingCadence(70)
+        engine.setBuilderDistance(Double(t) * 8)
+        engine.tick(
+          now: start.addingTimeInterval(Double(t)), activeTime: Double(t), elapsedTime: Double(t),
+          isActive: true)
+      }
+    }
+    ride(1...60, sensor: true)
+    XCTAssertEqual(engine.snapshot.power, 250)
+    XCTAssertEqual(engine.snapshot.cadence, 90)
+    XCTAssertEqual(engine.snapshot.distance, 480, accuracy: 0.01)
+    engine.forgetBikeSensor()
+    engine.tick(
+      now: start.addingTimeInterval(61), activeTime: 61, elapsedTime: 61, isActive: true)
+    XCTAssertNil(engine.snapshot.cadence)
+    ride(62...70, sensor: false)
+    XCTAssertNil(engine.snapshot.power)
+    XCTAssertEqual(engine.snapshot.cadence, 70)
+  }
+
+  /// watchOS gives an app two connections
+  func testNoSportNeedsMoreSensorsThanCanConnect() {
+    for sport in Sport.allCases {
+      XCTAssertLessThanOrEqual(
+        SensorKind.allCases.filter { $0.serves(sport) }.count, SensorManager.maxConnections)
+    }
   }
 
   func testUnwantedValuesStayTheWatchs() {

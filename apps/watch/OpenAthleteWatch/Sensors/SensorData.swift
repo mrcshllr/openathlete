@@ -8,6 +8,13 @@ struct FootPodReading: Equatable {
   var cadence: Double
 }
 
+/// The turns of a bike's cranks as its sensor counts them: how many so far,
+/// and when the last one ended, in 1/1024 s. Both start over at 65536.
+struct CrankTurns: Equatable {
+  var count: Int
+  var time: Int
+}
+
 /// Reads the measurements of the Bluetooth standard's sensor services. The
 /// bytes come from another device: anything too short is no measurement.
 enum SensorData {
@@ -39,6 +46,33 @@ enum SensorData {
     return max(0, Double(Int16(truncatingIfNeeded: uint16(bytes, 2))))
   }
 
+  /// The crank turns some power meters send behind the power. The fields
+  /// before them are there or not, as the flags say.
+  static func powerCranks(_ data: Data) -> CrankTurns? {
+    let bytes = [UInt8](data)
+    guard bytes.count >= 4 else { return nil }
+    let flags = uint16(bytes, 0)
+    guard flags & 1 << 5 != 0 else { return nil }
+    var index = 4
+    if flags & 1 << 0 != 0 { index += 1 }  // Balance of both pedals
+    if flags & 1 << 2 != 0 { index += 2 }  // Torque
+    if flags & 1 << 4 != 0 { index += 6 }  // Turns of the wheel
+    return cranks(bytes, index)
+  }
+
+  /// CSC Measurement (0x2A5B) of a cadence sensor. Nil from one that only
+  /// counts the wheel.
+  static func cadenceCranks(_ data: Data) -> CrankTurns? {
+    let bytes = [UInt8](data)
+    guard let flags = bytes.first, flags & 0b10 != 0 else { return nil }
+    return cranks(bytes, flags & 0b01 != 0 ? 7 : 1)
+  }
+
+  private static func cranks(_ bytes: [UInt8], _ index: Int) -> CrankTurns? {
+    guard bytes.count >= index + 4 else { return nil }
+    return CrankTurns(count: uint16(bytes, index), time: uint16(bytes, index + 2))
+  }
+
   private static func uint16(_ bytes: [UInt8], _ index: Int) -> Int {
     Int(bytes[index]) | Int(bytes[index + 1]) << 8
   }
@@ -59,6 +93,39 @@ enum StepCadence {
   /// Steps of both feet a minute
   static func steps(_ cadence: Double, countsOneFoot: Bool?) -> Double? {
     countsOneFoot.map { $0 ? cadence * 2 : cadence }
+  }
+}
+
+/// Turns a minute from the counted turns of the cranks
+struct CrankCadence {
+  private var last: CrankTurns?
+  private var turnedAt = Date.distantPast
+  private var isStill = false
+  /// Slower than 20 turns a minute is no pedalling
+  private static let still: TimeInterval = 3
+
+  /// Nil while there is nothing new to say
+  mutating func read(_ turns: CrankTurns, at date: Date) -> Double? {
+    let waited = date.timeIntervalSince(turnedAt)
+    guard let last else {
+      self.last = turns
+      turnedAt = date
+      return nil
+    }
+    guard turns.count != last.count else {
+      if waited > Self.still { isStill = true }
+      return isStill ? 0 : nil
+    }
+    self.last = turns
+    turnedAt = date
+    // The first turn after a rest spans the rest. And the sensor's clock
+    // starts over every 64 s: after longer, the time between two is unknown.
+    let isFirst = isStill || waited > 30
+    isStill = false
+    let time = (turns.time - last.time) & 0xFFFF
+    guard !isFirst, time > 0 else { return nil }
+    let rpm = Double((turns.count - last.count) & 0xFFFF) * 60 * 1024 / Double(time)
+    return rpm <= 250 ? rpm : nil
   }
 }
 

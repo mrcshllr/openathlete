@@ -53,6 +53,27 @@ final class SensorPageTests: XCTestCase {
     keep("Sensoren 8 getrennt")
   }
 
+  func testBikeSensor() {
+    open(["-demoSensors", "-demoSensorsBike"])
+    tapSensors()
+    XCTAssertTrue(app.staticTexts["Radsensor"].waitForExistence(timeout: 10))
+    keep("Sensoren 9 alle drei")
+    app.staticTexts["Wattmesser"].tap()
+    XCTAssertTrue(app.switches["Kadenz"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.switches["Pace"].exists)
+    keep("Sensoren 10 Wattmesser")
+    app.terminate()
+
+    open(["-demoSensors", "-demoSensorsBike"])
+    let bike = app.staticTexts["Rennrad"]
+    for _ in 0..<10 where !bike.isHittable { app.swipeUp() }
+    bike.tap()
+    XCTAssertTrue(app.staticTexts["Wattmesser bereit"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.staticTexts["Stryd bereit"].exists)
+    XCTAssertTrue(app.buttons["Start"].exists)
+    keep("Sensoren 11 Rennrad")
+  }
+
   private func open(_ arguments: [String]) {
     app.launchArguments = arguments
     app.launch()

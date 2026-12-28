@@ -87,9 +87,10 @@ final class MetricsEngine: Codable {
   private var footPodSpeed: Double?
   private var footPodDistanceSpeed: Double?
   private var footPodCadence: Double?
-  /// Once a foot pod has measured the power, the watch's own no longer
+  /// Once a sensor has measured the power, the watch's own no longer
   /// counts: it is computed differently, and an average of both is neither
-  private(set) var hasFootPodPower = false
+  private(set) var hasSensorPower = false
+  private var bikeCadenceAge = TimeInterval.infinity
   /// Meters the foot pod counted, for Apple Health
   private(set) var footPodDistance: Double = 0
   /// The watch's distance up to which it is part of the total
@@ -172,7 +173,9 @@ final class MetricsEngine: Codable {
   private enum CodingKeys: String, CodingKey {
     case sport, profile, rollingWindow, autoLapMeters, snapshot
     case builderDistance, calorieSum, gpsDistance, countedLocation, distanceChangedAt
-    case hasFootPodPower, footPodDistance, countedByWatch
+    // The name it had first, for a recording an older version began
+    case hasSensorPower = "hasFootPodPower"
+    case footPodDistance, countedByWatch
     case totals, lapStart, lapStartTime
     case gradedWindow, gradedFourthHistory, powerWindow
     case nextTrend, terrainStep, nextTerrain
@@ -201,7 +204,7 @@ final class MetricsEngine: Codable {
   }
 
   func addPower(_ watts: Double) {
-    guard !hasFootPodPower else { return }
+    guard !hasSensorPower else { return }
     power = watts
     powerAge = 0
   }
@@ -212,8 +215,9 @@ final class MetricsEngine: Codable {
     strapAge = 0
   }
 
-  func addFootPodPower(_ watts: Double) {
-    hasFootPodPower = true
+  /// Of the foot pod or of the bike's power meter
+  func addSensorPower(_ watts: Double) {
+    hasSensorPower = true
     power = watts
     powerAge = 0
   }
@@ -230,16 +234,29 @@ final class MetricsEngine: Codable {
   func forgetStrap() { strapAge = .infinity }
   func forgetFootPod() {
     footPodAge = .infinity
-    if hasFootPodPower { power = nil }
+    if hasSensorPower { power = nil }
+  }
+  func forgetBikeSensor() {
+    if bikeCadenceSpeaks { cyclingCadence = nil }
+    bikeCadenceAge = .infinity
+    if hasSensorPower { power = nil }
   }
 
   var strapSpeaks: Bool { strapAge <= Self.sensorLost }
+  var bikeCadenceSpeaks: Bool { bikeCadenceAge <= Self.sensorLost }
   private var footPodSpeaks: Bool { footPodAge <= Self.sensorLost }
   var footPodCountsDistance: Bool { footPodSpeaks && footPodDistanceSpeed != nil }
 
   func addCyclingCadence(_ rpm: Double) {
+    guard !bikeCadenceSpeaks else { return }
     cyclingCadence = rpm
     cadenceAge = 0
+  }
+
+  func addSensorCyclingCadence(_ rpm: Double) {
+    cyclingCadence = rpm
+    cadenceAge = 0
+    bikeCadenceAge = 0
   }
 
   func setBuilderDistance(_ meters: Double) { builderDistance.update(meters) }
@@ -353,6 +370,7 @@ final class MetricsEngine: Codable {
     cadenceAge += passed
     strapAge += passed
     footPodAge += passed
+    bikeCadenceAge += passed
     if heartRateAge > Self.heartRateLost { heartRate = nil }
     if powerAge > Self.powerLost { power = nil }
     if cadenceAge > Self.powerLost { cyclingCadence = nil }
