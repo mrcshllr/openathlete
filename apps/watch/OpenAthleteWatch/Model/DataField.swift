@@ -119,8 +119,8 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .averageSpeed: return "Geschwindigkeit Ø"
     case .maxSpeed: return "Geschwindigkeit max"
     case .gradeAdjustedPace: return "NGP aktuell"
-    case .normalizedGradedPace: return "NGP Ø"
-    case .normalizedGradedPaceRolling: return "NGP Ø gleitend"
+    case .normalizedGradedPace: return "NGP Ø gesamt"
+    case .normalizedGradedPaceRolling: return "NGP Ø letzte Minuten"
     case .lastLapNormalizedGradedPace: return "Letzte Runde NGP Ø"
     case .heartRate: return "Puls"
     case .averageHeartRate: return "Puls Ø"
@@ -201,9 +201,9 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .speed: return "KM/H"
     case .averageSpeed: return "KM/H Ø"
     case .maxSpeed: return "KM/H MAX"
-    case .gradeAdjustedPace: return "NGP"
-    case .normalizedGradedPace: return "NGP Ø"
-    case .normalizedGradedPaceRolling: return "NGP Ø ~"
+    case .gradeAdjustedPace: return "NGP AKTUELL"
+    case .normalizedGradedPace: return "NGP Ø GESAMT"
+    case .normalizedGradedPaceRolling: return "NGP Ø LETZTE MIN"
     case .lastLapNormalizedGradedPace: return "LR-NGP Ø"
     case .heartRate: return "PULS"
     case .averageHeartRate: return "PULS Ø"
@@ -271,9 +271,28 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     }
   }
 
+  /// What the field shows, under its name in the picker, where the names
+  /// alone leave open which one to take
+  func explanation(ngpMinutes: Int) -> String? {
+    switch self {
+    case .gradeAdjustedPace:
+      return "So schnell wärst du jetzt gerade mit gleicher Anstrengung in der Ebene"
+    case .normalizedGradedPaceRolling:
+      return "Schnitt der letzten \(ngpMinutes) Minuten, was davor war, zählt nicht"
+    case .normalizedGradedPace:
+      return "Schnitt vom Start bis jetzt"
+    default: return nil
+    }
+  }
+
+  /// The name in the picker, with the rolling NGP's window
+  func title(ngpMinutes: Int) -> String {
+    self == .normalizedGradedPaceRolling ? "NGP Ø letzte \(ngpMinutes) min" : title
+  }
+
   /// The label on the watch face, with the rolling NGP's window
   func label(ngpMinutes: Int) -> String {
-    self == .normalizedGradedPaceRolling ? "NGP Ø \(ngpMinutes)′" : label
+    self == .normalizedGradedPaceRolling ? "NGP Ø \(ngpMinutes) MIN" : label
   }
 
   /// Whether the label already says the unit ("KM/H", "WATT Ø")

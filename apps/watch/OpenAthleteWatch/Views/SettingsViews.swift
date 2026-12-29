@@ -52,7 +52,7 @@ struct SportSettingsView: View {
         }
       }
 
-      Section("NGP Ø gleitend") {
+      Section {
         Picker(
           "Fenster",
           selection: Binding(
@@ -63,6 +63,12 @@ struct SportSettingsView: View {
             Text("\(minutes) min").tag(minutes)
           }
         }
+      } header: {
+        Text("NGP Ø letzte Minuten")
+      } footer: {
+        Text(
+          "So viele Minuten zählen für das Feld „NGP Ø \(settings.ngpMinutes) min“. "
+            + "3 reagiert schnell auf Anstiege, 10 ist ruhig und zeigt den Trend.")
       }
 
       Section("Runden") {
@@ -334,7 +340,12 @@ struct FieldPickerView: View {
             } label: {
               HStack {
                 if field.isGraphic { FieldPicture(field: field) }
-                Text(field == .normalizedGradedPaceRolling ? "NGP Ø \(ngpMinutes) min" : field.title)
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(field.title(ngpMinutes: ngpMinutes))
+                  if let explanation = field.explanation(ngpMinutes: ngpMinutes) {
+                    Text(explanation).font(.caption2).foregroundStyle(.secondary)
+                  }
+                }
                 Spacer()
                 if field == selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
               }
@@ -427,7 +438,27 @@ struct AccountView: View {
       if let error = account.lastError {
         Text(error).font(.footnote).foregroundStyle(.red)
       }
+      if let built = AppBuild.date {
+        Section("App auf der Uhr") {
+          LabeledContent("Stand") {
+            Text(built, format: .dateTime.day().month().hour().minute())
+          }
+        }
+      }
     }
     .navigationTitle("Konto")
   }
+}
+
+/// When the app on the watch was built, to tell an old one from a new one:
+/// the version stays the same from one transfer by Xcode to the next
+enum AppBuild {
+  static let date: Date? = {
+    // The newest file: a debug build keeps its code beside the executable
+    let files = try? FileManager.default.contentsOfDirectory(
+      at: Bundle.main.bundleURL, includingPropertiesForKeys: [.contentModificationDateKey])
+    return files?
+      .compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+      .max()
+  }()
 }

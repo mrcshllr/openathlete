@@ -24,7 +24,11 @@ import {
 } from '@openathlete/shared';
 
 import { WatchGraphic } from './watch-graphic';
-import { WATCH_CATEGORY_LABELS, watchFieldLabel } from './watch-labels';
+import {
+  WATCH_CATEGORY_LABELS,
+  watchFieldExplanation,
+  watchFieldLabel,
+} from './watch-labels';
 
 const fieldsOf = (category: WatchFieldCategory) =>
   (Object.keys(WATCH_FIELDS) as WatchField[]).filter((field) =>
@@ -83,7 +87,14 @@ export function WatchFieldDialog({
                             <WatchGraphic field={field} className="size-full" />
                           </span>
                         )}
-                        <span className="flex-1">{watchFieldLabel(field)}</span>
+                        <span className="flex-1">
+                          {watchFieldLabel(field)}
+                          {watchFieldExplanation(field) && (
+                            <span className="block text-xs text-muted-foreground">
+                              {watchFieldExplanation(field)}
+                            </span>
+                          )}
+                        </span>
                         {field === selected && <Check className="size-4" />}
                       </CommandItem>
                     ))}

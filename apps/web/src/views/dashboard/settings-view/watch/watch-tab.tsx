@@ -173,6 +173,7 @@ function SportSettings({
           <ChoiceRow
             id="watch-ngp-window"
             title={m.watch_ngp_window()}
+            description={m.watch_ngp_window_description()}
             value={settings.ngpWindow}
             choices={withCurrent<number>(WATCH_NGP_WINDOWS, settings.ngpWindow)}
             label={(minutes) => `${minutes} min`}
@@ -533,6 +534,7 @@ function LimitRow({
 function ChoiceRow<T extends string | number | null>({
   id,
   title,
+  description,
   value,
   choices,
   label,
@@ -540,13 +542,17 @@ function ChoiceRow<T extends string | number | null>({
 }: {
   id: string;
   title: string;
+  description?: string;
   value: T;
   choices: T[];
   label: (choice: T) => string;
   onChange: (choice: T) => void;
 }) {
   return (
-    <SettingsRow title={<Label htmlFor={id}>{title}</Label>}>
+    <SettingsRow
+      title={<Label htmlFor={id}>{title}</Label>}
+      description={description}
+    >
       <Select
         value={String(value)}
         onValueChange={(picked) => {

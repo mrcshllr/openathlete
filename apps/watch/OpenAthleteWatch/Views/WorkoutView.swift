@@ -546,7 +546,7 @@ struct SummaryView: View {
         if summary.sport.showsPace {
           row("Pace Ø", "\(Format.pace(summary.averageSpeed)) /km")
           if summary.sport.kind == .run {
-            row("NGP Ø", "\(Format.pace(summary.normalizedGradedSpeed)) /km")
+            row("NGP Ø gesamt", "\(Format.pace(summary.normalizedGradedSpeed)) /km")
           }
         } else {
           row("Geschw. Ø", "\(Format.speed(summary.averageSpeed)) km/h")

@@ -35,14 +35,17 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   kurz nach jeder Änderung; je Sportart gilt die letzte Änderung. Eine laufende Aufzeichnung
   behält ihre Einstellungen. Neue Felder gehören auch in `watch-settings.dto.ts`, ein Test
   vergleicht beide Listen.
-- **NGP:** ein Begriff mit verschiedenen Fenstern. Für die steigungsbereinigte Pace gibt
-  es NGP aktuell (live), gleitend über 3, 5 oder 10 Minuten (je Sportart
-  wählbar), je Runde, für die letzte Runde und über das ganze Training (NGP Ø). Gerechnet wird überall gleich: der
+- **NGP:** die Pace, die in der Ebene genauso anstrengend wäre. Es gibt sie mit verschiedenen
+  Zeitfenstern: „NGP aktuell“ ist der Wert von jetzt, „NGP Ø 5 min“ der Schnitt der letzten
+  3, 5 oder 10 Minuten (je Sportart wählbar), „NGP Ø gesamt“ der Schnitt seit dem Start, dazu
+  kommen die laufende und die letzte Runde. Gerechnet wird überall gleich: der
   Aufwand am Hang, dann 30 Sekunden geglättet und in der vierten Potenz gemittelt wie bei
   TrainingPeaks. Bergauf folgt der Aufwand der Laufleistung eines Stryd-Sensors am Schuh auf zwei
   hügeligen Läufen (Faktor 1,55 bei 10 %, 2,1 bei 20 %, 2,7 ab 30 %), bergab Stravas Kurve aus
   dem Puls von 6 Millionen Läufen (0,88 bei -10 %, 1 ab -20 %). Der Server rechnet mit
   derselben Kurve (`grade-adjusted-speed.ts`): beide nur zusammen ändern.
+- **Stand der App:** Unter „Konto“ steht ganz unten, wann die App auf der Uhr gebaut wurde.
+  So lässt sich prüfen, ob eine Änderung schon auf der Uhr ist.
 - **Pace, die nicht springt:** Pace, Geschwindigkeit und NGP kommen aus der
   Geschwindigkeit, die das GPS selbst misst, nicht aus der Distanz (Apple Health liefert
   sie in Schüben). Gezeigt wird das Mittel der letzten 10 Sekunden (Rad: 5), bei

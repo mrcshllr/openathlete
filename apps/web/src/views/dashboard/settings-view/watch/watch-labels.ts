@@ -60,7 +60,7 @@ const FIELDS: Record<WatchField, [label: () => string, sample?: string]> = {
   averageSpeed: [() => average(m.speed()), '26.1'],
   maxSpeed: [() => max(m.speed()), '48.9'],
   gradeAdjustedPace: [() => m.watch_field_ngp_now(), '4:55'],
-  normalizedGradedPace: [() => average('NGP'), '4:58'],
+  normalizedGradedPace: [() => m.watch_field_ngp_total(), '4:58'],
   heartRate: [() => m.watch_field_heart_rate(), '148'],
   averageHeartRate: [() => average(m.watch_field_heart_rate()), '144'],
   maxHeartRate: [() => max(m.watch_field_heart_rate()), '167'],
@@ -127,6 +127,22 @@ const FIELDS: Record<WatchField, [label: () => string, sample?: string]> = {
   endDescent: [() => end(m.watch_field_descent()), '905'],
   endTime: [() => end(m.watch_field_ete()), '1:52:10'],
   endArrival: [() => end(m.watch_field_eta()), '12:16'],
+};
+
+/** What a field shows, where the names alone leave open which one to take */
+export const watchFieldExplanation = (
+  field: WatchField,
+): string | undefined => {
+  switch (field) {
+    case 'gradeAdjustedPace':
+      return m.watch_field_ngp_now_help();
+    case 'normalizedGradedPaceRolling':
+      return m.watch_field_ngp_rolling_help();
+    case 'normalizedGradedPace':
+      return m.watch_field_ngp_total_help();
+    default:
+      return undefined;
+  }
 };
 
 /** A field only a newer watch knows is shown by its raw name */
