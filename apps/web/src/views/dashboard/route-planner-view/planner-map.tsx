@@ -1,7 +1,11 @@
-import { m } from '@/paraglide/messages';
-import { DivIcon, DomEvent, LatLngBounds } from 'leaflet';
+import {
+  DivIcon,
+  DomEvent,
+  LatLngBounds,
+  type Marker as LeafletMarker,
+} from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   MapContainer,
   Marker,
@@ -11,7 +15,8 @@ import {
   useMapEvents,
 } from 'react-leaflet';
 
-import { PlanPoint } from './plan';
+import { PlanPoint, waypointNumbers } from './plan';
+import { pointLabel } from './point-label';
 
 export type PlannerBase = 'topo' | 'streets';
 
@@ -101,6 +106,7 @@ export function PlannerMap({
     [],
   );
   const { url, attribution, maxNativeZoom } = BASES[base];
+  const numbers = waypointNumbers(points);
   return (
     <MapContainer
       {...opening}
@@ -152,6 +158,7 @@ export function PlannerMap({
           key={point.id}
           point={point}
           index={index}
+          number={numbers[index]}
           last={index === points.length - 1}
           selected={point.id === selected}
           onMove={onMove}
@@ -171,6 +178,7 @@ const HERE = new DivIcon({
 function PointMarker({
   point,
   index,
+  number,
   last,
   selected,
   onMove,
@@ -178,37 +186,50 @@ function PointMarker({
 }: {
   point: PlanPoint;
   index: number;
+  /** Of a waypoint */
+  number: number | null;
   last: boolean;
   selected: boolean;
   onMove: (id: string, to: [number, number]) => void;
   onSelect: (id: string) => void;
 }) {
-  const named = Boolean(point.name.trim());
   const icon = useMemo(() => {
-    const tone =
+    // The start and the end are discs, a waypoint is one with its number. A
+    // point that only leads the line is a small dot.
+    const look =
       index === 0
-        ? 'bg-emerald-600 text-white'
+        ? 'size-6 bg-emerald-600'
         : last
-          ? 'bg-neutral-900 text-white'
-          : named
-            ? 'bg-amber-400 text-black'
-            : 'bg-white text-black';
+          ? 'size-6 bg-neutral-900'
+          : number !== null
+            ? 'size-7 bg-amber-400 text-black'
+            : 'size-4 bg-white ring-1 ring-rose-600';
     return new DivIcon({
       className: '',
       // Large enough for a finger, the dot in its middle
       iconSize: [36, 36],
-      html: `<span class="flex size-9 items-center justify-center"><span class="flex size-6 items-center justify-center rounded-full border-2 text-[11px] font-semibold shadow-md ${tone} ${
+      html: `<span class="flex size-9 items-center justify-center"><span class="flex items-center justify-center rounded-full border-2 text-xs font-bold shadow-md ${look} ${
         selected ? 'border-blue-600 ring-2 ring-blue-600' : 'border-white'
-      }">${index + 1}</span></span>`,
+      }">${number ?? ''}</span></span>`,
     });
-  }, [index, last, named, selected]);
+  }, [index, last, number, selected]);
+  const marker = useRef<LeafletMarker>(null);
+  const title = pointLabel(point, index, last, number);
+  // react-leaflet takes the title only once, but a finish becomes a point in
+  // between, and a point a waypoint; a new icon takes it from the options
+  useEffect(() => {
+    if (!marker.current) return;
+    marker.current.options.title = title;
+    marker.current.getElement()?.setAttribute('title', title);
+  }, [title, icon]);
   return (
     <Marker
+      ref={marker}
       position={point.latlng}
       icon={icon}
       draggable
-      title={point.name.trim() || m.route_planner_point({ number: index + 1 })}
-      zIndexOffset={selected ? 1000 : 0}
+      title={title}
+      zIndexOffset={selected ? 1000 : number !== null ? 500 : 0}
       eventHandlers={{
         click: () => onSelect(point.id),
         dragend: ({ target }) => {

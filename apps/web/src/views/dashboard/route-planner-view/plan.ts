@@ -14,7 +14,12 @@ export interface PlanPoint {
   latlng: [number, number];
   /** Whether the way to it is drawn straight */
   straight: boolean;
-  /** A point with a name is a waypoint */
+  /**
+   * Whether the watch counts to it and starts laps there. Any other point
+   * only leads the line where the snapping would not.
+   */
+  waypoint: boolean;
+  /** Of a waypoint; empty while it goes by its number */
   name: string;
   lap: boolean;
 }
@@ -40,6 +45,7 @@ export const planPoint = (
     Math.round(latlng[1] * 1e6) / 1e6,
   ],
   straight: false,
+  waypoint: false,
   name: '',
   lap: true,
   ...more,
@@ -115,25 +121,47 @@ export function joinLegs(legs: RouteLegDto[]): {
   return { line, indexes };
 }
 
+/** How a waypoint without a name of its own is called */
+export type WaypointName = (number: number) => string;
+
+/**
+ * The number of each waypoint along the route, as the watch shows it, null
+ * for every other point. The start and the end have none: the watch knows
+ * them anyway.
+ */
+export function waypointNumbers(points: PlanPoint[]): (number | null)[] {
+  let number = 0;
+  return points.map(({ waypoint }, index) =>
+    waypoint && index > 0 && index < points.length - 1 ? ++number : null,
+  );
+}
+
 export function planToSave(
   { profile, points }: Plan,
   name: string,
   { line, indexes }: ReturnType<typeof joinLegs>,
+  waypointName: WaypointName,
 ): SavePlannedRouteDto {
+  const numbers = waypointNumbers(points);
   return {
     name,
     profile,
     line,
-    points: points.map((point, index) => ({
-      latlng: point.latlng,
-      straight: point.straight,
-      index: indexes[index],
-      // The watch knows the start and the end without a name
-      waypoint:
-        point.name.trim() && index > 0 && index < points.length - 1
-          ? { name: point.name.trim().slice(0, 60), lap: point.lap }
-          : null,
-    })),
+    points: points.map((point, index) => {
+      const number = numbers[index];
+      return {
+        latlng: point.latlng,
+        straight: point.straight,
+        index: indexes[index],
+        waypoint:
+          number === null
+            ? null
+            : {
+                name: (point.name.trim() || waypointName(number)).slice(0, 60),
+                lap: point.lap,
+              },
+      };
+    }),
   };
 }
 
@@ -145,22 +173,28 @@ const SAME_PLACE_M = 1;
  * set at; one that was added by its distance becomes a point on the line.
  * Null for an imported route: it has no points to move.
  */
-export function planOfRoute(route: RouteDto): Plan | null {
+export function planOfRoute(
+  route: RouteDto,
+  waypointName: WaypointName,
+): Plan | null {
   if (!route.plan) return null;
   const { profile, plan } = route;
   const points = plan.points.map((point) => ({
     distance: point.distance,
     point: planPoint(point.latlng, { straight: point.straight }),
   }));
-  for (const { name, lap, distance } of route.waypoints) {
+  for (const [index, waypoint] of route.waypoints.entries()) {
+    const { lap, distance } = waypoint;
+    // Called by its number: it takes another one when the order changes
+    const name = waypoint.name === waypointName(index + 1) ? '' : waypoint.name;
     const own = points.find(
-      (other, index) =>
-        index > 0 &&
-        !other.point.name &&
+      (other, position) =>
+        position > 0 &&
+        !other.point.waypoint &&
         Math.abs(other.distance - distance) < SAME_PLACE_M,
     );
     if (own) {
-      Object.assign(own.point, { name, lap });
+      Object.assign(own.point, { waypoint: true, name, lap });
       continue;
     }
     const next = points.findIndex((other) => other.distance > distance);
@@ -169,6 +203,7 @@ export function planOfRoute(route: RouteDto): Plan | null {
     points.splice(next, 0, {
       distance,
       point: planPoint(profile.latlng[sample], {
+        waypoint: true,
         name,
         lap,
         straight: points[next].point.straight,
@@ -194,9 +229,15 @@ interface Draft {
 export function readDraft(key: string): Plan | null {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT) ?? 'null') as Draft;
-    return draft?.key === key && Array.isArray(draft.plan?.points)
-      ? draft.plan
-      : null;
+    if (draft?.key !== key || !Array.isArray(draft.plan?.points)) return null;
+    return {
+      ...draft.plan,
+      // Drawn before waypoints were a kind of their own: a name made them
+      points: draft.plan.points.map((point) => ({
+        ...point,
+        waypoint: point.waypoint ?? Boolean(point.name.trim()),
+      })),
+    };
   } catch {
     return null;
   }

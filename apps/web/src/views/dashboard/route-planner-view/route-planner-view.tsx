@@ -49,11 +49,14 @@ import {
   planToSave,
   readDraft,
   splitLeg,
+  waypointNumbers,
   withoutPoint,
   writeDraft,
 } from './plan';
 import { DrawnLeg, PlannerBase, PlannerMap } from './planner-map';
 import { PlannerPanel } from './planner-panel';
+import { PointBar } from './point-bar';
+import { pointLabel, waypointName } from './point-label';
 import { usePlan } from './use-plan';
 
 const serverMessage = (error: unknown): string | undefined =>
@@ -95,7 +98,7 @@ export function RoutePlannerView() {
   const initial = useMemo(
     () =>
       readDraft(draftKey) ??
-      (route.data ? planOfRoute(route.data) : EMPTY_PLAN),
+      (route.data ? planOfRoute(route.data, waypointName) : EMPTY_PLAN),
     // Read once for a route: saving changes both, and the page is left then
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [routeId, route.isPending],
@@ -195,13 +198,29 @@ function Planner({
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
     );
 
+  const setWaypoint = (id: string, waypoint: boolean) =>
+    draw({ points: change(id, { waypoint }) });
+  const remove = (id: string) => {
+    draw({ points: withoutPoint(points, id) });
+    setSelected(null);
+  };
+  const numbers = waypointNumbers(points);
+  const label = (index: number) =>
+    pointLabel(
+      points[index],
+      index,
+      index === points.length - 1,
+      numbers[index],
+    );
+  const chosen = points.findIndex(({ id }) => id === selected);
+
   const submit = () => {
     if (joined.line.length > MAX_ROUTE_LINE_POINTS) {
       toast.error(m.route_planner_too_long());
       return;
     }
     const name = plan.name.trim() || m.route_planner_new_name();
-    const body = planToSave(plan, name, joined);
+    const body = planToSave(plan, name, joined, waypointName);
     if (
       body.points.filter(({ waypoint }) => waypoint).length >
       MAX_COURSE_WAYPOINTS
@@ -249,7 +268,11 @@ function Planner({
             here={here}
             onAdd={add}
             onSplit={(leg, at) => {
-              if (!full) draw({ points: splitLeg(points, leg, at) });
+              if (full) return;
+              const next = splitLeg(points, leg, at);
+              draw({ points: next });
+              // Often set for a waypoint there: offered at once
+              setSelected(next[leg + 1].id);
             }}
             onMove={(id, to) =>
               draw({ points: change(id, { latlng: planPoint(to).latlng }) })
@@ -303,25 +326,36 @@ function Planner({
               onClick={() => setClearing(true)}
             />
           </div>
-          {failed !== -1 && (
-            <p
-              role="alert"
-              className="absolute inset-x-3 bottom-8 z-10 rounded-md border bg-background/95 p-3 text-sm shadow-md"
-            >
-              {m.route_planner_leg_failed({
-                from: failed + 1,
-                to: failed + 2,
-              })}{' '}
-              {legProblem(legs[failed].error)}{' '}
-              <button
-                type="button"
-                className="font-medium underline"
-                onClick={() => void legs[failed].refetch()}
+          <div className="pointer-events-none absolute inset-x-3 bottom-8 z-10 flex flex-col items-center gap-2 *:pointer-events-auto">
+            {failed !== -1 && (
+              <p
+                role="alert"
+                className="w-full rounded-md border bg-background/95 p-3 text-sm shadow-md"
               >
-                {m.route_planner_retry()}
-              </button>
-            </p>
-          )}
+                {m.route_planner_leg_failed({
+                  from: label(failed),
+                  to: label(failed + 1),
+                })}{' '}
+                {legProblem(legs[failed].error)}{' '}
+                <button
+                  type="button"
+                  className="font-medium underline"
+                  onClick={() => void legs[failed].refetch()}
+                >
+                  {m.route_planner_retry()}
+                </button>
+              </p>
+            )}
+            {chosen !== -1 && (
+              <PointBar
+                label={label(chosen)}
+                waypoint={chosen === 0 ? null : points[chosen].waypoint}
+                onWaypoint={(next) => setWaypoint(points[chosen].id, next)}
+                onRemove={() => remove(points[chosen].id)}
+                onClose={() => setSelected(null)}
+              />
+            )}
+          </div>
         </div>
         <div className="flex min-h-0 flex-[9] flex-col border-t md:w-88 md:flex-none md:border-t-0 md:border-l">
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -334,10 +368,11 @@ function Planner({
               onWrite={write}
               onProfile={(profile) => draw({ profile })}
               onPoint={(id, next) => write({ points: change(id, next) })}
+              onWaypoint={setWaypoint}
               onStraight={(id, next) =>
                 draw({ points: change(id, { straight: next }) })
               }
-              onRemove={(id) => draw({ points: withoutPoint(points, id) })}
+              onRemove={remove}
             />
           </div>
           <div className="border-t p-3 pb-[max(0.75rem,var(--safe-bottom,0px))]">

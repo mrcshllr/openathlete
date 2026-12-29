@@ -55,7 +55,9 @@ test('a route is drawn, saved with a waypoint and drawn anew', async ({
   await expect(points).toHaveCount(3);
 
   // The point in the middle becomes a waypoint without a lap
-  await points.nth(1).getByRole('button').first().click();
+  await page.getByTitle('Planning point 2').click();
+  await page.getByRole('button', { name: 'Make it a waypoint' }).click();
+  await expect(points.nth(1)).toContainText('Waypoint 1');
   await points.nth(1).getByRole('textbox').fill('Hut');
   await points.nth(1).getByRole('switch', { name: 'New lap here' }).click();
   await page.locator('#route-plan-name').fill('Over the ridge');
@@ -87,6 +89,15 @@ test('a route is drawn, saved with a waypoint and drawn anew', async ({
   expect(second.routeId).toBe(first.routeId);
   expect(second.distance / first.distance).toBeCloseTo(2, 1);
   expect(second.waypoints).toMatchObject([{ name: 'Hut', lap: false }]);
+
+  // Back to a planning point: the line stays, the watch has no waypoint
+  await page.getByRole('link', { name: 'Change the line' }).click();
+  await page.getByTitle('Hut').click();
+  await page.getByRole('button', { name: 'Make it a planning point' }).click();
+  await save.click();
+  await expect(page.locator('#route-name')).toHaveValue('Over the ridge');
+  await expect.poll(async () => (await saved()).waypoints).toEqual([]);
+  expect((await saved()).distance).toBeCloseTo(second.distance, 0);
 });
 
 test('the planner says where it has no path data', async ({
