@@ -83,6 +83,14 @@ final class MetricsEngineTests: XCTestCase {
     }
   }
 
+  func testAverageNGPIsNotWeighted() {
+    // Half slow, half fast on the flat: weighted to the 4th power 3.4
+    let run = record(seconds: 1200) { $0 <= 600 ? 2 : 4 }
+    XCTAssertEqual(run.last?.normalizedGradedSpeed ?? 0, 3, accuracy: 0.1)
+    XCTAssertEqual(run.last?.rollingNormalizedGradedSpeed ?? 0, 4, accuracy: 0.1)
+    XCTAssertEqual(run.last?.lap.normalizedGradedSpeed ?? 0, 3, accuracy: 0.1)
+  }
+
   func testDescentIsNotShownAsAWalk() {
     // 4:10 /km at -12 %: Minetti's curve made 7:40 of it
     let run = record(seconds: 300, grade: -0.12) { _ in 4 }.dropFirst(60)

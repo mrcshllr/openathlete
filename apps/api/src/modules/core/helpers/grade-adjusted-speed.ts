@@ -5,7 +5,9 @@ const MAX_GRADE = 0.3;
  * Effort on a slope against the flat at the same speed, every 5% from -30% to
  * 30%.
  *
- * Uphill: the running power per speed of a Stryd foot pod on two hilly runs.
+ * Uphill: what makes the average NGP of five runs, from flat to steep, that of
+ * a Suunto worn on them, within 5 s/km. The running power of a foot pod, used
+ * before, rated a 20% climb a fifth higher.
  *
  * Downhill: Strava's curve, drawn from the heart rates of 6 million runs, 0.88
  * at -9% and 1 at -18%, and no more beyond, where it has little data. The
@@ -18,7 +20,7 @@ const MAX_GRADE = 0.3;
  * both together.
  */
 const EFFORT_FACTORS = [
-  1, 1, 1, 0.96, 0.88, 0.92, 1, 1.2, 1.55, 1.8, 2.1, 2.4, 2.7,
+  1, 1, 1, 0.96, 0.88, 0.92, 1, 1.19, 1.39, 1.58, 1.77, 1.96, 2.16,
 ];
 const FACTOR_STEP = 0.05;
 

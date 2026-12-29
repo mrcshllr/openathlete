@@ -272,8 +272,8 @@ describe('duration records', () => {
 });
 
 describe('grade-adjusted pace records', () => {
-  // 30 minutes north at 3 m/s, the first 10 up a 10% slope: worth 1.55
-  // times the speed on the flat (effortFactor), so 4.65 m/s
+  // 30 minutes north at 3 m/s, the first 10 up a 10% slope: worth 1.39
+  // times the speed on the flat (effortFactor), so 4.17 m/s
   const time = Array.from({ length: 1801 }, (_, i) => i);
   const latlng = time.map(
     (t) => [45 + (t * 3) / 111_195, 6] as [number, number],
@@ -289,14 +289,14 @@ describe('grade-adjusted pace records', () => {
   test('times the distances of critical speed as if run on the flat', () => {
     const records = gapTimes({});
     expect([...records.keys()]).toEqual([400, 800, 5000]);
-    // 400 m of ground on the climb: 133 s, worth 86 s on the flat
-    expect(records.get(400)?.value).toBeGreaterThan(85.5);
-    expect(records.get(400)?.value).toBeLessThan(87.5);
-    expect(records.get(800)?.value).toBeGreaterThan(171);
-    expect(records.get(800)?.value).toBeLessThan(175);
+    // 400 m of ground on the climb: 133 s, worth 96 s on the flat
+    expect(records.get(400)?.value).toBeGreaterThan(95.5);
+    expect(records.get(400)?.value).toBeLessThan(97.5);
+    expect(records.get(800)?.value).toBeGreaterThan(191);
+    expect(records.get(800)?.value).toBeLessThan(195);
     // 1800 m of climb, then 3200 m of flat at 3 m/s
-    expect(records.get(5000)?.value).toBeGreaterThan(1445);
-    expect(records.get(5000)?.value).toBeLessThan(1465);
+    expect(records.get(5000)?.value).toBeGreaterThan(1490);
+    expect(records.get(5000)?.value).toBeLessThan(1510);
     // Where it happened is read in real time: on the climb
     expect(records.get(400)?.endDuration).toBeLessThanOrEqual(620);
   });

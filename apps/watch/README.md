@@ -39,9 +39,9 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   Zeitfenstern: „NGP aktuell“ ist der Wert von jetzt, „NGP Ø 5 min“ der Schnitt der letzten
   3, 5 oder 10 Minuten (je Sportart wählbar), „NGP Ø gesamt“ der Schnitt seit dem Start, dazu
   kommen die laufende und die letzte Runde. Gerechnet wird überall gleich: der
-  Aufwand am Hang, dann 30 Sekunden geglättet und in der vierten Potenz gemittelt wie bei
-  TrainingPeaks. Bergauf folgt der Aufwand der Laufleistung eines Stryd-Sensors am Schuh auf zwei
-  hügeligen Läufen (Faktor 1,55 bei 10 %, 2,1 bei 20 %, 2,7 ab 30 %), bergab Stravas Kurve aus
+  Aufwand am Hang, einfach gemittelt wie bei der Suunto. Bergauf ist der Aufwand so gewählt, dass
+  der Schnitt von fünf Läufen dem einer mitgetragenen Suunto gleicht, auf 5 s/km genau
+  (Faktor 1,39 bei 10 %, 1,77 bei 20 %, 2,16 ab 30 %), bergab Stravas Kurve aus
   dem Puls von 6 Millionen Läufen (0,88 bei -10 %, 1 ab -20 %). Der Server rechnet mit
   derselben Kurve (`grade-adjusted-speed.ts`): beide nur zusammen ändern.
 - **Stand der App:** Unter „Konto“ steht ganz unten, wann die App auf der Uhr gebaut wurde.

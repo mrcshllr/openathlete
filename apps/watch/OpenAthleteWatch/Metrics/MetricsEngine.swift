@@ -133,8 +133,7 @@ final class MetricsEngine: Codable {
     var powerCount: Double = 0
     var cadenceSum: Double = 0
     var cadenceCount: Double = 0
-    /// Sums of the 30 s rolling graded speed to the 4th power, and their count
-    var gradedFourth: Double = 0
+    var gradedSum: Double = 0
     var gradedCount: Double = 0
     var powerFourth: Double = 0
     var powerFourthCount: Double = 0
@@ -144,10 +143,9 @@ final class MetricsEngine: Codable {
     var climbed: Double = 0
   }
 
-  // Rolling windows of 30 s for NGP and NP
-  private var gradedWindow: [Double] = []
-  /// The 30 s means to the 4th power, one a second, for the rolling NGP
-  private var gradedFourthHistory: [Double] = []
+  /// The graded speed of every second in the window of the rolling NGP
+  private var gradedHistory: [Double] = []
+  // Rolling window of 30 s for NP
   private var powerWindow: [Double] = []
 
   // Graphic fields: their history, kept small however long the recording
@@ -177,7 +175,7 @@ final class MetricsEngine: Codable {
     case hasSensorPower = "hasFootPodPower"
     case footPodDistance, countedByWatch
     case totals, lapStart, lapStartTime
-    case gradedWindow, gradedFourthHistory, powerWindow
+    case gradedHistory, powerWindow
     case nextTrend, terrainStep, nextTerrain
     case climb, climbsOnBarometer
   }
@@ -396,15 +394,13 @@ final class MetricsEngine: Codable {
       totals.cadenceCount += dt
     }
     if let graded = gradedSpeed() {
-      push(&gradedWindow, graded)
-      if gradedWindow.count == 30 {
-        let mean = gradedWindow.reduce(0, +) / 30
-        totals.gradedFourth += pow(mean, 4) * dt
-        totals.gradedCount += dt
-        gradedFourthHistory.append(pow(mean, 4))
-        if gradedFourthHistory.count > rollingWindow {
-          gradedFourthHistory.removeFirst(gradedFourthHistory.count - rollingWindow)
-        }
+      // A plain average, as the Suunto's: weighted to the 4th power like NP,
+      // no curve gave its NGP on both flat and steep runs
+      totals.gradedSum += graded * dt
+      totals.gradedCount += dt
+      gradedHistory.append(graded)
+      if gradedHistory.count > rollingWindow {
+        gradedHistory.removeFirst(gradedHistory.count - rollingWindow)
       }
     }
     if let height = barometer ?? altitude {
@@ -543,15 +539,15 @@ final class MetricsEngine: Codable {
   }
 
   /// Effort on a slope against the flat at the same speed, every 5 % from
-  /// -30 % to 30 %. Uphill it is the running power per speed of a Stryd foot
-  /// pod on two hilly runs, downhill Strava's curve, drawn from the heart
+  /// -30 % to 30 %. Uphill it is what makes the average of five runs that of
+  /// a Suunto worn alongside, downhill Strava's curve, drawn from the heart
   /// rates of 6 million runs: 0.88 at -9 %, 1 at -18 %, and no more beyond,
   /// where it has little data. The oxygen a descent takes is less, but tells
   /// nothing of braking and of footing, and an NGP by it read as a walk. The
   /// server has the same figures (`grade-adjusted-speed.ts`): change both
   /// together.
   private static let effortFactors = [
-    1, 1, 1, 0.96, 0.88, 0.92, 1, 1.2, 1.55, 1.8, 2.1, 2.4, 2.7,
+    1, 1, 1, 0.96, 0.88, 0.92, 1, 1.19, 1.39, 1.58, 1.77, 1.96, 2.16,
   ]
 
   /// How much more effort a slope takes than the flat at the same speed.
@@ -648,13 +644,12 @@ final class MetricsEngine: Codable {
     if let speed { m.maxSpeed = max(m.maxSpeed ?? 0, speed) }
     m.averageSpeed = totals.distanceTime > 10 ? totals.distance / totals.distanceTime : nil
     m.gradeAdjustedSpeed = gradedPaceShown.map { 1000 / $0 } ?? gradeAdjustedSpeed()
-    m.normalizedGradedSpeed =
-      totals.gradedCount > 0 ? pow(totals.gradedFourth / totals.gradedCount, 0.25) : nil
+    m.normalizedGradedSpeed = average(totals.gradedSum, totals.gradedCount)
     // The same calculation over the last minutes only; shown once a third
     // of the window is there
     m.rollingNormalizedGradedSpeed =
-      gradedFourthHistory.count >= rollingWindow / 3
-      ? pow(gradedFourthHistory.reduce(0, +) / Double(gradedFourthHistory.count), 0.25) : nil
+      gradedHistory.count >= rollingWindow / 3
+      ? gradedHistory.reduce(0, +) / Double(gradedHistory.count) : nil
 
     m.heartRate = heartRate
     m.averageHeartRate = average(totals.heartRateSum, totals.heartRateCount)
@@ -701,7 +696,6 @@ final class MetricsEngine: Codable {
     let ascent = totals.ascent - lapStart.ascent
     let climbing = totals.climbingTime - lapStart.climbingTime
     let climbed = totals.climbed - lapStart.climbed
-    let gradedCount = totals.gradedCount - lapStart.gradedCount
     return LapMetrics(
       startActiveTime: lapStartTime,
       time: time,
@@ -714,8 +708,8 @@ final class MetricsEngine: Codable {
         totals.heartRateCount - lapStart.heartRateCount),
       averagePower: average(
         totals.powerSum - lapStart.powerSum, totals.powerCount - lapStart.powerCount),
-      normalizedGradedSpeed: gradedCount > 0
-        ? pow((totals.gradedFourth - lapStart.gradedFourth) / gradedCount, 0.25) : nil,
+      normalizedGradedSpeed: average(
+        totals.gradedSum - lapStart.gradedSum, totals.gradedCount - lapStart.gradedCount),
       averageAscentSpeed: climbing > 15 ? climbed / climbing * 3600 : nil)
   }
 

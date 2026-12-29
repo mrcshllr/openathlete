@@ -359,7 +359,7 @@
   "metric_ac_ratio_what": "Votre charge des derniers jours (ATL) divisée par la charge à laquelle vous êtes habitué (CTL). Autour de 1, vous vous entraînez comme d'habitude ; nettement au-dessus, vous montez en charge plus vite que d'habitude.",
   "metric_ac_ratio_limits": "Les études ne s'accordent pas sur la capacité du ratio à prédire les blessures, et un quotient de deux valeurs liées peut induire en erreur : il reformule votre forme (TSB) sous forme de ratio. Il n'existe pas de seuils validés : lisez le chiffre par rapport à vos valeurs habituelles. Il est masqué pendant vos six premières semaines, le temps que votre forme physique se construise.",
   "metric_gap_what": "L'allure sur le plat qui demande le même effort que votre allure dans cette pente.",
-  "metric_gap_limits": "En montée d'après la puissance de course du capteur de foulée (Stryd) d'un seul coureur, en descente d'après la fréquence cardiaque des coureurs de Strava : elle ignore la technicité du terrain et peut différer d'un coureur à l'autre.",
+  "metric_gap_limits": "En montée, elle correspond à la NGP donnée par la Suunto d'un seul coureur sur cinq sorties, en descente à la fréquence cardiaque des coureurs de Strava : elle ignore la technicité du terrain et peut différer d'un coureur à l'autre.",
   "calendar_of_athlete": "Calendrier de {firstName} {lastName} de {month}",
   "all_sports": "Tous les sports",
   "all_sports_except": "Tous les sports sauf {sports}",

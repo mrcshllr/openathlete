@@ -361,7 +361,7 @@
   "metric_ac_ratio_what": "Twoje obciążenie z ostatnich dni (ATL) podzielone przez obciążenie, do którego jesteś przyzwyczajony (CTL). Około 1 oznacza trening jak zwykle; wyraźnie powyżej 1 zwiększasz obciążenie szybciej niż zwykle.",
   "metric_ac_ratio_limits": "Badania nie są zgodne, czy ten stosunek przewiduje kontuzje, a iloraz dwóch powiązanych wartości może wprowadzać w błąd: przedstawia twoją formę (TSB) jako stosunek. Nie ma zwalidowanych przedziałów, więc odczytuj liczbę na tle swoich zwykłych wartości. W pierwszych sześciu tygodniach jest ukryty, gdy twoja sprawność dopiero się buduje.",
   "metric_gap_what": "Tempo na płaskim terenie, które wymaga takiego samego wysiłku jak Twoje tempo na tym nachyleniu.",
-  "metric_gap_limits": "Pod górę według mocy biegu jednego biegacza, zmierzonej czujnikiem na bucie (Stryd), w dół według tętna biegaczy Stravy: nie uwzględnia technicznego terenu i może się różnić u innych biegaczy.",
+  "metric_gap_limits": "Pod górę odpowiada NGP, które zegarek Suunto jednego biegacza podał w pięciu biegach, w dół tętnu biegaczy Stravy: nie uwzględnia technicznego terenu i może się różnić u innych biegaczy.",
   "calendar_of_athlete": "Kalendarz: {firstName} {lastName}, {month}",
   "all_sports": "Wszystkie sporty",
   "all_sports_except": "Wszystkie sporty oprócz: {sports}",

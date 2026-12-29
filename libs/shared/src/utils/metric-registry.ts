@@ -374,7 +374,7 @@ export const METRIC_REGISTRY = {
   gap: {
     verdict: 'estimate',
     formula:
-      'v × f(slope): f = 1 from -30% to -20%, 0.96 at -15%, 0.88 at -10%, 0.92 at -5%, 1 on the flat, 1.2 at 5%, 1.55 at 10%, 1.8 at 15%, 2.1 at 20%, 2.4 at 25%, 2.7 at 30%',
+      'v × f(slope): f = 1 from -30% to -20%, 0.96 at -15%, 0.88 at -10%, 0.92 at -5%, 1 on the flat, 1.19 at 5%, 1.39 at 10%, 1.58 at 15%, 1.77 at 20%, 1.96 at 25%, 2.16 at 30%',
     sources: [
       {
         label: 'Strava, An improved GAP model (downhill)',

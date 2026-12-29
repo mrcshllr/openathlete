@@ -6,7 +6,7 @@ describe('gradeAdjustedSpeed', () => {
   });
 
   it('is faster than the speed uphill, slower on a gentle descent', () => {
-    expect(gradeAdjustedSpeed(3, 0.1)).toBeCloseTo(4.65, 5);
+    expect(gradeAdjustedSpeed(3, 0.1)).toBeCloseTo(4.17, 5);
     expect(gradeAdjustedSpeed(3, -0.1)).toBeLessThan(3);
   });
 
@@ -21,11 +21,11 @@ describe('gradeAdjustedSpeed', () => {
     expect(gradeAdjustedSpeed(3, -0.25)).toBeCloseTo(3, 5);
   });
 
-  it('gives a steep climb the effort of the running power', () => {
-    // 13:38 /km at 24%: 4:46 with Minetti's curve, about 6:00 by the power
+  it('rates a steep climb as the Suunto does', () => {
+    // 13:38 /km at 24%: 4:46 with Minetti's curve, about 7:05 to the Suunto
     const pace = 1000 / gradeAdjustedSpeed(1000 / 818, 0.24);
-    expect(pace).toBeGreaterThan(335);
-    expect(pace).toBeLessThan(365);
+    expect(pace).toBeGreaterThan(415);
+    expect(pace).toBeLessThan(440);
   });
 
   it('changes smoothly from one slope to the next', () => {
