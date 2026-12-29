@@ -7,6 +7,18 @@ struct RootView: View {
   @Environment(Account.self) private var account
   @Environment(SettingsStore.self) private var settings
   @Environment(\.scenePhase) private var scenePhase
+  @State private var lastSync = Date.distantPast
+
+  /// Not during a recording, where each raise of the wrist opens the app and
+  /// the radio is what empties the battery; and not twice within a minute
+  private func sync() {
+    guard !workout.isRecording, !workout.isRecovering,
+      Date().timeIntervalSince(lastSync) >= 60
+    else { return }
+    lastSync = Date()
+    Task { await account.syncSettings() }
+    Task { await RouteStore.shared.refresh() }
+  }
 
   var body: some View {
     Group {
@@ -35,10 +47,11 @@ struct RootView: View {
     }
     // Each time the app opens, for what changed in the OpenAthlete app
     .onChange(of: scenePhase, initial: true) { _, phase in
-      if phase == .active {
-        Task { await account.syncSettings() }
-        Task { await RouteStore.shared.refresh() }
-      }
+      if phase == .active { sync() }
+    }
+    // What changed in the OpenAthlete app during the recording
+    .onChange(of: workout.isRecording) { _, isRecording in
+      if !isRecording, scenePhase == .active { sync() }
     }
     // After a change on the watch, once the fingers rest
     .task(id: settings.revision) {

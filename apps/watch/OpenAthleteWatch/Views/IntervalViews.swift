@@ -7,18 +7,20 @@ import SwiftUI
 struct IntervalPageView: View {
   let onShowSteps: () -> Void
   @Environment(WorkoutManager.self) private var workout
+  @Environment(\.isPageShown) private var isShown
 
   var body: some View {
+    let values = workout.pageValues(shown: isShown)
     GeometryReader { geometry in
       Group {
-        if let status = workout.interval {
+        if let status = values.interval {
           if status.finished {
             finished
           } else if status.step.isRecovery {
-            RecoveryView(status: status, snapshot: workout.snapshot)
+            RecoveryView(status: status, snapshot: values.snapshot)
           } else {
             StepView(
-              status: status, snapshot: workout.snapshot, settings: workout.settings)
+              status: status, snapshot: values.snapshot, settings: workout.settings)
           }
         }
       }

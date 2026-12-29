@@ -102,6 +102,13 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   Training → App: OpenAthlete* und die Sportart wählen. Der erste Druck startet, jeder weitere ist
   die Rundentaste; bei einer geplanten Einheit führt er zum nächsten Schritt. Ist gerade eine
   Startseite offen, etwa die einer geplanten Einheit, startet der Druck genau diese.
+- **Akku:** Während der Aufzeichnung gleicht die Uhr nichts mit dem Server ab, das holt sie danach
+  nach. Nur die Seite, die du siehst, folgt den Werten im Sekundentakt; die anderen werden alle
+  10 Sekunden gezeichnet. Bei gesenktem Handgelenk (gedimmtes Display) ändern sich die Werte alle
+  5 Sekunden, bei einer neuen Runde oder einem neuen Schritt sofort, und die Karte zeigt nur Spur
+  und Route auf Schwarz. Je Sportart gibt es unter „Akku“ den GPS-Sparmodus: Die Position wird mit
+  weniger Aufwand bestimmt, Spur und Pace sind dann weniger genau. Er gilt nur auf der Uhr, wie
+  „Karte über Mobilfunk laden“; wie viel er bringt, ist nicht gemessen.
 - **Sensorausfall:** Kommt 30 Sekunden kein Puls oder 15 Sekunden keine Leistung, zeigt das
   Feld nichts mehr an, statt den letzten Wert stehen zu lassen.
 
@@ -171,7 +178,9 @@ Richtungen, der Pfeil führt zur eigenen Position zurück. Deshalb blättert ein
 Haken schließt sie wieder. Apples Karte nimmt auf der Uhr keine
 fremden Kacheln an, deshalb zeichnet die App die Kacheln selbst.
 
-Geladen wird nur, was die Karte gerade zeigt, über WLAN, iPhone oder Mobilfunk. Jede
+Geladen wird nur, was die Karte gerade zeigt, über WLAN, iPhone oder Mobilfunk. Während einer
+Aufzeichnung kommt über Mobilfunk nur etwas, wenn „Karte über Mobilfunk laden“ für die Sportart an
+ist („Anzeige“), und alte Kacheln werden erst danach erneuert. Jede
 Kachel bleibt im Cache der App (höchstens 150 MB, die ältesten gehen zuerst) und wird
 nach 30 Tagen bei Netz erneuert. Ohne Netz erscheint, was schon einmal angezeigt wurde.
 Fehlen Kacheln, steht auf der Karte der Grund („kein Netz“ oder der Fehler des Servers).

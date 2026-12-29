@@ -37,6 +37,8 @@ final class WorkoutManager: NSObject {
   private(set) var sport: Sport = .running
   private(set) var snapshot = MetricsSnapshot()
   private(set) var interval: IntervalStatus?
+  /// Counts up every 10 s, for the pages that are not shown (see `pageValues`)
+  private(set) var restingTurn = 0
   /// The map's line, already projected (WebMercator)
   private(set) var route: [CGPoint] = []
   /// Where the map is centred: also from a fix too coarse for the route
@@ -94,6 +96,14 @@ final class WorkoutManager: NSObject {
   @ObservationIgnored private var laps: [DateInterval] = []
   @ObservationIgnored private var isRestored = false
   @ObservationIgnored private var ticksUntilSave = 0
+  /// The wrist is down and the display dimmed
+  @ObservationIgnored private var isDimmed = false
+  @ObservationIgnored private var ticksUntilShown = 0
+  @ObservationIgnored private var ticksUntilRested = 0
+  /// The step as of this second; `interval` can be up to 5 s behind it
+  @ObservationIgnored private var currentInterval: IntervalStatus?
+  private static let dimmedSeconds = 5
+  private static let restingSeconds = 10
   @ObservationIgnored private var recovery: Task<Void, Never>?
   @ObservationIgnored var prepared: Prepared?
 
@@ -208,6 +218,7 @@ final class WorkoutManager: NSObject {
     lastPosition = nil
     summary = nil
     interval = nil
+    currentInterval = nil
     snapshot = MetricsSnapshot()
     discarding = false
     outOfRangeSince = nil
@@ -331,6 +342,7 @@ final class WorkoutManager: NSObject {
     stepSummary = nil
     outOfRangeSince = nil
     interval = runner?.status(activeTime: activeTime(at: Date()), metrics: metrics)
+    currentInterval = interval
     play(.notification)
   }
 
@@ -419,9 +431,13 @@ final class WorkoutManager: NSObject {
   private func startSensors() {
     connectSensors()
     locationManager.activityType = sport.kind == .bike ? .otherNavigation : .fitness
-    locationManager.desiredAccuracy = kCLLocationAccuracyBest
+    // Still a position each second, which pace and speed need: the system
+    // may only find it with less effort
+    locationManager.desiredAccuracy =
+      settings.hasEnduranceGps ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyBest
     locationManager.distanceFilter = kCLDistanceFilterNone
     locationManager.startUpdatingLocation()
+    TileStore.shared.spare(mobileData: !settings.loadsMapOnMobileData)
 
     let hasBarometer = CMAltimeter.isRelativeAltitudeAvailable()
     absoluteAltitude = CMAltimeter.isAbsoluteAltitudeAvailable()
@@ -532,6 +548,7 @@ final class WorkoutManager: NSObject {
 
   private func stopSensors() {
     disconnectSensors()
+    TileStore.shared.spareNothing()
     locationManager.stopUpdatingLocation()
     altimeter.stopAbsoluteAltitudeUpdates()
     altimeter.stopRelativeAltitudeUpdates()
@@ -634,11 +651,78 @@ final class WorkoutManager: NSObject {
       }
       checkAlarms(metrics)
     }
-    interval = runner?.status(activeTime: activeTime, metrics: metrics)
-    snapshot = metrics.snapshot
-    snapshot.route = follower?.status()
+    var current = metrics.snapshot
+    current.route = follower?.status()
+    show(current, runner?.status(activeTime: activeTime, metrics: metrics))
     ticksUntilSave -= 1
     if ticksUntilSave <= 0 { save() }
+  }
+
+  /// The values for the pages. Each change draws the page that is shown, so
+  /// with the wrist down they change every 5 s only, and at once with a new
+  /// lap or step
+  private func show(_ current: MetricsSnapshot, _ status: IntervalStatus?) {
+    let isNewPart =
+      current.lapNumber != snapshot.lapNumber || status?.index != currentInterval?.index
+      || status?.finished != currentInterval?.finished
+    currentInterval = status
+    ticksUntilShown -= 1
+    if !isDimmed || ticksUntilShown <= 0 || isNewPart {
+      ticksUntilShown = Self.dimmedSeconds
+      snapshot = current
+      interval = status
+    }
+    ticksUntilRested -= 1
+    if ticksUntilRested <= 0 {
+      ticksUntilRested = Self.restingSeconds
+      restingTurn &+= 1
+    }
+  }
+
+  /// Told by the pages when the display dims with the wrist down, and when
+  /// it is raised again
+  func dim(_ dimmed: Bool) {
+    guard dimmed != isDimmed else { return }
+    isDimmed = dimmed
+    // Raised: the values of this second, not those of up to 5 s ago
+    if !dimmed, isRecording, let metrics {
+      var current = metrics.snapshot
+      current.route = follower?.status()
+      snapshot = current
+      interval = currentInterval
+    }
+  }
+
+  /// What a page of the recording shows
+  struct PageValues {
+    var snapshot: MetricsSnapshot
+    var interval: IntervalStatus?
+    var gpsReady: Bool
+  }
+
+  /// All pages exist at once, and each change of a value draws every page
+  /// that has read it. So only the page that is shown follows the values;
+  /// the others get them as they are and are drawn again every 10 s, which
+  /// is what a page shows for a moment while a swipe brings it in.
+  func pageValues(shown: Bool) -> PageValues {
+    if shown { return PageValues(snapshot: snapshot, interval: interval, gpsReady: gpsReady) }
+    _ = restingTurn
+    // The stored values themselves: reading them does not follow them
+    return PageValues(
+      snapshot: _snapshot, interval: _interval, gpsReady: (_gpsAccuracy ?? .infinity) <= 20)
+  }
+
+  /// The track and the position for the map, as `pageValues`
+  struct TrackValues {
+    var route: [CGPoint]
+    var position: CGPoint?
+    var mapRoute: MapRoute?
+  }
+
+  func trackValues(shown: Bool) -> TrackValues {
+    if shown { return TrackValues(route: route, position: position, mapRoute: mapRoute) }
+    _ = restingTurn
+    return TrackValues(route: _route, position: _position, mapRoute: _mapRoute)
   }
 
   /// The step's figures for 5 s over whatever page is shown
@@ -673,7 +757,7 @@ final class WorkoutManager: NSObject {
   /// at most: the step's target, or the sport's own alarms
   private func checkAlarms(_ metrics: MetricsEngine) {
     var status: TargetStatus?
-    if let interval, !interval.finished, interval.target != nil {
+    if let interval = currentInterval, !interval.finished, interval.target != nil {
       status = settings.intervalAlerts ? interval.status : nil
     } else {
       let alarms = settings.alarms
@@ -946,6 +1030,7 @@ final class WorkoutManager: NSObject {
     interval = metrics.flatMap {
       runner?.status(activeTime: clock.activeTime(at: stored.end), metrics: $0)
     }
+    currentInterval = interval
   }
 
   /// The pauses and laps from before the crash, should the workout have lost

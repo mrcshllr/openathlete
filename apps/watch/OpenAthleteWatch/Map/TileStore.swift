@@ -64,6 +64,10 @@ final class TileStore {
   private(set) var problem: String?
 
   @ObservationIgnored private var loading: Set<TileKey> = []
+  /// During a recording, when the battery counts: no tile is renewed
+  @ObservationIgnored private var isSparing = false
+  /// and none comes over mobile data, the most expensive way
+  @ObservationIgnored private var sparesMobileData = false
   @ObservationIgnored private var failed: [TileKey: Date] = [:]
   /// When the map last drew each tile: the longest unused leaves the memory
   @ObservationIgnored private var used: [TileKey: Date] = [:]
@@ -101,6 +105,19 @@ final class TileStore {
     session = URLSession(configuration: configuration)
 
     disk.async { [directory] in Self.trim(directory) }
+  }
+
+  func spare(mobileData: Bool) {
+    isSparing = true
+    sparesMobileData = mobileData
+    // What mobile data was refused is asked for again
+    failed = [:]
+  }
+
+  func spareNothing() {
+    isSparing = false
+    sparesMobileData = false
+    failed = [:]
   }
 
   /// The tile if it is at hand; otherwise it is asked for, and `images`
@@ -151,6 +168,8 @@ final class TileStore {
     loading.insert(key)
     let file = file(for: key)
     let url = source.url(for: key)
+    let sparing = self.isSparing
+    let mobileData = !sparesMobileData
 
     disk.async { [weak self, maps] in
       // An offline map first, with network too: it is the finer one, and
@@ -178,19 +197,28 @@ final class TileStore {
       let stored = (try? Data(contentsOf: file)).flatMap(UIImage.init(data:))
       let old = modified.map { Date().timeIntervalSince($0) > Self.refreshAfter } ?? true
       if let stored {
-        DispatchQueue.main.async { self?.show(key, stored, done: !old) }
-        if !old { return }
+        // An old tile is renewed after the recording: it shows the same map
+        let renews = old && !sparing
+        DispatchQueue.main.async { self?.show(key, stored, done: !renews) }
+        if !renews { return }
       }
       guard let url else {
         DispatchQueue.main.async { self?.finish(key, failed: stored == nil) }
         return
       }
-      self?.fetch(key, from: url, to: file, hadStored: stored != nil || covering != nil)
+      self?.fetch(
+        key, from: url, to: file, hadStored: stored != nil || covering != nil,
+        mobileData: mobileData)
     }
   }
 
-  private func fetch(_ key: TileKey, from url: URL, to file: URL, hadStored: Bool) {
-    session.dataTask(with: url) { [weak self] data, response, error in
+  private func fetch(
+    _ key: TileKey, from url: URL, to file: URL, hadStored: Bool, mobileData: Bool
+  ) {
+    var request = URLRequest(url: url)
+    request.allowsCellularAccess = mobileData
+    request.allowsExpensiveNetworkAccess = mobileData
+    session.dataTask(with: request) { [weak self] data, response, error in
       guard let self else { return }
       if let data, (response as? HTTPURLResponse)?.statusCode == 200,
         let image = UIImage(data: data)
@@ -203,8 +231,11 @@ final class TileStore {
       } else {
         // Offline or refused: a stored tile stays on screen
         let status = (response as? HTTPURLResponse)?.statusCode
+        let reason = (error as? URLError)?.networkUnavailableReason
         let problem =
-          error != nil ? "Karte: kein Netz" : "Karte: Server meldet \(status ?? 0)"
+          reason == .cellular || reason == .expensive
+          ? "Karte: Mobilfunk aus"
+          : error != nil ? "Karte: kein Netz" : "Karte: Server meldet \(status ?? 0)"
         DispatchQueue.main.async {
           self.finish(key, failed: !hadStored)
           if !hadStored { self.report(problem) }
