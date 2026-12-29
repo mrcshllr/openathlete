@@ -97,6 +97,11 @@ struct SportSettingsView: View {
             get: { settings.showMap },
             set: { value in store.update(sport) { $0.showMap = value } }))
         if settings.showMap {
+          Toggle(
+            "Karte über Mobilfunk laden",
+            isOn: Binding(
+              get: { settings.loadsMapOnMobileData },
+              set: { value in store.update(sport) { $0.mobileMapTiles = value } }))
           NavigationLink {
             MapValuesEditorView(sport: sport)
           } label: {
@@ -123,6 +128,18 @@ struct SportSettingsView: View {
           isOn: Binding(
             get: { settings.intervalAlerts },
             set: { value in store.update(sport) { $0.intervalAlerts = value } }))
+      }
+
+      Section {
+        Toggle(
+          "GPS-Sparmodus",
+          isOn: Binding(
+            get: { settings.hasEnduranceGps },
+            set: { value in store.update(sport) { $0.enduranceGps = value } }))
+      } header: {
+        Text("Akku")
+      } footer: {
+        Text("Für lange Tage: Die Position wird mit weniger Aufwand bestimmt, Spur und Pace sind weniger genau.")
       }
 
       Section("Alarme") {

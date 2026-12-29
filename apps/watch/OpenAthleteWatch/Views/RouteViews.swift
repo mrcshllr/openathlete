@@ -298,9 +298,10 @@ struct RouteNoticeOverlay: View {
 /// far it is
 struct RouteChip: View {
   @Environment(WorkoutManager.self) private var workout
+  @Environment(\.isPageShown) private var isShown
 
   var body: some View {
-    if let route = workout.snapshot.route {
+    if let route = workout.pageValues(shown: isShown).snapshot.route {
       Group {
         if let off = route.offRoute {
           let distance = Format.distance(off.distance)

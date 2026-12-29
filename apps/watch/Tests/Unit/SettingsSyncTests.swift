@@ -38,6 +38,23 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertTrue(store.unsent.isEmpty)
   }
 
+  func testKeepsWhatOnlyTheWatchKnows() {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertFalse(store.settings(for: .hiking).hasEnduranceGps)
+    XCTAssertFalse(store.settings(for: .hiking).loadsMapOnMobileData)
+    store.update(.hiking) {
+      $0.enduranceGps = true
+      $0.mobileMapTiles = true
+    }
+    let sent = store.unsent[.hiking]
+    // The server's answer does not name them
+    store.take(RemoteSportSettings(.defaults(for: .hiking)), for: .hiking, sent: sent)
+
+    let settings = SettingsStore(defaults: defaults).settings(for: .hiking)
+    XCTAssertTrue(settings.hasEnduranceGps)
+    XCTAssertTrue(settings.loadsMapOnMobileData)
+  }
+
   func testKeepsAChangeUntilItIsSent() throws {
     let store = SettingsStore(defaults: defaults)
     store.update(.running) { $0.showMap = false }

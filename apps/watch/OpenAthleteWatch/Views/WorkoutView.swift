@@ -8,6 +8,7 @@ import WatchKit
 /// map, which it zooms.
 struct WorkoutView: View {
   @Environment(WorkoutManager.self) private var workout
+  @Environment(\.isLuminanceReduced) private var isDimmed
   @State private var selection = Self.firstPage
   @State private var camera = MapCamera()
   @State private var isMapLarge = false
@@ -56,15 +57,21 @@ struct WorkoutView: View {
     TabView(selection: $selection) {
       ControlsView(selection: $selection, mainPage: mainPage).tag(0)
       ForEach(Array(settings.pages.enumerated()), id: \.element.id) { index, page in
-        DataPageView(page: page).tag(index + 1)
+        DataPageView(page: page).environment(\.isPageShown, shows(index + 1)).tag(index + 1)
       }
       if workout.hasSession {
-        IntervalPageView { isShowingSteps = true }.tag(Self.intervalPage)
+        IntervalPageView { isShowingSteps = true }
+          .environment(\.isPageShown, shows(Self.intervalPage))
+          .tag(Self.intervalPage)
       }
       if settings.showMap {
-        MapPageView(camera: camera, isCovered: isMapLarge) { isMapLarge = true }.tag(Self.mapPage)
+        MapPageView(camera: camera, isCovered: isMapLarge) { isMapLarge = true }
+          .environment(\.isPageShown, shows(Self.mapPage))
+          .tag(Self.mapPage)
       }
     }
+    .onChange(of: isDimmed, initial: true) { workout.dim(isDimmed) }
+    .onDisappear { workout.dim(false) }
     // The system's dots would lie on the lowest figures
     .tabViewStyle(.page(indexDisplayMode: .never))
     .overlay {
@@ -122,6 +129,10 @@ struct WorkoutView: View {
     .onAppear { hasCrown = true }
   }
 
+  /// Only the page in front follows the values each second, see
+  /// `WorkoutManager.pageValues`
+  private func shows(_ page: Int) -> Bool { selection == page && !isMapLarge }
+
   private func turnCrown(to value: Double) {
     let step = Int(value.rounded())
     let steps = step - crownStep
@@ -156,15 +167,29 @@ private struct PageDots: View {
   }
 }
 
+/// Whether a page of the recording is the one in front
+private struct PageShownKey: EnvironmentKey {
+  static let defaultValue = true
+}
+
+extension EnvironmentValues {
+  var isPageShown: Bool {
+    get { self[PageShownKey.self] }
+    set { self[PageShownKey.self] = newValue }
+  }
+}
+
 /// One data page of the recording
 struct DataPageView: View {
   let page: DataPage
   @Environment(WorkoutManager.self) private var workout
+  @Environment(\.isPageShown) private var isShown
 
   var body: some View {
+    let values = workout.pageValues(shown: isShown)
     GeometryReader { geometry in
       DataPageGrid(
-        page: page, snapshot: workout.snapshot, interval: workout.interval,
+        page: page, snapshot: values.snapshot, interval: values.interval,
         ngpMinutes: workout.settings.ngpMinutes,
         coloured: workout.settings.colouredValues ?? false, cornerInset: 14
       )
@@ -180,7 +205,7 @@ struct DataPageView: View {
     // Variant C: on every page of a planned session, the frame says whether
     // the athlete is on target, without turning to the interval page
     .overlay {
-      if let interval = workout.interval, !interval.finished, interval.target != nil,
+      if let interval = values.interval, !interval.finished, interval.target != nil,
         let status = interval.status
       {
         RoundedRectangle(cornerRadius: 34, style: .continuous)
@@ -316,16 +341,18 @@ struct DataPageGrid: View {
 /// The time of day, the recording's state and the lap
 struct StatusLine: View {
   @Environment(WorkoutManager.self) private var workout
+  @Environment(\.isPageShown) private var isShown
 
   var body: some View {
+    let values = workout.pageValues(shown: isShown)
     HStack(spacing: 5) {
       Image(systemName: workout.state == .paused ? "pause.fill" : "record.circle")
         .foregroundStyle(workout.state == .paused ? .yellow : .red)
       if workout.state == .paused { Text("Pause").foregroundStyle(.yellow) }
-      if !workout.gpsReady {
+      if !values.gpsReady {
         Image(systemName: "location.slash").foregroundStyle(.orange)
       }
-      Text("R\(workout.snapshot.lapNumber)").foregroundStyle(.secondary)
+      Text("R\(values.snapshot.lapNumber)").foregroundStyle(.secondary)
     }
     .font(.system(size: 11, weight: .semibold))
     .fixedSize()

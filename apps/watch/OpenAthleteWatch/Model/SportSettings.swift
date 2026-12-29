@@ -86,6 +86,16 @@ struct SportSettings: Codable, Hashable {
   var offRouteAlerts: Bool?
   var hasOffRouteAlerts: Bool { offRouteAlerts ?? true }
 
+  /// Both only on this watch, the server does not keep them:
+  /// The position with less effort, for the long days. Less exact.
+  var enduranceGps: Bool?
+  var hasEnduranceGps: Bool { enduranceGps ?? false }
+
+  /// During a recording, map tiles come over mobile data too. Off, the map
+  /// shows what the watch has, and loads over Wi-Fi or the iPhone.
+  var mobileMapTiles: Bool?
+  var loadsMapOnMobileData: Bool { mobileMapTiles ?? false }
+
   static let maxMapFields = 6
   static let defaultMapFields: [DataField] = [.distance, .ascent]
 

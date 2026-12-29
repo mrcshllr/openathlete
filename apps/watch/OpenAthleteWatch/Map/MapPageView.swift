@@ -59,6 +59,7 @@ struct MapPageView: View {
   let isCovered: Bool
   let onEnlarge: () -> Void
   @Environment(WorkoutManager.self) private var workout
+  @Environment(\.isPageShown) private var isShown
   @State private var showsScale = false
 
   /// The part of the display's height under the map
@@ -75,6 +76,7 @@ struct MapPageView: View {
   private static let dotsHeight: CGFloat = 12
 
   var body: some View {
+    let page = workout.pageValues(shown: isShown)
     GeometryReader { safe in
       GeometryReader { display in
         let values = display.size.height * Self.valuesShare
@@ -83,8 +85,8 @@ struct MapPageView: View {
             .frame(height: display.size.height - values)
             .clipped()
           MapValuesGrid(
-            fields: workout.settings.mapValues, snapshot: workout.snapshot,
-            interval: workout.interval, ngpMinutes: workout.settings.ngpMinutes,
+            fields: workout.settings.mapValues, snapshot: page.snapshot,
+            interval: page.interval, ngpMinutes: workout.settings.ngpMinutes,
             coloured: workout.settings.colouredValues ?? false
           )
           .padding(.top, 2)
@@ -108,15 +110,16 @@ struct MapPageView: View {
 
   @ViewBuilder
   private func map(clockLine: CGFloat) -> some View {
-    if let position = workout.position ?? workout.route.last {
+    let track = workout.trackValues(shown: isShown)
+    if let position = track.position ?? track.route.last {
       // The clock's band covers the top: the position is in the middle of
       // what is left
       let scale = CGFloat(1 << camera.zoom) * TileMapView.tileSize
       let middle = camera.movedCenter ?? position
       let center = CGPoint(x: middle.x, y: middle.y - 16 / scale)
       TileMapView(
-        center: center, position: position, track: workout.route, zoom: camera.zoom,
-        route: workout.mapRoute
+        center: center, position: position, track: track.route, zoom: camera.zoom,
+        route: track.mapRoute
       )
         .contentShape(Rectangle())
         // Before the pages' own swipe, which would turn the page instead
@@ -307,18 +310,20 @@ private struct ClockBand: View {
 /// changes each second and the map does not.
 private struct MapStatus: View {
   @Environment(WorkoutManager.self) private var workout
+  @Environment(\.isPageShown) private var isShown
 
   var body: some View {
+    let values = workout.pageValues(shown: isShown)
     HStack(spacing: 5) {
       if workout.state == .paused {
         Image(systemName: "pause.fill").font(.system(size: 11)).foregroundStyle(.yellow)
       } else {
         Circle().fill(.red).frame(width: 8, height: 8)
       }
-      Text(Format.duration(workout.snapshot.activeTime))
+      Text(Format.duration(values.snapshot.activeTime))
         .font(.system(size: 15, weight: .semibold, design: .rounded))
         .monospacedDigit()
-      if !workout.gpsReady {
+      if !values.gpsReady {
         Image(systemName: "location.slash").font(.system(size: 11)).foregroundStyle(.orange)
       }
     }

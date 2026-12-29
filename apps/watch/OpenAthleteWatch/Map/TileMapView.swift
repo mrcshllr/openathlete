@@ -31,6 +31,9 @@ struct TileMapView: View {
   /// The route to follow, under the track
   var route: MapRoute?
   var store: TileStore = .shared
+  /// With the wrist down the track stays, on black: the tiles are the
+  /// brightest the app shows, and the dimmed display cannot be read as a map
+  @Environment(\.isLuminanceReduced) private var isDimmed
 
   /// Points per tile: the 256 px tiles a little larger than their pixels,
   /// so that the labels stay readable on the wrist
@@ -45,10 +48,10 @@ struct TileMapView: View {
       // The map point of the screen's top left corner
       let origin = CGPoint(
         x: center.x * scale - size.width / 2, y: center.y * scale - size.height / 2)
-      let keys = visibleTiles(origin: origin, size: size, count: count)
+      let keys = isDimmed ? [] : visibleTiles(origin: origin, size: size, count: count)
 
       ZStack(alignment: .topLeading) {
-        Color(white: 0.82)
+        isDimmed ? Color.black : Color(white: 0.82)
         // Under the missing tiles, the coarser ones already here, enlarged
         ForEach(coarserTiles(for: keys), id: \.self) { key in
           if let image = store.images[key] {
