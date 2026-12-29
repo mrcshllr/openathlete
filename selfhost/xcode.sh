@@ -93,8 +93,13 @@ main() {
   fi
 
   step "In die iPhone-App übernehmen"
-  if command -v pod >/dev/null; then
-    pnpm exec cap sync ios
+  # The Gemfile is for publishing releases. Capacitor would follow it and
+  # install Bundler into the Ruby of macOS, which only root may change. Naming
+  # the pod to use makes it leave the Gemfile alone.
+  local pod
+  pod=$(command -v pod || true)
+  if [ -n "$pod" ] && "$pod" --version >/dev/null; then
+    CAPACITOR_COCOAPODS_PATH=$pod pnpm exec cap sync ios
   elif cmp -s ios/App/Podfile.lock ios/App/Pods/Manifest.lock; then
     # Same native plugins as last time: only the web app has to go in
     pnpm exec cap copy ios
