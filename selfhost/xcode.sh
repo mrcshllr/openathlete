@@ -84,6 +84,14 @@ main() {
   cd apps/web
   VITE_SATELLITE_MAP=true CAPACITOR=true NODE_OPTIONS=--max-old-space-size=4096 pnpm build
 
+  # The project names this file, but it is never in the repository. The stand-in
+  # has no Firebase project: the app runs with it, without push notifications.
+  local firebase=ios/App/App/GoogleService-Info.plist
+  if [ ! -e "$firebase" ]; then
+    cp fastlane/ci/GoogleService-Info.placeholder.plist "$firebase"
+    echo "GoogleService-Info.plist fehlte, die Vorlage ohne Push-Nachrichten liegt jetzt dort."
+  fi
+
   step "In die iPhone-App übernehmen"
   if command -v pod >/dev/null; then
     pnpm exec cap sync ios
