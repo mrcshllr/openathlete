@@ -35,6 +35,7 @@ model Route {
   athlete   Athlete   @relation(fields: [athleteId], references: [athleteId], onDelete: Cascade)
   athleteId Int       @map("athlete_id")
   map       RouteMap?
+  mapAreas  MapArea[]
 
   // timestamps
   createdAt DateTime @default(now()) @map("created_at")

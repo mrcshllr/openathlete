@@ -134,6 +134,13 @@ export interface RouteMapJobData {
   version: string;
 }
 
+/** An area of the watch's vector map, cut out of the packages */
+export interface MapAreaJobData {
+  mapAreaId: number;
+  /** The cut asked for: one asked for later replaces it */
+  version: string;
+}
+
 export interface ActivityProcessingJobData {
   eventActivityId: number;
   eventId: number;
@@ -173,6 +180,8 @@ export class QueueService {
     private readonly tilesBackfillQueue: Queue<TilesBackfillJobData>,
     @InjectQueue('route-map')
     private readonly routeMapQueue: Queue<RouteMapJobData>,
+    @InjectQueue('map-area')
+    private readonly mapAreaQueue: Queue<MapAreaJobData>,
   ) {}
 
   async addTrainingPlanApplyJob(
@@ -559,6 +568,13 @@ export class QueueService {
   async addRouteMapJob(data: RouteMapJobData): Promise<void> {
     await this.routeMapQueue.add('build', data, {
       jobId: `route-map-${data.routeId}-${data.version}`,
+    });
+  }
+
+  /** Queue the cutting of an area of the watch's vector map */
+  async addMapAreaJob(data: MapAreaJobData): Promise<void> {
+    await this.mapAreaQueue.add('build', data, {
+      jobId: `map-area-${data.mapAreaId}-${data.version}`,
     });
   }
 

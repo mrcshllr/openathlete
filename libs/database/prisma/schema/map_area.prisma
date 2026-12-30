@@ -1,0 +1,103 @@
+// ============================================================================
+// Map areas
+// ============================================================================
+// The vector maps an athlete chose for their watch, cut out of the packages.
+// ============================================================================
+
+enum MapAreaStatus {
+  BUILDING
+  READY
+  FAILED
+
+  @@map("map_area_status")
+}
+
+/// A rectangle, or a strip along a route, whose map the watch loads.
+model MapArea {
+  // primary key
+  mapAreaId Int @id @default(autoincrement()) @map("map_area_id")
+
+  // fields
+  name        String
+  /// What is marked on it (see MAP_POI_CATEGORIES)
+  pois        String[]
+  /// `[west, south, east, north]`: the rectangle, or what encloses the strip
+  bbox        Float[]
+  /// Metres on each side of the route; null for a rectangle
+  width       Int?
+  /// The strip's samples as `[latitude, longitude]`: it stays when the route
+  /// is changed or deleted
+  line        Json?
+  status      MapAreaStatus @default(BUILDING)
+  /// `OUTSIDE` or `SOURCE` when it failed
+  failure     String?
+  /// Percent cut so far
+  progress    Int           @default(0)
+  /// Names the cut: a job of an earlier one stops
+  version     String
+  mapBytes    Int           @default(0) @map("map_bytes")
+  heightBytes Int           @default(0) @map("height_bytes")
+  /// The day of the OpenStreetMap data
+  dataFrom    DateTime?     @map("data_from")
+  /// Who has to be named (see mapSourceSchema)
+  sources     Json          @default("[]")
+
+  /// What the watch last said it holds
+  watchVersion  String?   @map("watch_version")
+  /// In percent
+  watchProgress Int       @default(0) @map("watch_progress")
+  watchAt       DateTime? @map("watch_at")
+
+  // relationships
+  athlete   Athlete        @relation(fields: [athleteId], references: [athleteId], onDelete: Cascade)
+  athleteId Int            @map("athlete_id")
+  route     Route?         @relation(fields: [routeId], references: [routeId], onDelete: SetNull)
+  routeId   Int?           @map("route_id")
+  pieces    MapAreaPiece[]
+
+  // timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([athleteId])
+  @@index([routeId])
+  @@map("map_area")
+}
+
+/// The files of an area in pieces of one size, so that any part of one is
+/// read without the rest.
+model MapAreaPiece {
+  // fields
+  version String
+  /// `map` or `height`
+  part    String
+  number  Int
+  data    Bytes
+
+  // relationships
+  area      MapArea @relation(fields: [mapAreaId], references: [mapAreaId], onDelete: Cascade)
+  mapAreaId Int     @map("map_area_id")
+
+  @@id([mapAreaId, version, part, number])
+  @@map("map_area_piece")
+}
+
+/// Which kind of map the watch shows.
+model WatchMapSettings {
+  // fields
+  /// See watchMapKindSchema
+  kind      String
+  /// When it was changed, which on a watch without network is before it was
+  /// saved here
+  changedAt DateTime @map("changed_at")
+
+  // relationships
+  athlete   Athlete @relation(fields: [athleteId], references: [athleteId], onDelete: Cascade)
+  athleteId Int     @id @map("athlete_id")
+
+  // timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("watch_map_settings")
+}

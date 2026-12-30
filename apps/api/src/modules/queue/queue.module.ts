@@ -16,6 +16,7 @@ import { CorosSyncProcessor } from './processors/coros-sync.processor';
 import { DuplicateActivitiesProcessor } from './processors/duplicate-activities.processor';
 import { GarminNotificationProcessor } from './processors/garmin-notification.processor';
 import { InvitationReminderProcessor } from './processors/invitation-reminder.processor';
+import { MapAreaProcessor } from './processors/map-area.processor';
 import { PolarNotificationProcessor } from './processors/polar-notification.processor';
 import { ProviderFullImportProcessor } from './processors/provider-full-import.processor';
 import { RouteMapProcessor } from './processors/route-map.processor';
@@ -468,6 +469,16 @@ function parseRedisUrl(redisUrl: string): {
       },
     }),
     BullModule.registerQueue({
+      name: 'map-area',
+      defaultJobOptions: {
+        // Over a quarter of an hour, for GitHub or a server of one's own that is down
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 60_000 },
+        removeOnComplete: { age: 24 * 3600, count: 1000 },
+        removeOnFail: { age: 7 * 24 * 3600 },
+      },
+    }),
+    BullModule.registerQueue({
       name: 'weekly-email',
       defaultJobOptions: {
         attempts: 3,
@@ -523,6 +534,7 @@ function parseRedisUrl(redisUrl: string): {
           TrainingLoadRecalcProcessor,
           TilesBackfillProcessor,
           RouteMapProcessor,
+          MapAreaProcessor,
           // The Monday emails: queued and sent where jobs are processed,
           // so one process runs the schedule
           WeeklyEmailScheduler,
