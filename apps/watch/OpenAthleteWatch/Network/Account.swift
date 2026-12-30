@@ -179,6 +179,20 @@ final class Account {
   /// What the server answers to a path, for the stores beside this one
   func load(_ path: String) async throws -> Data { try await send(path).0 }
 
+  @discardableResult
+  func put(_ path: String, _ body: Data) async throws -> Data {
+    try await send(path, method: "PUT", body: body).0
+  }
+
+  /// A request for a download that goes on without the app. Its token is good
+  /// for an hour: ask the server for something else first, which renews it.
+  func request(_ path: String) throws -> URLRequest {
+    guard let token = Keychain.get("accessToken") else { throw ServerError.notSignedIn }
+    var request = URLRequest(url: try url(path))
+    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    return request
+  }
+
   // MARK: - Today
 
   static func day(_ date: Date) -> String {

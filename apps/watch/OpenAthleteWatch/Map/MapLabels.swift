@@ -1,5 +1,26 @@
 import Foundation
 
+/// What an area's map marks, chosen in the app (MAP_POI_CATEGORIES of the
+/// server) and by what one looks for: a lift is no stop, a parking place no food
+enum MapPlace: String, CaseIterable {
+  case water = "WATER"
+  case summit = "SUMMIT"
+  case food = "FOOD"
+  case stop = "STOP"
+  case other = "OTHER"
+
+  /// From the kind the data names
+  init(kind: String) {
+    switch kind {
+    case "water", "spring": self = .water
+    case "peak", "saddle": self = .summit
+    case "hut", "food", "shop": self = .food
+    case "station", "bus", "tram": self = .stop
+    default: self = .other
+    }
+  }
+}
+
 /// A name or a sign on the vector map
 struct MapLabel: Hashable {
   enum Look: Hashable {
@@ -90,7 +111,10 @@ struct LabelPlacer {
   // MARK: What the data offers
 
   /// The labels a tile of the data offers at a zoom
-  static func candidates(in tile: VectorTile, of key: TileKey, zoom: Int) -> [Candidate] {
+  static func candidates(
+    in tile: VectorTile, of key: TileKey, zoom: Int,
+    places: Set<MapPlace> = Set(MapPlace.allCases)
+  ) -> [Candidate] {
     let count = CGFloat(1 << key.z)
     func world(_ point: SIMD2<Float>) -> CGPoint {
       CGPoint(
@@ -115,7 +139,8 @@ struct LabelPlacer {
     }
     for poi in tile[.poi] {
       guard let point = poi.points.first, let (from, priority) = poiZooms[poi.kind],
-        zoom >= from + max(0, min(2, poi.rank - 1)) || zoom >= 16
+        zoom >= from + max(0, min(2, poi.rank - 1)) || zoom >= 16,
+        places.contains(MapPlace(kind: poi.kind))
       else { continue }
       add(
         MapLabel(
@@ -155,7 +180,7 @@ struct LabelPlacer {
     "spring": (15, 14),
     "station": (14, 13), "lift": (15, 15), "viewpoint": (15, 16), "food": (15, 16),
     "camp": (15, 16), "hospital": (14, 13), "parking": (15, 18), "bus": (16, 19),
-    "toilets": (16, 19),
+    "toilets": (16, 19), "shop": (15, 17), "tram": (16, 19),
   ]
 
   /// The point half the way along a line; none for a scrap of one

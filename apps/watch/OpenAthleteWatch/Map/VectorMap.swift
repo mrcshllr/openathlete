@@ -2,8 +2,8 @@ import ImageIO
 import SwiftUI
 import UIKit
 
-/// Draws the squares and labels of a vector map from its package on the
-/// watch's disk. All of it on one queue of its own: a square takes longer than
+/// Draws the squares and labels of a vector map from the packages of its areas
+/// on the watch's disk. All of it on one queue of its own: a square takes longer than
 /// a picture's frame, and the map must follow the finger meanwhile.
 final class VectorMap {
   /// How long the squares took to draw, for the trial on a real watch
@@ -29,6 +29,20 @@ final class VectorMap {
     let offset: CGPoint
   }
 
+  /// An area on the watch: its package, the heights for the shading (the map
+  /// does without them), and what is marked on it
+  struct Region {
+    let package: PMTiles
+    let heights: PMTiles?
+    let places: Set<MapPlace>
+
+    init(map: URL, heights: URL?, places: Set<MapPlace> = Set(MapPlace.allCases)) throws {
+      package = try PMTiles(map)
+      self.heights = heights.flatMap { try? PMTiles($0) }
+      self.places = places
+    }
+  }
+
   /// Close to far. Drawn from data, the map stays sharp beyond the pictures'
   /// closest zoom.
   static let zooms = [18, 17, 16, 15, 14, 13, 12]
@@ -37,8 +51,7 @@ final class VectorMap {
   /// the settings
   let attribution: String
 
-  private let package: PMTiles
-  private let heights: PMTiles?
+  private let regions: [Region]
   private let queue = DispatchQueue(label: "map.draw", qos: .userInitiated)
   /// Four squares of zoom 15 and all closer ones share a tile of data
   private var tiles = Recent<TileKey, VectorTile>(limit: 12)
@@ -46,17 +59,20 @@ final class VectorMap {
   private var labelImages = Recent<MapLabel, UIImage>(limit: 300)
   private var labelSizes = Recent<MapLabel, CGSize>(limit: 1500)
 
-  /// - heights: the heights of the same region for the shading; the map does
-  ///   without them
-  init(map: URL, heights: URL?) throws {
-    package = try PMTiles(map)
-    self.heights = heights.flatMap { try? PMTiles($0) }
-    attribution = "© OpenStreetMap" + (self.heights == nil ? "" : " · Höhen: Mapterhorn")
+  /// Where areas overlap, the first one is drawn
+  init(_ regions: [Region]) {
+    self.regions = regions
+    attribution =
+      "© OpenStreetMap" + (regions.contains { $0.heights != nil } ? " · Höhen: Mapterhorn" : "")
   }
 
-  func covers(_ key: TileKey) -> Bool { package.covers(key) }
+  convenience init(map: URL, heights: URL?) throws {
+    self.init([try Region(map: map, heights: heights)])
+  }
 
-  var bounds: PMTiles.Bounds { package.bounds }
+  func covers(_ key: TileKey) -> Bool { region(of: key) != nil }
+
+  private func region(of key: TileKey) -> Region? { regions.first { $0.package.covers(key) } }
 
   /// The square's picture, on the main queue
   func draw(_ key: TileKey, then done: @escaping (UIImage?, TimeInterval) -> Void) {
@@ -82,14 +98,15 @@ final class VectorMap {
 
   private func tile(_ key: TileKey) -> VectorTile {
     if let tile = tiles[key] { return tile }
-    let tile = package.tile(key).flatMap { VectorTile($0) } ?? VectorTile()
+    let tile = region(of: key)?.package.tile(key).flatMap { VectorTile($0) } ?? VectorTile()
     tiles[key] = tile
     return tile
   }
 
   private func picture(of key: TileKey) -> UIImage? {
     let side = TileMapView.tileSize
-    let source = MapPainter.source(of: key, maxZoom: package.maxZoom)
+    guard let region = region(of: key) else { return nil }
+    let source = MapPainter.source(of: key, maxZoom: region.package.maxZoom)
     let painter = MapPainter(key: key, source: source, side: side)
     let tile = tile(source)
 
@@ -100,16 +117,16 @@ final class VectorMap {
     context.fill(CGRect(x: 0, y: 0, width: side, height: side))
     context.setLineJoin(.round)
     for stroke in painter.strokes(MapStyle.areas, tile) { stroke.draw(in: context) }
-    shade(key, side: side)
+    shade(key, from: region.heights, side: side)
     for stroke in painter.strokes(MapStyle.lines, tile) { stroke.draw(in: context) }
     return UIGraphicsGetImageFromCurrentImageContext()
   }
 
   /// Darkens the slopes away from the light
-  private func shade(_ key: TileKey, side: CGFloat) {
+  private func shade(_ key: TileKey, from heights: PMTiles?, side: CGFloat) {
     guard let heights else { return }
     let source = MapPainter.source(of: key, maxZoom: heights.maxZoom)
-    guard let grid = grid(source) else { return }
+    guard let grid = grid(source, from: heights) else { return }
     let step = key.z - source.z
     let count = grid.side >> step
     guard count > 0 else { return }
@@ -138,9 +155,9 @@ final class VectorMap {
       in: CGRect(x: -value, y: -value, width: side + 2 * value, height: side + 2 * value))
   }
 
-  private func grid(_ key: TileKey) -> HeightGrid? {
+  private func grid(_ key: TileKey, from heights: PMTiles) -> HeightGrid? {
     if let grid = grids[key] { return grid }
-    guard let data = heights?.tile(key), let grid = HeightGrid(picture: data) else { return nil }
+    guard let data = heights.tile(key), let grid = HeightGrid(picture: data) else { return nil }
     grids[key] = grid
     return grid
   }
@@ -154,16 +171,20 @@ final class VectorMap {
     var sources: Set<TileKey> = []
     for x in columns {
       for y in rows where x >= 0 && y >= 0 && x < 1 << zoom && y < 1 << zoom {
-        sources.insert(
-          MapPainter.source(of: TileKey(z: zoom, x: x, y: y), maxZoom: package.maxZoom))
+        let key = TileKey(z: zoom, x: x, y: y)
+        guard let region = region(of: key) else { continue }
+        sources.insert(MapPainter.source(of: key, maxZoom: region.package.maxZoom))
       }
     }
     let count = CGFloat(1 << zoom)
     let area = CGRect(
       x: CGFloat(columns.lowerBound) / count, y: CGFloat(rows.lowerBound) / count,
       width: CGFloat(columns.count) / count, height: CGFloat(rows.count) / count)
-    let candidates = sources.flatMap {
-      LabelPlacer.candidates(in: tile($0), of: $0, zoom: zoom)
+    let candidates = sources.flatMap { source in
+      // Where areas overlap, what is marked on either of them
+      let places = regions.filter { $0.package.covers(source) }
+        .reduce(into: Set<MapPlace>()) { $0.formUnion($1.places) }
+      return LabelPlacer.candidates(in: tile(source), of: source, zoom: zoom, places: places)
     }.filter { area.contains($0.world) }
     let placer = LabelPlacer(zoom: zoom, scale: count * TileMapView.tileSize) { [self] label in
       if let size = labelSizes[label] { return size }
@@ -305,7 +326,9 @@ extension MapLabel {
       "hut": ("house.fill", 0xA3261B), "shelter": ("house", 0x7A4B1E),
       "water": ("drop.fill", 0x1F6FC4), "spring": ("drop", 0x1F6FC4), "parking": ("parkingsign", 0x2159B5),
       "viewpoint": ("binoculars.fill", 0x2C7A3E), "food": ("fork.knife", 0xB4560B),
-      "station": ("tram.fill", 0x333333), "bus": ("bus.fill", 0x2159B5),
+      "shop": ("cart.fill", 0xB4560B),
+      "station": ("train.side.front.car", 0x333333), "bus": ("bus.fill", 0x2159B5),
+      "tram": ("tram.fill", 0x2159B5),
       "lift": ("cablecar.fill", 0x333333), "camp": ("tent.fill", 0x2C7A3E),
       "toilets": ("toilet.fill", 0x2159B5), "hospital": ("cross.fill", 0xC8201A),
     ]
