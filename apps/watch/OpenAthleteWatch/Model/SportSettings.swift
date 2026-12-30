@@ -86,6 +86,10 @@ struct SportSettings: Codable, Hashable {
   var offRouteAlerts: Bool?
   var hasOffRouteAlerts: Bool { offRouteAlerts ?? true }
 
+  /// The map turns with the athlete; else north stays up
+  var mapHeadingUp: Bool?
+  var turnsMap: Bool { mapHeadingUp ?? false }
+
   /// Both only on this watch, the server does not keep them:
   /// The position with less effort, for the long days. Less exact.
   var enduranceGps: Bool?

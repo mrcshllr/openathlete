@@ -5180,6 +5180,8 @@
   "watch_pages_summary": "Strony: {count}",
   "watch_values_summary": "Wartości: {count}",
   "watch_map_page": "Strona mapy",
+  "watch_map_heading": "Mapa w kierunku ruchu",
+  "watch_map_heading_description": "Obraca się razem z tobą. Wyłączone: północ zostaje na górze.",
   "watch_laps": "Okrążenia",
   "watch_laps_every": "Co {distance}",
   "watch_laps_waypoints": "na trasach przy punkcie",

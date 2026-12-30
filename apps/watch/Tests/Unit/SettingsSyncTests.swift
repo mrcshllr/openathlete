@@ -98,6 +98,20 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertTrue(store.settings(for: .hiking).hasOffRouteAlerts)
   }
 
+  func testTurnsTheMap() {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertFalse(store.settings(for: .hiking).turnsMap, "North is up until it is chosen")
+    store.update(.hiking) { $0.mapHeadingUp = true }
+    // A server older than it answers without
+    var value = remote([["clock"]])
+    value.mapHeadingUp = nil
+    store.take(value, for: .hiking, sent: store.unsent[.hiking])
+    XCTAssertTrue(store.settings(for: .hiking).turnsMap)
+    value.mapHeadingUp = false
+    store.take(value, for: .hiking, sent: nil)
+    XCTAssertFalse(store.settings(for: .hiking).turnsMap)
+  }
+
   func testMapValues() throws {
     let store = SettingsStore(defaults: defaults)
     XCTAssertEqual(store.settings(for: .running).mapValues, [.distance, .ascent])
@@ -157,8 +171,8 @@ final class SettingsSyncTests: XCTestCase {
     let settings = try XCTUnwrap(json["settings"] as? [String: Any])
     XCTAssertEqual(
       Set(settings.keys),
-      ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "showMap", "mapFields",
-       "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
+      ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "showMap", "mapHeadingUp",
+       "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
     XCTAssertEqual((settings["alarms"] as? [String: Any])?.count, 6)

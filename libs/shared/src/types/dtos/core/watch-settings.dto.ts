@@ -183,6 +183,11 @@ export const watchSportSettingsSchema = z.object({
   /** Vibrate when leaving the route, and back on it */
   offRouteAlerts: z.boolean().optional(),
   showMap: z.boolean(),
+  /**
+   * The map turns with the athlete, else north stays up. Left out by a watch
+   * app older than it.
+   */
+  mapHeadingUp: z.boolean().optional(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
     .array(watchFieldNameSchema)
@@ -318,6 +323,7 @@ export function defaultWatchSportSettings(
     waypointLaps: true,
     offRouteAlerts: true,
     showMap: true,
+    mapHeadingUp: false,
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],
     intervalAlerts: true,

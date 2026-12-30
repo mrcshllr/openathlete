@@ -5180,6 +5180,8 @@
   "watch_pages_summary": "Páginas: {count}",
   "watch_values_summary": "Valores: {count}",
   "watch_map_page": "Página del mapa",
+  "watch_map_heading": "Mapa en la dirección de marcha",
+  "watch_map_heading_description": "Gira contigo. Desactivado: el norte queda arriba.",
   "watch_laps": "Vueltas",
   "watch_laps_every": "Cada {distance}",
   "watch_laps_waypoints": "en el punto de paso en rutas",

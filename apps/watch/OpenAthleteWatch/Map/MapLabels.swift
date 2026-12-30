@@ -63,6 +63,8 @@ struct LabelPlacer {
   let zoom: Int
   /// Points across the world at this zoom
   let scale: CGFloat
+  /// The direction that points up on the display, in degrees
+  var heading: Double = 0
   /// The size a label takes, its sign included; the sign's middle, or that of
   /// a label without one, is on the place
   let size: (MapLabel) -> CGSize
@@ -76,11 +78,12 @@ struct LabelPlacer {
       ($0.priority, $0.label.text, $0.world.x, $0.world.y)
         < ($1.priority, $1.label.text, $1.world.x, $1.world.y)
     }
+    let projection = MapProjection(center: .zero, scale: scale, size: .zero, heading: heading)
     var taken: [CGRect] = []
     var names: [MapLabel: [CGPoint]] = [:]
     var result: [PlacedLabel] = []
     for candidate in sorted {
-      let point = CGPoint(x: candidate.world.x * scale, y: candidate.world.y * scale)
+      let point = projection.place(candidate.world)
       // The same street or route again only at a distance
       let distance: CGFloat = candidate.label.hasSign ? 12 : 150
       if names[candidate.label, default: []].contains(where: {

@@ -5180,6 +5180,8 @@
   "watch_pages_summary": "Pages: {count}",
   "watch_values_summary": "Values: {count}",
   "watch_map_page": "Map page",
+  "watch_map_heading": "Map follows your heading",
+  "watch_map_heading_description": "Turns with you. Off: north stays up.",
   "watch_laps": "Laps",
   "watch_laps_every": "Every {distance}",
   "watch_laps_waypoints": "on routes at the waypoint",

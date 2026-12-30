@@ -11,6 +11,8 @@ struct RemoteSportSettings: Codable, Equatable {
   var waypointLaps: Bool?
   var offRouteAlerts: Bool?
   var showMap: Bool
+  /// Missing from a server older than the turned map
+  var mapHeadingUp: Bool?
   /// Missing from a server older than the values under the map
   var mapFields: [String]?
   /// Missing from a server older than the values of the interval page
@@ -26,6 +28,7 @@ struct RemoteSportSettings: Codable, Equatable {
     waypointLaps = settings.hasWaypointLaps
     offRouteAlerts = settings.hasOffRouteAlerts
     showMap = settings.showMap
+    mapHeadingUp = settings.turnsMap
     mapFields = settings.mapValues.map(\.rawValue)
     intervalFields = settings.intervalValues.map(\.rawValue)
     intervalAlerts = settings.intervalAlerts
@@ -42,6 +45,7 @@ struct RemoteSportSettings: Codable, Equatable {
     try container.encode(waypointLaps, forKey: .waypointLaps)
     try container.encode(offRouteAlerts, forKey: .offRouteAlerts)
     try container.encode(showMap, forKey: .showMap)
+    try container.encode(mapHeadingUp, forKey: .mapHeadingUp)
     try container.encode(mapFields, forKey: .mapFields)
     try container.encode(intervalFields, forKey: .intervalFields)
     try container.encode(intervalAlerts, forKey: .intervalAlerts)
@@ -65,6 +69,7 @@ struct RemoteSportSettings: Codable, Equatable {
     if let waypointLaps { value.waypointLaps = waypointLaps }
     if let offRouteAlerts { value.offRouteAlerts = offRouteAlerts }
     value.showMap = showMap
+    if let mapHeadingUp { value.mapHeadingUp = mapHeadingUp }
     if let mapFields, !mapFields.isEmpty { value.mapFields = mapFields }
     if let intervalFields, !intervalFields.isEmpty { value.intervalFields = intervalFields }
     value.intervalAlerts = intervalAlerts

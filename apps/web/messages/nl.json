@@ -5180,6 +5180,8 @@
   "watch_pages_summary": "Pagina's: {count}",
   "watch_values_summary": "Waarden: {count}",
   "watch_map_page": "Kaartpagina",
+  "watch_map_heading": "Kaart in looprichting",
+  "watch_map_heading_description": "Draait met je mee. Uit: het noorden blijft boven.",
   "watch_laps": "Ronden",
   "watch_laps_every": "Elke {distance}",
   "watch_laps_waypoints": "op routes bij het waypoint",

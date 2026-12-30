@@ -5180,6 +5180,8 @@
   "watch_pages_summary": "ページ数: {count}",
   "watch_values_summary": "項目数: {count}",
   "watch_map_page": "地図ページ",
+  "watch_map_heading": "進行方向を上に表示",
+  "watch_map_heading_description": "進む向きに合わせて地図が回転します。オフにすると常に北が上です。",
   "watch_laps": "ラップ",
   "watch_laps_every": "{distance}ごと",
   "watch_laps_waypoints": "ルートではウェイポイントで",

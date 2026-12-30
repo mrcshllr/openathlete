@@ -5180,6 +5180,8 @@
   "watch_pages_summary": "Seiten: {count}",
   "watch_values_summary": "Werte: {count}",
   "watch_map_page": "Kartenseite",
+  "watch_map_heading": "Karte in Gehrichtung",
+  "watch_map_heading_description": "Dreht sich mit dir. Aus: Norden bleibt oben.",
   "watch_laps": "Runden",
   "watch_laps_every": "Alle {distance}",
   "watch_laps_waypoints": "auf Routen am Wegpunkt",

@@ -5180,6 +5180,8 @@
   "watch_pages_summary": "Páginas: {count}",
   "watch_values_summary": "Valores: {count}",
   "watch_map_page": "Página do mapa",
+  "watch_map_heading": "Mapa na direção do movimento",
+  "watch_map_heading_description": "Gira com você. Desativado: o norte fica no topo.",
   "watch_laps": "Voltas",
   "watch_laps_every": "A cada {distance}",
   "watch_laps_waypoints": "no ponto de passagem em rotas",

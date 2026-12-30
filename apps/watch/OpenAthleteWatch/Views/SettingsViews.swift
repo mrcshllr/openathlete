@@ -98,6 +98,11 @@ struct SportSettingsView: View {
             set: { value in store.update(sport) { $0.showMap = value } }))
         if settings.showMap {
           Toggle(
+            "Karte in Gehrichtung",
+            isOn: Binding(
+              get: { settings.turnsMap },
+              set: { value in store.update(sport) { $0.mapHeadingUp = value } }))
+          Toggle(
             "Karte über Mobilfunk laden",
             isOn: Binding(
               get: { settings.loadsMapOnMobileData },

@@ -170,6 +170,19 @@ describe('Apple Watch settings', () => {
     expect(element.querySelectorAll('[data-watch-slot]')).toHaveLength(1);
   });
 
+  it('lets the map turn with the athlete', async () => {
+    api.saveSettings.mockImplementation(({ settings }) =>
+      Promise.resolve(entry(settings)),
+    );
+    await render('page=map');
+    await click(element.querySelector('#watch-map-heading'));
+    expect(api.saveSettings.mock.lastCall![0].settings).toMatchObject({
+      mapHeadingUp: true,
+    });
+    await click(element.querySelector('#watch-map'));
+    expect(element.querySelector('#watch-map-heading')).toBeNull();
+  });
+
   it('goes back to what is saved when saving fails', async () => {
     api.saveSettings.mockRejectedValue(new Error('synthetic failure'));
     await render('page=map');

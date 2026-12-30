@@ -85,11 +85,11 @@ final class VectorMap {
     }
   }
 
-  /// The labels of the squares
-  func labels(for keys: [TileKey]) async -> [Label] {
+  /// The labels of the squares, on a map with that direction up
+  func labels(for keys: [TileKey], heading: Double = 0) async -> [Label] {
     await withCheckedContinuation { continuation in
       queue.async { [self] in
-        continuation.resume(returning: autoreleasepool { placedLabels(for: keys) })
+        continuation.resume(returning: autoreleasepool { placedLabels(for: keys, heading: heading) })
       }
     }
   }
@@ -162,7 +162,7 @@ final class VectorMap {
     return grid
   }
 
-  private func placedLabels(for keys: [TileKey]) -> [Label] {
+  private func placedLabels(for keys: [TileKey], heading: Double) -> [Label] {
     guard let zoom = keys.first?.z else { return [] }
     // One square more all around: a label just outside takes its room, and
     // those inside stay when the map moves on
@@ -186,7 +186,9 @@ final class VectorMap {
         .reduce(into: Set<MapPlace>()) { $0.formUnion($1.places) }
       return LabelPlacer.candidates(in: tile(source), of: source, zoom: zoom, places: places)
     }.filter { area.contains($0.world) }
-    let placer = LabelPlacer(zoom: zoom, scale: count * TileMapView.tileSize) { [self] label in
+    let placer = LabelPlacer(
+      zoom: zoom, scale: count * TileMapView.tileSize, heading: heading
+    ) { [self] label in
       if let size = labelSizes[label] { return size }
       let size = label.size
       labelSizes[label] = size

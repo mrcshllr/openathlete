@@ -50,8 +50,10 @@ export function MapPage({ settings, update }: SportPageProps) {
   return (
     <MapSection
       shown={settings.showMap}
+      turns={settings.mapHeadingUp ?? false}
       fields={settings.mapFields ?? [...WATCH_DEFAULT_MAP_FIELDS]}
       onShow={(showMap) => update({ showMap })}
+      onTurn={(mapHeadingUp) => update({ mapHeadingUp })}
       onChange={(mapFields) => update({ mapFields })}
     />
   );
@@ -321,13 +323,17 @@ function PagesSection({
 /** The map page and the values under it */
 function MapSection({
   shown,
+  turns,
   fields,
   onShow,
+  onTurn,
   onChange,
 }: {
   shown: boolean;
+  turns: boolean;
   fields: string[];
   onShow: (shown: boolean) => void;
+  onTurn: (turns: boolean) => void;
   onChange: (fields: string[]) => void;
 }) {
   const [slot, setSlot] = useState<number | null>(null);
@@ -343,6 +349,13 @@ function MapSection({
         />
         {shown && (
           <>
+            <SwitchRow
+              id="watch-map-heading"
+              title={m.watch_map_heading()}
+              description={m.watch_map_heading_description()}
+              checked={turns}
+              onChange={onTurn}
+            />
             <div className="p-4">
               <WatchMapPreview fields={fields} onSelect={setSlot} />
             </div>

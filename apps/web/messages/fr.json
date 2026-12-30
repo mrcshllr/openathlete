@@ -5180,6 +5180,8 @@
   "watch_pages_summary": "Pages : {count}",
   "watch_values_summary": "Valeurs : {count}",
   "watch_map_page": "Page carte",
+  "watch_map_heading": "Carte dans le sens de la marche",
+  "watch_map_heading_description": "Tourne avec vous. Désactivé : le nord reste en haut.",
   "watch_laps": "Tours",
   "watch_laps_every": "Tous les {distance}",
   "watch_laps_waypoints": "au point de passage sur un itinéraire",
