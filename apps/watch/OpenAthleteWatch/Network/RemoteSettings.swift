@@ -12,6 +12,9 @@ struct RemoteSportSettings: Codable, Equatable {
   var offRouteAlerts: Bool?
   /// Missing from a server older than the radius of a waypoint
   var waypointRadius: Double?
+  /// Both missing from a server older than the climbs of a route
+  var routeProfile: Bool?
+  var climbAlerts: Bool?
   var showMap: Bool
   /// Missing from a server older than the values under the map
   var mapFields: [String]?
@@ -28,6 +31,8 @@ struct RemoteSportSettings: Codable, Equatable {
     waypointLaps = settings.hasWaypointLaps
     offRouteAlerts = settings.hasOffRouteAlerts
     waypointRadius = settings.waypointReach
+    routeProfile = settings.showsRouteProfile
+    climbAlerts = settings.hasClimbAlerts
     showMap = settings.showMap
     mapFields = settings.mapValues.map(\.rawValue)
     intervalFields = settings.intervalValues.map(\.rawValue)
@@ -45,6 +50,8 @@ struct RemoteSportSettings: Codable, Equatable {
     try container.encode(waypointLaps, forKey: .waypointLaps)
     try container.encode(offRouteAlerts, forKey: .offRouteAlerts)
     try container.encode(waypointRadius, forKey: .waypointRadius)
+    try container.encode(routeProfile, forKey: .routeProfile)
+    try container.encode(climbAlerts, forKey: .climbAlerts)
     try container.encode(showMap, forKey: .showMap)
     try container.encode(mapFields, forKey: .mapFields)
     try container.encode(intervalFields, forKey: .intervalFields)
@@ -69,6 +76,8 @@ struct RemoteSportSettings: Codable, Equatable {
     if let waypointLaps { value.waypointLaps = waypointLaps }
     if let offRouteAlerts { value.offRouteAlerts = offRouteAlerts }
     if let waypointRadius { value.waypointRadius = waypointRadius }
+    if let routeProfile { value.routeProfile = routeProfile }
+    if let climbAlerts { value.climbAlerts = climbAlerts }
     value.showMap = showMap
     if let mapFields, !mapFields.isEmpty { value.mapFields = mapFields }
     if let intervalFields, !intervalFields.isEmpty { value.intervalFields = intervalFields }

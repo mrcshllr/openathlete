@@ -71,7 +71,8 @@ final class MapPageTests: XCTestCase {
     turn("to the first pages", by: -1) { self.page(1).exists || self.page(0).exists }
   }
 
-  /// Pictures of a recording with a route: its fields, line and messages
+  /// Pictures of a recording with a route: its fields, line, profile, climbs
+  /// and messages
   func testFollowsARoute() {
     app.launchArguments = ["-demoRecording", "-demoRoute"]
     app.launch()
@@ -83,6 +84,25 @@ final class MapPageTests: XCTestCase {
     keep("Route 2 Karte")
 
     for (argument, name) in [("-demoWaypoint", "Route 3 Wegpunkt"), ("-demoOffRoute", "Route 4 Abseits")] {
+      app.terminate()
+      app.launchArguments = ["-demoRecording", "-demoRoute", argument]
+      app.launch()
+      XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+      keep(name)
+    }
+
+    // The profile of the route and the climb the athlete is on
+    for (number, title, name) in [
+      (300, "Demo", "Route 5 Profil"), (301, "Anstieg bis Hochthörle", "Route 6 Anstieg"),
+    ] {
+      app.terminate()
+      app.launchArguments = ["-demoRecording", "-demoRoute", "-demoPage", "\(number)"]
+      app.launch()
+      XCTAssertTrue(page(number).waitForExistence(timeout: 60))
+      XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "No \(title) on \(name)")
+      keep(name)
+    }
+    for (argument, name) in [("-demoClimb", "Route 7 Anstieg beginnt"), ("-demoClimbed", "Route 8 Anstieg geschafft")] {
       app.terminate()
       app.launchArguments = ["-demoRecording", "-demoRoute", argument]
       app.launch()

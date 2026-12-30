@@ -11,6 +11,31 @@ struct RouteTarget: Codable {
   var time: TimeInterval
 }
 
+/// What is left of a climb of the route: of the one the athlete is on, else
+/// of the next one ahead, which is then all of it
+struct RouteClimbStatus: Codable, Equatable {
+  /// Which of the route's climbs, from 0, and how many there are
+  var index: Int
+  var count: Int
+  /// The waypoint at its top, where there is one
+  var top: String?
+  /// Metres to its foot; 0 on the climb
+  var ahead: Double
+  var distance: Double
+  var ascent: Double
+  /// Percent, on average
+  var grade: Double
+  /// Seconds at the pace of the day
+  var time: TimeInterval
+  /// Where it starts and ends, in metres from the start of the route
+  var start: Double
+  var end: Double
+
+  var isClimbing: Bool { ahead <= 0 }
+  /// "Anstieg bis Eckbauer", or its number among the route's climbs
+  var title: String { top.map { "Anstieg bis \($0)" } ?? "Anstieg \(index + 1)/\(count)" }
+}
+
 /// Where the athlete stands on the route, for the data fields and the map
 struct RouteStatus: Codable {
   /// The next waypoint; the end after the last one
@@ -18,6 +43,10 @@ struct RouteStatus: Codable {
   var end: RouteTarget
   /// Metres off the route and the way back to it, once it was left
   var offRoute: OffRoute?
+  /// Metres from the start, along the route
+  var progress: Double?
+  /// None once the last climb is behind, or on a route without one
+  var climb: RouteClimbStatus?
 
   struct OffRoute: Codable {
     var distance: Double
@@ -33,6 +62,9 @@ enum RouteEvent: Equatable {
   case finished
   case left
   case back
+  /// The foot of the climb with this index was passed, and its top
+  case climb(Int)
+  case climbed(Int)
 }
 
 /// Finds the athlete on the route, fix by fix. Progress is measured along
@@ -50,6 +82,11 @@ final class RouteFollower {
   private(set) var isFinished = false
   /// The next waypoint; `waypoints.count` once all are behind
   private(set) var nextWaypoint = 0
+  let heights: RouteHeights
+  /// The climb the athlete is on or the next one ahead; `climbs.count` once
+  /// all are behind
+  private(set) var nextClimb = 0
+  private(set) var isClimbing = false
 
   private let distance: [Double]
   /// Seconds expected up to each sample, by the sport
@@ -83,6 +120,11 @@ final class RouteFollower {
   /// on switchbacks and on the way back the line passes near a place long
   /// before it leads there.
   var radius = arrival
+  /// A waypoint this near the top of a climb gives the climb its name
+  private static let named = 150.0
+  /// Joining the route this far up a climb is still its foot: later, in the
+  /// middle of it, there is no start to tell of
+  private static let foot = 100.0
   /// Gone back this far along the route, the athlete may have turned around
   /// where the route itself later comes back the same way. Less is a few
   /// steps back or the GPS wandering during a stop.
@@ -91,6 +133,7 @@ final class RouteFollower {
   init(route: WatchRoute, kind: Sport.Kind) {
     self.route = route
     distance = route.profile.distance
+    heights = RouteHeights(distance: route.profile.distance, altitude: route.profile.altitude)
     if let effort = Self.effort(kind) {
       expected = zip(route.profile.distance, route.track.ascent).map {
         ($0 + effort.climb * $1) / effort.speed
@@ -154,6 +197,7 @@ final class RouteFollower {
     missingSince = state.missingSince
     taken = state.taken
     foreseen = state.foreseen
+    _ = climbEvents(jumped: true)
   }
 
   // MARK: - Fixes
@@ -337,9 +381,40 @@ final class RouteFollower {
       {
         nextWaypoint += 1
       }
-      return events
+      return events + climbEvents(jumped: true)
     }
-    return events + arrivals(at: coordinate)
+    return events + arrivals(at: coordinate) + climbEvents(jumped: false)
+  }
+
+  /// The foot and the top of the climbs that this fix passes. Placed anew on
+  /// the route, the athlete is on the climb that lies there without having
+  /// passed anything, except close above its foot: a route often starts
+  /// uphill.
+  private func climbEvents(jumped: Bool) -> [RouteEvent] {
+    let climbs = heights.climbs
+    if jumped {
+      let here = climbs.firstIndex { $0.end - Self.arrival > progress } ?? climbs.count
+      if here != nextClimb {
+        nextClimb = here
+        isClimbing = false
+      }
+    }
+    var events: [RouteEvent] = []
+    while nextClimb < climbs.count {
+      let climb = climbs[nextClimb]
+      if progress >= climb.end - Self.arrival {
+        if isClimbing, !jumped { events.append(.climbed(nextClimb)) }
+        isClimbing = false
+        nextClimb += 1
+        continue
+      }
+      if !isClimbing, progress >= climb.start {
+        isClimbing = true
+        if !jumped || progress - climb.start <= Self.foot { events.append(.climb(nextClimb)) }
+      }
+      break
+    }
+    return events
   }
 
   /// The waypoints, and the end, that this fix reaches
@@ -391,7 +466,28 @@ final class RouteFollower {
         distance: $0.offset,
         bearing: (atan2($0.east, $0.north) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360))
     } : nil
-    return RouteStatus(waypoint: waypoint, end: end, offRoute: off)
+    return RouteStatus(
+      waypoint: waypoint, end: end, offRoute: off, progress: progress, climb: climb(nextClimb))
+  }
+
+  /// What is left of a climb, from where the athlete is or from its foot
+  func climb(_ index: Int) -> RouteClimbStatus? {
+    let climbs = heights.climbs
+    guard climbs.indices.contains(index) else { return nil }
+    let climb = climbs[index]
+    let from = min(climb.end, max(progress, climb.start))
+    let left = climb.end - from
+    let top = route.waypoints
+      .filter { abs($0.distance - climb.end) <= Self.named }
+      .min { abs($0.distance - climb.end) < abs($1.distance - climb.end) }
+    return RouteClimbStatus(
+      index: index, count: climbs.count, top: top?.name,
+      ahead: max(0, climb.start - progress), distance: left,
+      ascent: max(0, value(route.track.ascent, at: climb.end) - value(route.track.ascent, at: from)),
+      grade: left > 0
+        ? max(0, heights.altitude(at: climb.end) - heights.altitude(at: from)) / left * 100 : 0,
+      time: max(0, value(expected, at: climb.end) - value(expected, at: from)) * dayFactor,
+      start: climb.start, end: climb.end)
   }
 
   /// How much longer than expected today takes, from the way so far. At the

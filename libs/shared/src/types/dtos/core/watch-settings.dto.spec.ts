@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  WATCH_FIELDS,
   WATCH_SPORTS,
   defaultWatchSportSettings,
   resizeWatchPage,
@@ -61,6 +62,28 @@ describe('watch settings', () => {
       watchSportSettingsSchema.safeParse({ ...older, waypointRadius: 0 })
         .success,
     ).toBe(false);
+  });
+
+  it('takes settings of a watch older than the climbs of a route', () => {
+    const { routeProfile, climbAlerts, ...older } =
+      defaultWatchSportSettings('trailRunning');
+    expect([routeProfile, climbAlerts]).toEqual([true, true]);
+    expect(watchSportSettingsSchema.parse(older)).toEqual(older);
+    expect(
+      watchSportSettingsSchema.parse({
+        ...older,
+        routeProfile: false,
+        climbAlerts: false,
+      }),
+    ).toMatchObject({ routeProfile: false, climbAlerts: false });
+    expect(Object.keys(WATCH_FIELDS)).toEqual(
+      expect.arrayContaining([
+        'climbDistance',
+        'climbAscent',
+        'climbGrade',
+        'climbTime',
+      ]),
+    );
   });
 
   it('lays the values under the map and of the interval page out in one row or two', () => {

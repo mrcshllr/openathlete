@@ -98,6 +98,27 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertTrue(store.settings(for: .hiking).hasOffRouteAlerts)
   }
 
+  func testProfileAndClimbsOfARoute() throws {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertTrue(store.settings(for: .hiking).showsRouteProfile)
+    XCTAssertTrue(store.settings(for: .hiking).hasClimbAlerts)
+    var value = RemoteSportSettings(.defaults(for: .hiking))
+    XCTAssertEqual(value.routeProfile, true)
+    XCTAssertEqual(value.climbAlerts, true)
+    value.routeProfile = false
+    value.climbAlerts = false
+    store.take(value, for: .hiking, sent: nil)
+    XCTAssertFalse(store.settings(for: .hiking).showsRouteProfile)
+    XCTAssertFalse(store.settings(for: .hiking).hasClimbAlerts)
+    XCTAssertEqual(RemoteSportSettings(store.settings(for: .hiking)).climbAlerts, false)
+    // A server older than them answers without
+    value.routeProfile = nil
+    value.climbAlerts = nil
+    store.take(value, for: .hiking, sent: nil)
+    XCTAssertFalse(store.settings(for: .hiking).showsRouteProfile)
+    XCTAssertFalse(store.settings(for: .hiking).hasClimbAlerts)
+  }
+
   func testWaypointRadius() throws {
     let store = SettingsStore(defaults: defaults)
     // What the line alone gave before the setting
@@ -173,8 +194,8 @@ final class SettingsSyncTests: XCTestCase {
     let settings = try XCTUnwrap(json["settings"] as? [String: Any])
     XCTAssertEqual(
       Set(settings.keys),
-      ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "waypointRadius", "showMap",
-       "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
+      ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "waypointRadius",
+       "routeProfile", "climbAlerts", "showMap", "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
     XCTAssertEqual((settings["alarms"] as? [String: Any])?.count, 6)

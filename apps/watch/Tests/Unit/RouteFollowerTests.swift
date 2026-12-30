@@ -5,9 +5,11 @@ import XCTest
 
 final class RouteFollowerTests: XCTestCase {
   /// A route through points given in metres east and north of the start, with
-  /// a sample every 25 m, 10 % uphill at 10 s a sample
+  /// a sample every 25 m, 10 % uphill at 10 s a sample. Its height profile is
+  /// level unless given, so that only the tests of climbs meet one.
   private func route(
-    _ corners: [(Double, Double)], waypoints: [RouteWaypoint] = []
+    _ corners: [(Double, Double)], waypoints: [RouteWaypoint] = [],
+    altitude: (Double) -> Double = { _ in 500 }
   ) -> WatchRoute {
     var latlng: [[Double]] = []
     for (from, to) in zip(corners, corners.dropFirst()) {
@@ -25,7 +27,7 @@ final class RouteFollowerTests: XCTestCase {
     return WatchRoute(
       routeId: 1, name: "Test", waypoints: waypoints, updatedAt: "",
       profile: .init(
-        distance: samples.map { $0 * 25 }, altitude: samples.map { 500 + $0 * 2.5 },
+        distance: samples.map { $0 * 25 }, altitude: samples.map { altitude($0 * 25) },
         latlng: latlng),
       track: .init(
         ascent: samples.map { $0 * 2.5 }, descent: samples.map { _ in 0 },
@@ -280,6 +282,88 @@ final class RouteFollowerTests: XCTestCase {
     XCTAssertNil(follower.status().offRoute)
     XCTAssertEqual(walk(follower, [(0, -100), (0, 0), (100, 0)], from: &time), [])
     XCTAssertEqual(follower.progress, 100, accuracy: 10)
+  }
+
+  // MARK: - Climbs
+
+  /// 1 km level, 2 km up at 10 %, 1 km level
+  private static func hill(_ metres: Double) -> Double {
+    500 + max(0, min(2000, metres - 1000)) * 0.1
+  }
+
+  func testTheFootAndTheTopOfAClimbAreTold() {
+    let follower = RouteFollower(
+      route: route(
+        [(0, 0), (4000, 0)], waypoints: [.init(name: "Gipfel", distance: 3050, lap: true)],
+        altitude: Self.hill), kind: .run)
+    XCTAssertEqual(follower.heights.climbs.count, 1)
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(0, 0), (900, 0)], from: &time), [])
+
+    // Ahead: all of it, and how far its foot is
+    var climb = follower.status().climb
+    XCTAssertEqual(climb?.title, "Anstieg bis Gipfel")
+    XCTAssertEqual(climb?.isClimbing, false)
+    XCTAssertEqual(climb?.ahead ?? 0, 100, accuracy: 30)
+    XCTAssertEqual(climb?.distance ?? 0, 2000, accuracy: 30)
+    XCTAssertEqual(climb?.grade ?? 0, 10, accuracy: 0.5)
+
+    XCTAssertEqual(walk(follower, [(900, 0), (2000, 0)], from: &time), [.climb(0)])
+    climb = follower.status().climb
+    XCTAssertEqual(climb?.isClimbing, true)
+    XCTAssertEqual(climb?.distance ?? 0, 1000, accuracy: 30)
+    XCTAssertEqual(climb?.grade ?? 0, 10, accuracy: 0.5)
+    // The route's own sums, as the fields to a waypoint: 2.5 m a sample
+    XCTAssertEqual(climb?.ascent ?? 0, 100, accuracy: 5)
+    XCTAssertGreaterThan(climb?.time ?? 0, 0)
+
+    XCTAssertEqual(
+      walk(follower, [(2000, 0), (3100, 0)], from: &time), [.climbed(0), .waypoint(0)])
+    XCTAssertNil(follower.status().climb)
+    XCTAssertEqual(walk(follower, [(3100, 0), (4000, 0)], from: &time), [.finished])
+  }
+
+  func testARouteThatStartsUphillTellsItsClimb() {
+    let follower = RouteFollower(
+      route: route([(0, 0), (2000, 0)], altitude: { 500 + $0 * 0.1 }), kind: .run)
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(0, 0), (100, 0)], from: &time), [.climb(0)])
+    XCTAssertEqual(follower.status().climb?.title, "Anstieg 1/1")
+  }
+
+  func testJoiningInTheMiddleOfAClimbTellsNoFoot() {
+    let follower = RouteFollower(
+      route: route([(0, 0), (4000, 0)], altitude: Self.hill), kind: .run)
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(2000, -300), (2000, 0), (2500, 0)], from: &time), [])
+    XCTAssertEqual(follower.status().climb?.isClimbing, true)
+    XCTAssertEqual(walk(follower, [(2500, 0), (3200, 0)], from: &time), [.climbed(0)])
+  }
+
+  func testAClimbIsFoundAgainAfterARestart() {
+    let planned = route([(0, 0), (4000, 0)], altitude: Self.hill)
+    let follower = RouteFollower(route: planned, kind: .run)
+    var time = 0.0
+    walk(follower, [(0, 0), (2000, 0)], from: &time)
+
+    let restored = RouteFollower(route: planned, kind: .run)
+    restored.restore(follower.state)
+    XCTAssertEqual(restored.status().climb?.isClimbing, true)
+    XCTAssertEqual(walk(restored, [(2000, 0), (3200, 0)], from: &time), [.climbed(0)])
+  }
+
+  func testTurningBeforeTheTopLeavesTheClimbBehind() {
+    // Up 2 km and down the same way; the athlete turns 300 m below the top
+    let follower = RouteFollower(
+      route: route(
+        [(0, 0), (2000, 0), (0, 0)], altitude: { 500 + (2000 - abs($0 - 2000)) * 0.1 }),
+      kind: .run)
+    XCTAssertEqual(follower.heights.climbs.count, 1)
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(0, 0), (1700, 0)], from: &time), [.climb(0)])
+    XCTAssertEqual(walk(follower, [(1700, 0), (1000, 0)], from: &time), [])
+    XCTAssertEqual(follower.progress, 3000, accuracy: 30)
+    XCTAssertNil(follower.status().climb)
   }
 
   func testABrokenRouteIsRefused() {

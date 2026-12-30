@@ -184,6 +184,20 @@ function SportSettings({
             checked={settings.offRouteAlerts ?? true}
             onChange={(offRouteAlerts) => update({ offRouteAlerts })}
           />
+          <SwitchRow
+            id="watch-route-profile"
+            title={m.watch_route_profile()}
+            description={m.watch_route_profile_description()}
+            checked={settings.routeProfile ?? true}
+            onChange={(routeProfile) => update({ routeProfile })}
+          />
+          <SwitchRow
+            id="watch-climb-alerts"
+            title={m.watch_climb_alerts()}
+            description={m.watch_climb_alerts_description()}
+            checked={settings.climbAlerts ?? true}
+            onChange={(climbAlerts) => update({ climbAlerts })}
+          />
           <ChoiceRow
             id="watch-ngp-window"
             title={m.watch_ngp_window()}

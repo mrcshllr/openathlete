@@ -92,6 +92,14 @@ struct SportSettings: Codable, Hashable {
   var offRouteAlerts: Bool?
   var hasOffRouteAlerts: Bool { offRouteAlerts ?? true }
 
+  /// On a route, the pages with its height profile and with its climbs
+  var routeProfile: Bool?
+  var showsRouteProfile: Bool { routeProfile ?? true }
+
+  /// A word and a vibration at the foot and at the top of a route's climbs
+  var climbAlerts: Bool?
+  var hasClimbAlerts: Bool { climbAlerts ?? true }
+
   /// Both only on this watch, the server does not keep them:
   /// The position with less effort, for the long days. Less exact.
   var enduranceGps: Bool?

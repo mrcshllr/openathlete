@@ -36,6 +36,8 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
   // Route: to the next waypoint, and to the end
   case waypointDistance, waypointAscent, waypointDescent, waypointTime, waypointArrival
   case endDistance, endAscent, endDescent, endTime, endArrival
+  // Route: what is left of the climb the athlete is on, else of the next one
+  case climbDistance, climbAscent, climbGrade, climbTime
 
   var id: String { rawValue }
 
@@ -95,16 +97,19 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .cadenceBand: return [.graphic, .form]
     case .stepRemaining: return [.session, .time, .distance]
     case .stepTarget, .stepValue, .stepAverage, .stepNumber: return [.session]
-    case .waypointDistance, .endDistance: return [.route, .distance]
-    case .waypointAscent, .waypointDescent, .endAscent, .endDescent: return [.route, .altitude]
-    case .waypointTime, .waypointArrival, .endTime, .endArrival: return [.route, .time]
+    case .waypointDistance, .endDistance, .climbDistance: return [.route, .distance]
+    case .waypointAscent, .waypointDescent, .endAscent, .endDescent, .climbAscent, .climbGrade:
+      return [.route, .altitude]
+    case .waypointTime, .waypointArrival, .endTime, .endArrival, .climbTime:
+      return [.route, .time]
     }
   }
 
   // One name for one meaning, in the picker and on the watch face: every
   // average carries Ø, the weighted ones (NGP, NP) included; the live value
   // has the bare name; R- is the current lap, LR- the last one. WP- is what is
-  // left to the next waypoint, ENDE- to the end of the route.
+  // left to the next waypoint, ENDE- to the end of the route, ANST- to the top
+  // of the climb.
 
   /// The name in the field picker
   var title: String {
@@ -186,6 +191,10 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .endDescent: return "Ende Abstieg"
     case .endTime: return "Ende ETE (Restzeit)"
     case .endArrival: return "Ende ETA (Ankunft)"
+    case .climbDistance: return "Anstieg Distanz"
+    case .climbAscent: return "Anstieg Aufstieg"
+    case .climbGrade: return "Anstieg Steigung Ø"
+    case .climbTime: return "Anstieg ETE (Restzeit)"
     }
   }
 
@@ -268,6 +277,10 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .endDescent: return "ENDE-ABSTIEG"
     case .endTime: return "ENDE-ETE"
     case .endArrival: return "ENDE-ETA"
+    case .climbDistance: return "ANST-DISTANZ"
+    case .climbAscent: return "ANST-AUFSTIEG"
+    case .climbGrade: return "ANST-STEIGUNG Ø"
+    case .climbTime: return "ANST-ETE"
     }
   }
 
@@ -281,6 +294,8 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
       return "Schnitt der letzten \(ngpMinutes) Minuten, was davor war, zählt nicht"
     case .normalizedGradedPace:
       return "Schnitt vom Start bis jetzt"
+    case .climbDistance, .climbAscent, .climbGrade, .climbTime:
+      return "Was vom Anstieg der Route übrig ist, auf dem du bist; sonst der nächste voraus"
     default: return nil
     }
   }
@@ -434,7 +449,18 @@ extension DataField {
     case .endTime: return remaining(m.route?.end) { FieldValue(text: f.duration($0.time)) }
     case .endArrival:
       return remaining(m.route?.end) { FieldValue(text: f.clock(m.clock + $0.time)) }
+    case .climbDistance: return climb(m) { f.distance($0.distance) }
+    case .climbAscent: return climb(m) { f.meters($0.ascent) }
+    case .climbGrade: return climb(m) { FieldValue(text: f.integer($0.grade), unit: "%") }
+    case .climbTime: return climb(m) { FieldValue(text: f.duration($0.time)) }
     }
+  }
+
+  /// Nothing to show without a climb ahead
+  private func climb(
+    _ m: MetricsSnapshot, _ show: (RouteClimbStatus) -> FieldValue
+  ) -> FieldValue {
+    m.route?.climb.map(show) ?? FieldValue(text: "--")
   }
 
   /// Nothing to show without a route

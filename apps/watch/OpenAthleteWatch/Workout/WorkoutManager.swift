@@ -51,7 +51,10 @@ final class WorkoutManager: NSObject {
   private(set) var stepSummary: StepResult?
   /// The route to follow, as the map draws it
   private(set) var mapRoute: MapRoute?
-  /// A waypoint reached, or the route left, shown for 5 s over the pages
+  /// Its heights and climbs, as the profile pages draw them
+  private(set) var routeProfile: RouteProfile?
+  /// A waypoint reached, a climb begun or done, or the route left, shown for
+  /// 5 s over the pages
   private(set) var routeNotice: RouteNotice?
   /// A sensor lost or back, shown for 5 s over the pages
   private(set) var sensorNotice: SensorNotice?
@@ -362,6 +365,7 @@ final class WorkoutManager: NSObject {
     follower = valid.map { RouteFollower(route: $0, kind: sport.kind) }
     follower?.radius = settings.waypointReach
     mapRoute = valid.map(MapRoute.init)
+    routeProfile = valid.map(RouteProfile.init)
   }
 
   /// The route's waypoints make the laps, in place of the distance
@@ -374,7 +378,18 @@ final class WorkoutManager: NSObject {
     let events = follower.update(
       location.coordinate, accuracy: location.horizontalAccuracy,
       activeTime: activeTime(at: location.timestamp))
-    for event in events { handle(event, follower, course: location.course) }
+    // Where a waypoint is the top of a climb, its word stays: it has the lap
+    let arrives = events.contains { event in
+      if case .waypoint = event { return true }
+      return event == .finished
+    }
+    for event in events {
+      switch event {
+      case .climb, .climbed:
+        if !arrives { handle(event, follower, course: location.course) }
+      default: handle(event, follower, course: location.course)
+      }
+    }
     showProgress()
   }
 
@@ -413,6 +428,15 @@ final class WorkoutManager: NSObject {
     case .back:
       guard settings.hasOffRouteAlerts else { return }
       if case .left = routeNotice?.kind { routeNotice = nil }
+      play(.success)
+    case .climb(let index):
+      guard settings.hasClimbAlerts, let climb = follower.climb(index) else { return }
+      show(.climb(climb))
+      play(.notification)
+    case .climbed:
+      // The next one by now, if the route has another
+      guard settings.hasClimbAlerts else { return }
+      show(.climbed(next: status.climb))
       play(.success)
     }
   }
@@ -1180,9 +1204,35 @@ final class WorkoutManager: NSObject {
     /// Apple Health, the GPS or their permission dialogs
     static let isDemo = ProcessInfo.processInfo.arguments.contains("-demoRecording")
 
-    /// On through the first waypoint, with two ahead
+    /// Metres above sea level along the demo route: level to the first
+    /// waypoint, up to the second ever steeper, down, and up to the third
+    private static func demoAltitude(_ metres: Double) -> Double {
+      let legs: [(to: Double, grade: Double)] = [
+        (500, 0.01), (1100, 0.06), (1700, 0.12), (2200, 0.18), (2600, 0.24), (3200, -0.08),
+        (4100, 0.11), (5000, -0.05),
+      ]
+      var altitude = 1000.0
+      var from = 0.0
+      for leg in legs {
+        altitude += (min(metres, leg.to) - from) * leg.grade
+        if metres <= leg.to { break }
+        from = leg.to
+      }
+      return altitude
+    }
+
+    /// On through the first waypoint and onto the first climb, with two
+    /// waypoints ahead
     private func startDemoRoute() {
       let samples = 0..<200
+      let altitude = samples.map { Self.demoAltitude(Double($0) * 25) }
+      var ascent: [Double] = [0]
+      var descent: [Double] = [0]
+      for index in 1..<altitude.count {
+        let step: Double = altitude[index] - altitude[index - 1]
+        ascent.append(ascent[index - 1] + max(0, step))
+        descent.append(descent[index - 1] + max(0, -step))
+      }
       let planned = WatchRoute(
         routeId: 1, name: "Demo",
         waypoints: [
@@ -1192,14 +1242,12 @@ final class WorkoutManager: NSObject {
         ],
         updatedAt: "",
         profile: .init(
-          distance: samples.map { Double($0) * 25 },
-          altitude: samples.map { 1000 + Double($0) * 2 },
+          distance: samples.map { Double($0) * 25 }, altitude: altitude,
           latlng: samples.map {
             [47.4210 + Double($0) * 0.0002, 10.9850 + Double($0) * 0.0001]
           }),
         track: .init(
-          ascent: samples.map { Double($0) * 2 }, descent: samples.map { _ in 0 },
-          seconds: samples.map { Double($0) * 12 }))
+          ascent: ascent, descent: descent, seconds: samples.map { Double($0) * 12 }))
       let follower = RouteFollower(route: planned, kind: .run)
       for (index, latlng) in planned.profile.latlng.prefix(31).enumerated() {
         _ = follower.update(
@@ -1209,6 +1257,7 @@ final class WorkoutManager: NSObject {
       mapRoute = MapRoute(planned)
       mapRoute?.progress = follower.index(before: follower.progress)
       mapRoute?.nextWaypoint = follower.nextWaypoint
+      routeProfile = RouteProfile(planned)
       snapshot.route = follower.status()
       settings.mapValues = [.waypointDistance, .waypointAscent, .waypointArrival, .endArrival]
       settings.pages[0] = DataPage([
@@ -1222,6 +1271,12 @@ final class WorkoutManager: NSObject {
         routeNotice = RouteNotice(
           kind: .waypoint(
             name: "Eibsee", lap: MetricsSnapshot.preview.lastLap, next: follower.status().waypoint))
+      }
+      if ProcessInfo.processInfo.arguments.contains("-demoClimb"), let climb = follower.climb(0) {
+        routeNotice = RouteNotice(kind: .climb(climb))
+      }
+      if ProcessInfo.processInfo.arguments.contains("-demoClimbed") {
+        routeNotice = RouteNotice(kind: .climbed(next: follower.climb(1)))
       }
     }
 

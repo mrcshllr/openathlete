@@ -202,7 +202,11 @@ extension MetricsSnapshot {
     m.lapGoal = 1000
     m.route = RouteStatus(
       waypoint: RouteTarget(name: "Hütte", distance: 2350, ascent: 184, descent: 36, time: 1080),
-      end: RouteTarget(name: "Ziel", distance: 9700, ascent: 412, descent: 655, time: 3890))
+      end: RouteTarget(name: "Ziel", distance: 9700, ascent: 412, descent: 655, time: 3890),
+      progress: 4300,
+      climb: RouteClimbStatus(
+        index: 0, count: 2, top: "Hütte", ahead: 0, distance: 1900, ascent: 176, grade: 9,
+        time: 940, start: 3100, end: 6200))
     return m
   }
 }

@@ -18,11 +18,13 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   Ein Feld, das zu mehreren Rubriken passt (VAM etwa zu Höhe und Geschwindigkeit), steht
   in jeder davon. Die Ziffern werden so groß gezeichnet, wie es die Zahl der Felder zulässt;
   bei 5 und 7 Feldern steht das einzelne Feld groß unten in der Mitte.
-- **Blättern:** seitlich wischen, durch Steuerung, Datenseiten, Intervall und Karte. Mit
+- **Blättern:** seitlich wischen, durch Steuerung, Datenseiten, Intervall, auf einer Route
+  ihr Profil und ihre Anstiege, und Karte. Mit
   Handschuhen oder nassen Fingern blättert auch die Digital Crown, nur auf der Karte zoomt sie.
 - **Bezeichnungen:** Ø steht an jedem Durchschnitt, auch an den gewichteten (NGP Ø, NP Ø).
   Ohne Zusatz ist es der aktuelle Wert, „R-“ ist die laufende Runde, „LR-“ die letzte.
-  „WP-“ zählt bis zum nächsten Wegpunkt der Route, „ENDE-“ bis zu ihrem Ende.
+  „WP-“ zählt bis zum nächsten Wegpunkt der Route, „ENDE-“ bis zu ihrem Ende, „ANST-“ bis
+  zum höchsten Punkt des Anstiegs.
 - **Grafische Felder:** Zonenbogen (Puls, Leistung), Verlauf der letzten 5 Minuten (Puls,
   Pace oder Geschwindigkeit, NGP, Leistung), Pace gegen Ø, Zeit in Zonen, Höhenprofil,
   Rundenvergleich, Fortschritt der Runde, Steigung und Kadenz gegen Ø. In einer ganzen Zeile
@@ -165,6 +167,25 @@ beim Öffnen und behält sie für unterwegs. Vor dem Start wählst du die Route 
   damit Serpentinen und Rückwege nicht zu früh auslösen. Das Ende der Route zählt genauso.
 - **Abseits der Route:** nach 10 Sekunden mit mehr als 40 m Abstand vibriert die Uhr und zeigt
   Entfernung und Richtung zurück. Beides ist je Sportart abschaltbar.
+- **Profil der Route:** eine eigene Seite mit dem Höhenprofil der ganzen Route. Was hinter dir
+  liegt, ist orange, der Rest grau, die Wegpunkte tragen ihre Nummern, der Punkt bist du.
+  Darunter stehen Distanz, Aufstieg, ETE und ETA bis zum Ende.
+- **Anstiege:** Die Uhr findet die Anstiege der Route selbst: mindestens 50 m Aufstieg auf
+  mindestens 300 m Weg mit im Schnitt 3 % oder mehr. Eine Senke von weniger als 20 m (bei
+  langen Anstiegen ein Zehntel des schon Gestiegenen) beendet einen Anstieg nicht; der flache
+  Weg zum Fuß und hinter dem höchsten Punkt gehört nicht dazu. Die Seite „Anstieg“ zeigt den
+  Anstieg, auf dem du bist, sonst den nächsten voraus mit der Distanz bis zu seinem Fuß:
+  sein Profil nach Steilheit gefärbt (unter 8 %, 8 bis 14 %, 14 bis 20 %, über 20 %), den
+  Teil hinter dir abgedunkelt, darunter Distanz, Aufstieg, Steigung Ø und ETE bis oben. Liegt
+  ein Wegpunkt höchstens 150 m vom höchsten Punkt, heißt der Anstieg nach ihm („Anstieg bis
+  Eckbauer“), sonst trägt er seine Nummer („Anstieg 2/3“). Die vier Werte gibt es auch als
+  Felder für jede Datenseite (ANST-).
+- **Meldung am Anstieg:** Am Fuß vibriert die Uhr und zeigt 5 Sekunden lang, was kommt; oben
+  meldet sie „Anstieg geschafft“ und den nächsten Anstieg. Erreichst du gleichzeitig einen
+  Wegpunkt, bleibt dessen Meldung stehen. Wer mitten in einem Anstieg auf die Route kommt,
+  bekommt keine Meldung zum Fuß. Seiten und Meldung sind je Sportart abschaltbar
+  (Einstellungen > Sportart > „Profil und Anstiege der Route“ und unter Alarme „Anstiege der
+  Route“, oder in der App unter Apple Watch).
 
 **Offline-Karte:** In der App stellst du zu einer Route eine Karte bereit (Breite und
 Feinheit wählbar), auf der Uhr lädst du sie mit „Karte laden“. Sie kommt von deinem eigenen

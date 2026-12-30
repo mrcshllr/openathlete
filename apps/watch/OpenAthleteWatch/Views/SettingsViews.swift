@@ -114,6 +114,11 @@ struct SportSettingsView: View {
             }
           }
         }
+        Toggle(
+          "Profil und Anstiege der Route",
+          isOn: Binding(
+            get: { settings.showsRouteProfile },
+            set: { value in store.update(sport) { $0.routeProfile = value } }))
         NavigationLink {
           IntervalValuesEditorView(sport: sport)
         } label: {
@@ -150,6 +155,11 @@ struct SportSettingsView: View {
           isOn: Binding(
             get: { settings.hasOffRouteAlerts },
             set: { value in store.update(sport) { $0.offRouteAlerts = value } }))
+        Toggle(
+          "Anstiege der Route",
+          isOn: Binding(
+            get: { settings.hasClimbAlerts },
+            set: { value in store.update(sport) { $0.climbAlerts = value } }))
       }
 
       Section {

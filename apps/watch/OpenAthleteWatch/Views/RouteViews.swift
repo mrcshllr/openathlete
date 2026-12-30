@@ -230,6 +230,10 @@ struct RouteNotice: Identifiable {
     case finished
     /// With the direction of travel, for the arrow
     case left(RouteStatus.OffRoute, course: Double?)
+    /// At the foot of a climb, with all of it
+    case climb(RouteClimbStatus)
+    /// At its top, with the next one, if the route has another
+    case climbed(next: RouteClimbStatus?)
   }
   let id = UUID()
   var kind: Kind
@@ -249,6 +253,8 @@ struct RouteNoticeOverlay: View {
           Text("Ziel erreicht").font(.headline)
         }
       case .left(let off, let course): left(off, course)
+      case .climb(let climb): self.climb(climb)
+      case .climbed(let next): climbed(next)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -278,6 +284,45 @@ struct RouteNoticeOverlay: View {
         "\(Self.text(Format.distance(next.distance))) · ↑ \(Self.text(Format.meters(next.ascent))) · \(Format.duration(next.time))"
       )
       .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+    }
+    .padding(10)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+  }
+
+  private func climb(_ climb: RouteClimbStatus) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Label(climb.title, systemImage: "arrow.up.right.circle.fill")
+        .font(.headline).foregroundStyle(.orange).lineLimit(2)
+      Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 2) {
+        GridRow {
+          figure("ANST-DISTANZ", Self.text(Format.distance(climb.distance)))
+          figure("ANST-AUFSTIEG", Self.text(Format.meters(climb.ascent)))
+        }
+        GridRow {
+          figure("ANST-STEIGUNG Ø", "\(Format.integer(climb.grade)) %")
+          figure("ANST-ETE", Format.duration(climb.time))
+        }
+      }
+    }
+    .padding(10)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+  }
+
+  private func climbed(_ next: RouteClimbStatus?) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Label("Anstieg geschafft", systemImage: "checkmark.circle.fill")
+        .font(.headline).foregroundStyle(.green).lineLimit(2)
+      Divider().padding(.vertical, 1)
+      if let next {
+        Text("Weiter: \(RouteClimbPage.title(next))")
+          .font(.footnote.weight(.semibold)).lineLimit(2)
+        Text(
+          "\(Self.text(Format.distance(next.distance))) · ↑ \(Self.text(Format.meters(next.ascent))) · \(Format.integer(next.grade)) %"
+        )
+        .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+      } else {
+        Text("Kein Anstieg mehr voraus").font(.footnote.weight(.semibold))
+      }
     }
     .padding(10)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

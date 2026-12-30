@@ -43,6 +43,7 @@ const lap = (field: string) => m.watch_field_lap({ field });
 const lastLap = (field: string) => m.watch_field_last_lap({ field });
 const waypoint = (field: string) => m.watch_field_waypoint({ field });
 const end = (field: string) => m.watch_field_end({ field });
+const climb = (field: string) => m.watch_field_climb({ field });
 const trend = (field: string) => m.watch_field_trend({ field });
 const zoneArc = (field: string) => m.watch_field_zone_arc({ field });
 const againstAverage = (field: string) =>
@@ -127,6 +128,10 @@ const FIELDS: Record<WatchField, [label: () => string, sample?: string]> = {
   endDescent: [() => end(m.watch_field_descent()), '905'],
   endTime: [() => end(m.watch_field_ete()), '1:52:10'],
   endArrival: [() => end(m.watch_field_eta()), '12:16'],
+  climbDistance: [() => climb(m.distance()), '1.90'],
+  climbAscent: [() => climb(m.watch_field_ascent()), '176'],
+  climbGrade: [() => climb(average(m.slope())), '9'],
+  climbTime: [() => climb(m.watch_field_ete()), '15:40'],
 };
 
 /** What a field shows, where the names alone leave open which one to take */
@@ -140,6 +145,11 @@ export const watchFieldExplanation = (
       return m.watch_field_ngp_rolling_help();
     case 'normalizedGradedPace':
       return m.watch_field_ngp_total_help();
+    case 'climbDistance':
+    case 'climbAscent':
+    case 'climbGrade':
+    case 'climbTime':
+      return m.watch_field_climb_help();
     default:
       return undefined;
   }

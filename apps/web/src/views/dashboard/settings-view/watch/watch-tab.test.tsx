@@ -158,6 +158,23 @@ describe('Apple Watch settings', () => {
     expect(radius()).toBe('10 m');
   });
 
+  it('switches the profile pages and the climb alerts of a route', async () => {
+    const { routeProfile: _, climbAlerts: __, ...older } = running;
+    // On for a watch app older than them, as the watch itself has it
+    api.getSettings.mockResolvedValue({ sports: [entry(older)] });
+    await render();
+    const checked = (id: string) =>
+      element.querySelector(id)?.getAttribute('aria-checked');
+    expect(checked('#watch-route-profile')).toBe('true');
+    expect(checked('#watch-climb-alerts')).toBe('true');
+    await click(element.querySelector('#watch-route-profile'));
+    await click(element.querySelector('#watch-climb-alerts'));
+    expect(api.saveSettings.mock.lastCall![0].settings).toMatchObject({
+      routeProfile: false,
+      climbAlerts: false,
+    });
+  });
+
   it('goes back to what is saved when saving fails', async () => {
     api.saveSettings.mockRejectedValue(new Error('synthetic failure'));
     await render();

@@ -120,6 +120,10 @@ export const WATCH_FIELDS = {
   endDescent: ['route', 'altitude'],
   endTime: ['route', 'time'],
   endArrival: ['route', 'time'],
+  climbDistance: ['route', 'distance'],
+  climbAscent: ['route', 'altitude'],
+  climbGrade: ['route', 'altitude'],
+  climbTime: ['route', 'time'],
 } as const satisfies Record<string, readonly WatchFieldCategory[]>;
 
 export type WatchField = keyof typeof WATCH_FIELDS;
@@ -192,6 +196,13 @@ export const watchSportSettingsSchema = z.object({
    * and its notice. Left out by a watch app older than the setting.
    */
   waypointRadius: z.number().min(10).max(500).optional(),
+  /**
+   * On a route, the pages with its height profile and with its climbs. Left
+   * out, like the next one, by a watch app older than them.
+   */
+  routeProfile: z.boolean().optional(),
+  /** Vibrate at the foot and at the top of a route's climbs */
+  climbAlerts: z.boolean().optional(),
   showMap: z.boolean(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
@@ -328,6 +339,8 @@ export function defaultWatchSportSettings(
     waypointLaps: true,
     offRouteAlerts: true,
     waypointRadius: WATCH_DEFAULT_WAYPOINT_RADIUS,
+    routeProfile: true,
+    climbAlerts: true,
     showMap: true,
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],

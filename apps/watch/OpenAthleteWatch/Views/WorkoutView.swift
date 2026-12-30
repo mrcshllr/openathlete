@@ -2,7 +2,8 @@ import SwiftUI
 import WatchKit
 
 /// The recording's pages, side by side: the controls first (left), then the
-/// data pages, the planned session and the map. A swipe turns them, on the
+/// data pages, the planned session, the profile and the climbs of a route,
+/// and the map. A swipe turns them, on the
 /// map one over its values, as a finger on the map itself moves it. The
 /// Digital Crown turns them too, for wet fingers and gloves, except on the
 /// map, which it zooms.
@@ -22,6 +23,8 @@ struct WorkoutView: View {
 
   private static let intervalPage = 100
   private static let mapPage = 200
+  private static let profilePage = 300
+  private static let climbPage = 301
 
   /// The first data page; the UI tests start on the one they look at
   private static var firstPage: Int {
@@ -48,8 +51,18 @@ struct WorkoutView: View {
   private var pages: [Int] {
     var tags = Array(0...workout.settings.pages.count)
     if workout.hasSession { tags.append(Self.intervalPage) }
+    if let profile = routeProfile {
+      tags.append(Self.profilePage)
+      if !profile.heights.climbs.isEmpty { tags.append(Self.climbPage) }
+    }
+    // The last one: the crown zooms the map, and does not turn on from it
     if workout.settings.showMap { tags.append(Self.mapPage) }
     return tags
+  }
+
+  /// The route that is followed, if its pages are wanted
+  private var routeProfile: RouteProfile? {
+    workout.settings.showsRouteProfile ? workout.routeProfile : nil
   }
 
   var body: some View {
@@ -63,6 +76,16 @@ struct WorkoutView: View {
         IntervalPageView { isShowingSteps = true }
           .environment(\.isPageShown, shows(Self.intervalPage))
           .tag(Self.intervalPage)
+      }
+      if let profile = routeProfile {
+        RouteProfilePage(profile: profile)
+          .environment(\.isPageShown, shows(Self.profilePage))
+          .tag(Self.profilePage)
+        if !profile.heights.climbs.isEmpty {
+          RouteClimbPage(profile: profile)
+            .environment(\.isPageShown, shows(Self.climbPage))
+            .tag(Self.climbPage)
+        }
       }
       if settings.showMap {
         MapPageView(camera: camera, isCovered: isMapLarge) { isMapLarge = true }
