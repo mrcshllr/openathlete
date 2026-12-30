@@ -1,0 +1,4 @@
+mapbox-vector-tile==2.3.0
+numpy==2.5.3
+pillow==13.0.0.post1
+pmtiles==3.8.2

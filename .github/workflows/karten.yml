@@ -1,0 +1,97 @@
+# Builds the vector map of the watch app and publishes it as files of the
+# release "karten" of this fork, so that the NAS only cuts areas out of it.
+# See selfhost/karten/README.md.
+name: Karten
+
+on:
+  schedule:
+    # Once a month: paths and huts do not change faster
+    - cron: '23 1 2 * *'
+  workflow_dispatch:
+  push:
+    branches: [selfhost, 'claude/**']
+    paths: ['selfhost/karten/**', '!selfhost/karten/README.md', '.github/workflows/karten.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: karten
+  cancel-in-progress: false
+
+env:
+  PLANETILER_VERSION: 0.12.0
+  PMTILES_VERSION: v1.31.2
+
+jobs:
+  build:
+    name: Build ${{ matrix.area }}
+    # Only the fork has the watch app
+    if: github.repository != 'openathleteorg/openathlete'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        area: [alpen]
+    permissions:
+      contents: write
+    env:
+      AREA: ${{ matrix.area }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gdal-bin osmium-tool
+          pip install --quiet -r selfhost/karten/requirements.txt
+          go install "github.com/protomaps/go-pmtiles@$PMTILES_VERSION"
+          mkdir -p "$RUNNER_TEMP/bin"
+          mv "$(go env GOPATH)/bin/go-pmtiles" "$RUNNER_TEMP/bin/pmtiles"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/planetiler.jar" \
+            "https://github.com/onthegomap/planetiler/releases/download/v$PLANETILER_VERSION/planetiler.jar"
+
+      - name: Build
+        env:
+          PLANETILER: ${{ runner.temp }}/planetiler.jar
+          KARTE_XMX: -Xmx10g
+        run: |
+          df -h "$RUNNER_TEMP"
+          python selfhost/karten/build.py "$AREA" "$RUNNER_TEMP/work" "$RUNNER_TEMP/out"
+          ls -l "$RUNNER_TEMP/out"
+
+      - name: Check
+        run: python selfhost/karten/check.py "$RUNNER_TEMP/out" "$AREA"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Not "latest", and no version tag: this is no release of OpenAthlete
+          gh release view karten > /dev/null 2>&1 || gh release create karten \
+            --target "$GITHUB_SHA" --latest=false --prerelease --title 'Karten für die Watch-App' \
+            --notes-file selfhost/karten/release.md
+          gh release edit karten --notes-file selfhost/karten/release.md
+          # The list last: it names the size and checksum of the files
+          gh release upload karten --clobber "$RUNNER_TEMP/out"/*.pmtiles
+          gh release upload karten --clobber "$RUNNER_TEMP/out/$AREA.json"
+          {
+            echo "### Karten: $AREA"
+            jq -r '.packages[] | "- \(.name): Karte \(.map.bytes / 1e6 | round) MB, Höhen \(.height.bytes / 1e6 | round) MB"' "$RUNNER_TEMP/out/$AREA.json"
+            jq -r '"OpenStreetMap bis \(.osm)"' "$RUNNER_TEMP/out/$AREA.json"
+          } >> "$GITHUB_STEP_SUMMARY"
