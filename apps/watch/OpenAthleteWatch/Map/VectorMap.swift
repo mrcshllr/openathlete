@@ -122,7 +122,10 @@ final class VectorMap {
       grid, column: (key.x - source.x << step) * count - 1,
       row: (key.y - source.y << step) * count - 1, side: count + 2, metres: Float(metres))
     var pixels = [UInt8](repeating: 0, count: shade.count * 4)
-    for index in shade.indices { pixels[index * 4 + 3] = shade[index] }
+    // From close, the heights are too coarse for the shade: pale, it no longer
+    // looks like smudges
+    let strength = key.z < 16 ? 4 : key.z == 16 ? 3 : 2
+    for index in shade.indices { pixels[index * 4 + 3] = UInt8(Int(shade[index]) * strength / 4) }
     guard let provider = CGDataProvider(data: Data(pixels) as CFData),
       let image = CGImage(
         width: count + 2, height: count + 2, bitsPerComponent: 8, bitsPerPixel: 32,
