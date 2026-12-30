@@ -7,11 +7,13 @@ import {
   WATCH_AUTO_LAPS,
   WATCH_DEFAULT_INTERVAL_FIELDS,
   WATCH_DEFAULT_MAP_FIELDS,
+  WATCH_DEFAULT_WAYPOINT_RADIUS,
   WATCH_MAX_FIELDS,
   WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
   WATCH_MAX_PAGES,
   WATCH_NGP_WINDOWS,
+  WATCH_WAYPOINT_RADII,
   WatchSportSettings,
   resizeWatchPage,
 } from '@openathlete/shared';
@@ -85,6 +87,18 @@ export function LapsPage({ settings, update }: SportPageProps) {
         description={m.watch_waypoint_laps_description()}
         checked={settings.waypointLaps ?? true}
         onChange={(waypointLaps) => update({ waypointLaps })}
+      />
+      <ChoiceRow
+        id="watch-waypoint-radius"
+        title={m.watch_waypoint_radius()}
+        description={m.watch_waypoint_radius_description()}
+        value={settings.waypointRadius ?? WATCH_DEFAULT_WAYPOINT_RADIUS}
+        choices={withCurrent<number>(
+          WATCH_WAYPOINT_RADII,
+          settings.waypointRadius ?? WATCH_DEFAULT_WAYPOINT_RADIUS,
+        )}
+        label={(meters) => `${meters} m`}
+        onChange={(waypointRadius) => update({ waypointRadius })}
       />
     </SettingsPanel>
   );

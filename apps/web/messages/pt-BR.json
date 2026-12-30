@@ -5341,6 +5341,8 @@
   "watch_field_end": "Fim da rota: {field}",
   "watch_waypoint_laps": "Volta em cada ponto de passagem",
   "watch_waypoint_laps_description": "Em uma rota com pontos de passagem, eles marcam as voltas no lugar da distância.",
+  "watch_waypoint_radius": "Ponto de passagem alcançado a",
+  "watch_waypoint_radius_description": "Um ponto de passagem conta como alcançado dentro deste raio, mesmo se você passar ao lado dele fora da rota. Um valor maior marca a volta mais cedo.",
   "watch_off_route": "Alerta de saída da rota",
   "watch_off_route_description": "Vibra quando você sai da rota e quando volta a ela.",
   "routes_tab": "Rotas",

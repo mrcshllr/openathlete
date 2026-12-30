@@ -5341,6 +5341,8 @@
   "watch_field_end": "Einde route: {field}",
   "watch_waypoint_laps": "Ronde bij elk waypoint",
   "watch_waypoint_laps_description": "Op een route met waypoints maken die de rondes, niet de afstand.",
+  "watch_waypoint_radius": "Waypoint bereikt binnen",
+  "watch_waypoint_radius_description": "Binnen deze afstand geldt een waypoint als bereikt, ook als je er naast de route langs gaat. Een grotere waarde start de ronde eerder.",
   "watch_off_route": "Waarschuwing naast de route",
   "watch_off_route_description": "Trilt als je de route verlaat en als je er weer op bent.",
   "routes_tab": "Routes",

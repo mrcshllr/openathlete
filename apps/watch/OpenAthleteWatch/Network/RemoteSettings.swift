@@ -10,6 +10,8 @@ struct RemoteSportSettings: Codable, Equatable {
   /// Both missing from a server older than the routes
   var waypointLaps: Bool?
   var offRouteAlerts: Bool?
+  /// Missing from a server older than the radius of a waypoint
+  var waypointRadius: Double?
   var showMap: Bool
   /// Missing from a server older than the turned map
   var mapHeadingUp: Bool?
@@ -27,6 +29,7 @@ struct RemoteSportSettings: Codable, Equatable {
     autoLapMeters = settings.autoLapMeters
     waypointLaps = settings.hasWaypointLaps
     offRouteAlerts = settings.hasOffRouteAlerts
+    waypointRadius = settings.waypointReach
     showMap = settings.showMap
     mapHeadingUp = settings.turnsMap
     mapFields = settings.mapValues.map(\.rawValue)
@@ -44,6 +47,7 @@ struct RemoteSportSettings: Codable, Equatable {
     try container.encode(autoLapMeters, forKey: .autoLapMeters)
     try container.encode(waypointLaps, forKey: .waypointLaps)
     try container.encode(offRouteAlerts, forKey: .offRouteAlerts)
+    try container.encode(waypointRadius, forKey: .waypointRadius)
     try container.encode(showMap, forKey: .showMap)
     try container.encode(mapHeadingUp, forKey: .mapHeadingUp)
     try container.encode(mapFields, forKey: .mapFields)
@@ -68,6 +72,7 @@ struct RemoteSportSettings: Codable, Equatable {
     value.autoLapMeters = autoLapMeters
     if let waypointLaps { value.waypointLaps = waypointLaps }
     if let offRouteAlerts { value.offRouteAlerts = offRouteAlerts }
+    if let waypointRadius { value.waypointRadius = waypointRadius }
     value.showMap = showMap
     if let mapHeadingUp { value.mapHeadingUp = mapHeadingUp }
     if let mapFields, !mapFields.isEmpty { value.mapFields = mapFields }

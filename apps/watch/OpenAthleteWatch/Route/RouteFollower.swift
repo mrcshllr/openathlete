@@ -27,7 +27,8 @@ struct RouteStatus: Codable {
 }
 
 enum RouteEvent: Equatable {
-  /// The waypoint with this index was reached along the route
+  /// The waypoint with this index was reached: along the route, or within
+  /// the athlete's radius of its place
   case waypoint(Int)
   case finished
   case left
@@ -59,6 +60,9 @@ final class RouteFollower {
   /// Active time since when no fix was on the route
   private var missingSince: TimeInterval?
   private var nearest: Match?
+  /// The furthest the route was followed since the athlete was last placed
+  /// on it anew: what they are behind of, they have gone back
+  private var furthest = 0.0
 
   // The day's pace: seconds taken on the route against those expected
   private var taken: TimeInterval = 0
@@ -70,8 +74,19 @@ final class RouteFollower {
   private static let reach = 40.0
   /// Longer than this without a fix on the route: it was left
   private static let leftAfter: TimeInterval = 10
-  /// A waypoint counts as reached this many metres before its place
+  /// A waypoint and the end count as reached this many metres before their
+  /// place along the route, whatever the radius
   private static let arrival = 10.0
+  /// A place also counts as reached within this many metres of it as the crow
+  /// flies: a hut beside the path, a summit passed below. Only for what comes
+  /// next, and only once no more than twice the radius of route is left to it:
+  /// on switchbacks and on the way back the line passes near a place long
+  /// before it leads there.
+  var radius = arrival
+  /// Gone back this far along the route, the athlete may have turned around
+  /// where the route itself later comes back the same way. Less is a few
+  /// steps back or the GPS wandering during a stop.
+  private static let turn = 40.0
 
   init(route: WatchRoute, kind: Sport.Kind) {
     self.route = route
@@ -128,6 +143,7 @@ final class RouteFollower {
 
   func restore(_ state: State) {
     progress = state.progress
+    furthest = state.progress
     hasJoined = state.hasJoined
     isOff = state.isOff
     isFinished = state.isFinished
@@ -150,6 +166,14 @@ final class RouteFollower {
     /// Metres east and north to the point of the route
     var east: Double
     var north: Double
+    /// The way the route runs there, as a vector of any length
+    var ahead: (east: Double, north: Double)
+
+    func runsAgainst(_ other: Match) -> Bool {
+      let dot = ahead.east * other.ahead.east + ahead.north * other.ahead.north
+      let lengths = hypot(ahead.east, ahead.north) * hypot(other.ahead.east, other.ahead.north)
+      return lengths > 0 && dot / lengths < -0.5
+    }
   }
 
   /// A fix while the recording runs. `activeTime` is without the pauses.
@@ -164,7 +188,19 @@ final class RouteFollower {
     if hasJoined, missingSince == nil || activeTime - (missingSince ?? 0) < Self.leftAfter,
       let match = continuing(coordinate, moved: moved, reach: reach)
     {
-      return advance(to: match.along, elapsed: elapsed, jumped: false)
+      if let turned = turnedAround(on: match, at: coordinate, reach: reach) {
+        // What the steps back took away was not time gained
+        foreseen += value(expected, at: furthest) - value(expected, at: progress)
+        if turned.along < progress {
+          // Back on an earlier leg: what lies ahead of there comes again
+          nextWaypoint = min(
+            nextWaypoint,
+            route.waypoints.firstIndex { $0.distance > turned.along + Self.arrival }
+              ?? route.waypoints.count)
+        }
+        return advance(to: turned.along, elapsed: 0, jumped: true, at: coordinate)
+      }
+      return advance(to: match.along, elapsed: elapsed, jumped: false, at: coordinate)
     }
     if hasJoined, missingSince == nil { missingSince = activeTime }
     nearest = closest(to: coordinate) { $0.offset }
@@ -177,16 +213,18 @@ final class RouteFollower {
       let match = closest(to: coordinate, cost: { self.joinCost($0) }),
       match.offset <= reach
     {
-      return advance(to: match.along, elapsed: 0, jumped: true)
+      return advance(to: match.along, elapsed: 0, jumped: true, at: coordinate)
     }
+    // Beside the route, a place can still be passed within its radius
+    var events = hasJoined ? arrivals(at: coordinate) : []
     if hasJoined, !isOff, !isFinished,
       activeTime - (missingSince ?? activeTime) >= Self.leftAfter,
       (nearest?.offset ?? 0) > reach
     {
       isOff = true
-      return [.left]
+      events.insert(.left, at: 0)
     }
-    return []
+    return events
   }
 
   /// The place that continues the way so far
@@ -201,6 +239,38 @@ final class RouteFollower {
       $0.offset + 0.15 * abs($0.along - ahead)
     }
     return match.flatMap { $0.offset <= reach ? $0 : nil }
+  }
+
+  /// On a way out and back, an athlete who turns before the route does walks
+  /// its first leg backwards, as far as the line can tell: the way left to the
+  /// end would grow all the way home. So once they have gone back far enough,
+  /// they are where the route runs their way through this place: where it next
+  /// comes back, else where it last led the other way (after a few steps back
+  /// on the way home were taken for a turn). Only a leg as near as the one
+  /// followed counts, which the next leg of a switchback is not.
+  private func turnedAround(
+    on match: Match, at coordinate: CLLocationCoordinate2D, reach: Double
+  ) -> Match? {
+    // Further with a poor position, which wanders more during a stop
+    guard furthest - match.along >= max(Self.turn, reach) else { return nil }
+    let fits: (Match) -> Bool = {
+      $0.offset <= min(reach, match.offset + 10) && $0.runsAgainst(match)
+    }
+    if furthest + 1 < total,
+      let next = closest(
+        to: coordinate, within: (furthest + 1)...total, cost: { fits($0) ? $0.along : .infinity }),
+      fits(next)
+    {
+      return next
+    }
+    if match.along > 1,
+      let last = closest(
+        to: coordinate, within: 0...(match.along - 1), cost: { fits($0) ? -$0.along : .infinity }),
+      fits(last)
+    {
+      return last
+    }
+    return nil
   }
 
   /// Joining prefers the start on a loop, whose end lies in the same place,
@@ -233,7 +303,8 @@ final class RouteFollower {
       let north = ay + share * dy
       let match = Match(
         along: distance[i] + share * (distance[i + 1] - distance[i]),
-        offset: (east * east + north * north).squareRoot(), east: east, north: north)
+        offset: (east * east + north * north).squareRoot(), east: east, north: north,
+        ahead: (dx, dy))
       let value = cost(match)
       if best.map({ value < $0.cost }) ?? true { best = (match, value) }
       i += 1
@@ -241,13 +312,16 @@ final class RouteFollower {
     return best?.match
   }
 
-  private func advance(to along: Double, elapsed: TimeInterval, jumped: Bool) -> [RouteEvent] {
+  private func advance(
+    to along: Double, elapsed: TimeInterval, jumped: Bool, at coordinate: CLLocationCoordinate2D
+  ) -> [RouteEvent] {
     var events: [RouteEvent] = []
     if !jumped {
       taken += elapsed
       foreseen += value(expected, at: along) - value(expected, at: progress)
     }
     progress = along
+    furthest = jumped ? along : max(furthest, along)
     hasJoined = true
     missingSince = nil
     nearest = nil
@@ -255,19 +329,53 @@ final class RouteFollower {
       isOff = false
       events.append(.back)
     }
+    if jumped {
+      // What a detour or a late start left out was not reached
+      let waypoints = route.waypoints
+      while nextWaypoint < waypoints.count,
+        waypoints[nextWaypoint].distance <= progress + Self.arrival
+      {
+        nextWaypoint += 1
+      }
+      return events
+    }
+    return events + arrivals(at: coordinate)
+  }
+
+  /// The waypoints, and the end, that this fix reaches
+  private func arrivals(at coordinate: CLLocationCoordinate2D) -> [RouteEvent] {
+    var events: [RouteEvent] = []
     let waypoints = route.waypoints
     while nextWaypoint < waypoints.count,
-      waypoints[nextWaypoint].distance <= progress + Self.arrival
+      isReached(waypoints[nextWaypoint].distance, from: coordinate)
     {
-      // One a detour or a late start left out was not reached
-      if !jumped { events.append(.waypoint(nextWaypoint)) }
+      events.append(.waypoint(nextWaypoint))
       nextWaypoint += 1
     }
-    if !isFinished, !jumped, progress >= total - Self.arrival {
+    // The end after its waypoints, as the last of them is often the end
+    if !isFinished, nextWaypoint == waypoints.count, isReached(total, from: coordinate) {
       isFinished = true
       events.append(.finished)
     }
     return events
+  }
+
+  private func isReached(_ metres: Double, from coordinate: CLLocationCoordinate2D) -> Bool {
+    if metres <= progress + Self.arrival { return true }
+    guard radius > Self.arrival, metres <= progress + 2 * radius else { return false }
+    return Self.metres(from: coordinate, to: place(at: metres)) <= radius
+  }
+
+  private func place(at metres: Double) -> CLLocationCoordinate2D {
+    let points = route.profile.latlng
+    let i = index(before: metres)
+    guard i + 1 < points.count, distance[i + 1] > distance[i] else {
+      return CLLocationCoordinate2D(latitude: points[i][0], longitude: points[i][1])
+    }
+    let share = max(0, min(1, (metres - distance[i]) / (distance[i + 1] - distance[i])))
+    return CLLocationCoordinate2D(
+      latitude: points[i][0] + (points[i + 1][0] - points[i][0]) * share,
+      longitude: points[i][1] + (points[i + 1][1] - points[i][1]) * share)
   }
 
   // MARK: - What is left

@@ -364,6 +364,7 @@ final class WorkoutManager: NSObject {
   private func follow(_ planned: WatchRoute?) {
     let valid = planned.flatMap { $0.isValid ? $0 : nil }
     follower = valid.map { RouteFollower(route: $0, kind: sport.kind) }
+    follower?.radius = settings.waypointReach
     mapRoute = valid.map(MapRoute.init)
   }
 

@@ -5341,6 +5341,8 @@
   "watch_field_end": "Fin de l’itinéraire : {field}",
   "watch_waypoint_laps": "Tour à chaque point de passage",
   "watch_waypoint_laps_description": "Sur un itinéraire avec des points de passage, ils créent les tours à la place de la distance.",
+  "watch_waypoint_radius": "Point de passage atteint à",
+  "watch_waypoint_radius_description": "Un point de passage compte comme atteint dans ce rayon, même si vous passez à côté de l’itinéraire. Une valeur plus grande lance le tour plus tôt.",
   "watch_off_route": "Alerte hors itinéraire",
   "watch_off_route_description": "Vibre quand vous quittez l’itinéraire et quand vous le retrouvez.",
   "routes_tab": "Itinéraires",

@@ -83,6 +83,7 @@ struct SportSettingsView: View {
           }
         }
         WaypointLapsToggle(sport: sport)
+        WaypointRadiusPicker(sport: sport)
       }
 
       Section("Anzeige") {

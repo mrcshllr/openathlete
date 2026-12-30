@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 import {
   WATCH_DEFAULT_INTERVAL_FIELDS,
   WATCH_DEFAULT_MAP_FIELDS,
+  WATCH_DEFAULT_WAYPOINT_RADIUS,
   WATCH_FIELDS,
   WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
   WATCH_SPORTS,
+  WATCH_WAYPOINT_RADII,
   defaultWatchSportSettings,
 } from '@openathlete/shared';
 
@@ -73,6 +75,16 @@ describe('watch app sources', () => {
     expect(source).toContain(
       `maxIntervalFields = ${WATCH_MAX_INTERVAL_FIELDS}\n`,
     );
+  });
+
+  it('offers the radii of a waypoint of the watch', () => {
+    const [, list] = swift('SportSettings.swift').match(
+      /waypointRadii: \[Double\] = \[([^\]]+)\]/,
+    )!;
+    const radii = list.split(',').map(Number);
+    expect(radii).toEqual([...WATCH_WAYPOINT_RADII]);
+    // Without the setting, the watch takes the first
+    expect(radii[0]).toBe(WATCH_DEFAULT_WAYPOINT_RADIUS);
   });
 
   it('starts from the default pages of the watch', () => {
