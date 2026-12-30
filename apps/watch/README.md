@@ -187,6 +187,22 @@ Fehlen Kacheln, steht auf der Karte der Grund („kein Netz“ oder der Fehler d
 OpenTopoMap erlaubt nicht, Bereiche im Voraus herunterzuladen; für unterwegs ohne Netz gibt
 es die Offline-Karte einer Route.
 
+### Vektorkarte (Versuch)
+
+Unter „Karte“ auf der Startseite wählst du zwischen der Bildkarte und einer Vektorkarte. Die
+Vektorkarte zeichnet die Uhr selbst aus Daten von OpenStreetMap: Wege, Höhenlinien, Schummerung,
+Gipfel, Hütten, Wasserstellen und weitere Zeichen, scharf auf sieben Zoomstufen (etwa 100 m bis
+6,8 km Bildbreite). Namen und Zeichen liegen aufrecht über der Karte und überdecken sich nicht. Es
+gibt vorerst ein Gebiet von etwa 20 × 20 km um Garmisch und die Zugspitze, geladen wird es dort mit
+„Karte laden“ (die App muss dabei offen bleiben). Außerhalb erscheint die Bildkarte. Dieselbe Seite
+zeigt, wie lange die Uhr für eine Kachel braucht.
+
+- `Map/PMTiles.swift`, `Map/VectorTile.swift`: lesen das Paket (PMTiles 3 mit Vektorkacheln bis
+  Zoom 14, dazu Höhendaten bis Zoom 12). Die Ebenen stehen in `VectorTile.Layer`.
+- `Map/MapStyle.swift`: Farben, Breiten und ab welchem Zoom etwas erscheint.
+- `Map/MapLabels.swift`: welche Namen und Zeichen Platz bekommen.
+- `Map/VectorMap.swift`: zeichnet Kacheln und Beschriftung, neben dem Hauptthread.
+
 ## Wie die Aufzeichnung nach OpenAthlete kommt
 
 1. Die Uhr speichert das Training mit Spur in Apple Health.
