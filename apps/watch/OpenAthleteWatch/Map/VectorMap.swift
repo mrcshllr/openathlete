@@ -238,7 +238,7 @@ extension MapStroke {
 }
 
 extension HeightGrid {
-  /// From a WebP tile. Its bytes are read as they are: drawn into a picture
+  /// From a PNG tile: not every watchOS reads WebP. Its bytes are read as they are: drawn into a picture
   /// first, a colour profile could change them, and with them the heights.
   init?(picture data: Data) {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil),
