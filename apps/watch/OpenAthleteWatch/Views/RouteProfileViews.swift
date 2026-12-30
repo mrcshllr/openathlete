@@ -44,22 +44,31 @@ struct RouteProfilePage: View {
 }
 
 /// The climb the athlete is on, or the next one ahead, coloured by its
-/// steepness, and under it what is left of it
+/// steepness, and under it what is left of it. The Digital Crown zooms to the
+/// stretch between its waypoints that the athlete is on.
 struct RouteClimbPage: View {
   let profile: RouteProfile
+  /// Zoomed to the stretch, where the climb has waypoints
+  var isZoomed = false
   @Environment(WorkoutManager.self) private var workout
   @Environment(\.isPageShown) private var isShown
 
   var body: some View {
     let values = workout.pageValues(shown: isShown)
     if let climb = values.snapshot.route?.climb {
+      let section = isZoomed ? climb.section : nil
       RoutePictureLayout(
-        title: Self.title(climb),
-        fields: [.climbDistance, .climbAscent, .climbGrade, .climbTime], values: values
+        title: Self.title(climb, section: section),
+        // To the waypoint the stretch leads to, where the WP- fields mean it
+        fields: section?.isNext == true
+          ? [.waypointDistance, .waypointAscent, .waypointTime, .waypointArrival]
+          : [.climbDistance, .climbAscent, .climbGrade, .climbTime],
+        values: values
       ) {
         VStack(spacing: 2) {
           RouteClimbPicture(
-            heights: profile.heights, climb: climb,
+            heights: profile.heights, climb: climb, from: section?.start ?? climb.start,
+            to: section?.end ?? climb.end, waypoints: profile.waypoints,
             progress: climb.isClimbing ? values.snapshot.route?.progress : nil)
           SteepnessLegend()
         }
@@ -75,11 +84,14 @@ struct RouteClimbPage: View {
     }
   }
 
-  /// Before its foot, how far that is
-  static func title(_ climb: RouteClimbStatus) -> String {
-    guard !climb.isClimbing else { return climb.title }
+  /// Before its foot, how far that is. Zoomed, the stretch that is shown.
+  static func title(
+    _ climb: RouteClimbStatus, section: RouteClimbStatus.Section? = nil
+  ) -> String {
+    let name = section.map { "Abschnitt bis \($0.name ?? "oben")" } ?? climb.title
+    guard !climb.isClimbing else { return name }
     let ahead = Format.distance(climb.ahead)
-    return "\(climb.title) in \(ahead.text) \(ahead.unit)"
+    return "\(name) in \(ahead.text) \(ahead.unit)"
   }
 }
 
@@ -189,6 +201,24 @@ private func positionDot(_ context: GraphicsContext, at point: CGPoint) {
   context.fill(circle(4), with: .color(here))
 }
 
+/// A dashed line up from a waypoint's place, with its number on top
+private func waypointPin(
+  _ context: GraphicsContext, number: Int, at foot: CGPoint, in size: CGSize, isBehind: Bool = false
+) {
+  var line = Path()
+  line.move(to: CGPoint(x: foot.x, y: 15))
+  line.addLine(to: foot)
+  context.stroke(
+    line, with: .color(.white.opacity(0.7)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+  let center = CGPoint(x: min(size.width - 6, max(6, foot.x)), y: 7)
+  context.fill(
+    Path(ellipseIn: CGRect(x: center.x - 6, y: center.y - 6, width: 12, height: 12)),
+    with: .color(isBehind ? .gray : .pink))
+  context.draw(
+    Text("\(number)").font(.system(size: 9, weight: .bold)).foregroundColor(.white),
+    at: center)
+}
+
 struct RouteProfilePicture: View {
   let profile: RouteProfile
   /// Metres from the start; none before the route was joined
@@ -235,13 +265,21 @@ struct RouteProfilePicture: View {
 struct RouteClimbPicture: View {
   let heights: RouteHeights
   let climb: RouteClimbStatus
+  /// The stretch of it that is drawn, in metres from the start of the route
+  let from: Double
+  let to: Double
+  let waypoints: [RouteWaypoint]
   /// Metres from the start of the route, on the climb; none before its foot
   let progress: Double?
 
   var body: some View {
     Canvas { context, size in
-      let chart = ProfileChart(heights, from: climb.start, to: climb.end, in: size, top: 7)
-      guard climb.end > climb.start, !chart.isEmpty else { return }
+      // The waypoints within the stretch, with the room of their numbers
+      let pins = waypoints.enumerated().filter {
+        $0.element.distance > from && $0.element.distance < to
+      }
+      let chart = ProfileChart(heights, from: from, to: to, in: size, top: pins.isEmpty ? 7 : 15)
+      guard to > from, climb.end > climb.start, !chart.isEmpty else { return }
       // Stretches of one steepness as one area: no seams between them
       let places = chart.places
       var start = places[0]
@@ -258,10 +296,15 @@ struct RouteClimbPicture: View {
           steepness = next ?? steepness
         }
       }
-      if let progress {
-        let done = min(climb.end, max(climb.start, progress))
+      for (index, waypoint) in pins {
+        waypointPin(
+          context, number: index + 1, at: chart.point(at: waypoint.distance), in: size,
+          isBehind: waypoint.distance <= (progress ?? -1))
+      }
+      if let progress, progress >= from {
+        let done = min(to, progress)
         // What is done fades
-        context.fill(chart.ground(from: climb.start, to: done), with: .color(.black.opacity(0.58)))
+        context.fill(chart.ground(from: from, to: done), with: .color(.black.opacity(0.58)))
         positionDot(context, at: chart.point(at: done))
       }
     }

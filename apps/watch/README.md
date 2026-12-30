@@ -181,6 +181,13 @@ beim Öffnen und behält sie für unterwegs. Vor dem Start wählst du die Route 
   ein Wegpunkt höchstens 150 m vom höchsten Punkt, heißt der Anstieg nach ihm („Anstieg bis
   Eckbauer“), sonst trägt er seine Nummer („Anstieg 2/3“). Die vier Werte gibt es auch als
   Felder für jede Datenseite (ANST-).
+- **Anstieg zoomen:** Liegen Wegpunkte auf dem Anstieg (nicht erst an seinem höchsten Punkt),
+  zoomt die Digital Crown auf der Seite „Anstieg“ einmal hinein, bevor sie weiterblättert:
+  vom ganzen Anstieg auf den Abschnitt, in dem du bist, also vom Fuß oder vom letzten
+  Wegpunkt bis zum nächsten Wegpunkt oder bis oben („Abschnitt bis Törlbach“). Führt der
+  Abschnitt zum nächsten Wegpunkt, zeigen die Werte darunter Distanz, Aufstieg, ETE und ETA
+  bis zu ihm (WP-). Zurückdrehen zeigt wieder den ganzen Anstieg. Die Wegpunkte auf dem
+  Anstieg sind im Profil mit ihrer Nummer markiert.
 - **Meldung am Anstieg:** Am Fuß vibriert die Uhr und zeigt 5 Sekunden lang, was kommt; oben
   meldet sie „Anstieg geschafft“ und den nächsten Anstieg. Erreichst du gleichzeitig einen
   Wegpunkt, bleibt dessen Meldung stehen. Wer mitten in einem Anstieg auf die Route kommt,
