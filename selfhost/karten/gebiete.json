@@ -7,6 +7,14 @@
       "https://download.geofabrik.de/europe/germany/bayern-latest.osm.pbf",
       "https://download.geofabrik.de/europe/germany/baden-wuerttemberg/tuebingen-regbez-latest.osm.pbf"
     ],
+    "osm_fallback": [
+      "https://download.openstreetmap.fr/extracts/europe/germany-latest.osm.pbf",
+      "https://download.openstreetmap.fr/extracts/europe/austria-latest.osm.pbf",
+      "https://download.openstreetmap.fr/extracts/europe/switzerland-latest.osm.pbf",
+      "https://download.openstreetmap.fr/extracts/europe/italy/trentino_alto_adige-latest.osm.pbf",
+      "https://download.openstreetmap.fr/extracts/europe/italy/lombardia-latest.osm.pbf",
+      "https://download.openstreetmap.fr/extracts/europe/italy/veneto-latest.osm.pbf"
+    ],
     "height": ["debayern", "at1", "atsalzburg", "atkaernten", "itbozen", "ittrentino", "itlombardia", "tinitaly", "swissalti3d", "glo30"],
     "cuts": {
       "garmisch": { "name": "Garmisch und Zugspitze (Versuch)", "bbox": [10.95, 47.38, 11.22, 47.56] }

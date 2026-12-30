@@ -13,7 +13,8 @@ hier und von Hand), nicht das NAS. Das Ergebnis liegt als Dateien im Release
 | `alpen.json` | alle Pakete mit Ausschnitt, Größe und Prüfsumme, Stand der Daten, Quellen |
 
 `gebiete.json` legt die Gebiete fest: Ausschnitt (West, Süd, Ost, Nord), Dateien
-von Geofabrik, Quellen der Höhen und kleinere Ausschnitte (`cuts`). Ein weiteres
+von Geofabrik (`osm`) und als Ersatz von openstreetmap.fr (`osm_fallback`, falls
+Geofabrik den Rechner von GitHub abweist), Quellen der Höhen und kleinere Ausschnitte (`cuts`). Ein weiteres
 Gebiet kommt dort und unter `matrix` im Workflow dazu.
 
 ## Ebenen der Karte

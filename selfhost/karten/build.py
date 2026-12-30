@@ -40,21 +40,34 @@ def run(*command, **kwargs):
 def download(url, path):
     """Under another name first: a file cut short is not taken for a whole one"""
     part = path.with_name(path.name + ".part")
-    # Geofabrik sometimes refuses a connection, which --retry alone does not try again
-    run("curl", "-fsSL", "--retry", "8", "--retry-all-errors", "--retry-delay", "45", "-o", part, url)
+    # --retry alone does not try a refused connection again
+    run("curl", "-fsSL", "--retry", "3", "--retry-all-errors", "--retry-delay", "15", "-o", part, url)
     part.rename(path)
 
 
-def cut_osm(urls, given, bbox, work):
+def download_all(urls, work):
+    files = []
+    for url in urls:
+        files.append(work / url.rsplit("/", 1)[1])
+        if not files[-1].exists():
+            download(url, files[-1])
+    return files
+
+
+def cut_osm(area, given, bbox, work):
     result = work / "osm.pbf"
     if result.exists():
         return result
     cuts = []
-    files = [pathlib.Path(file) for file in given or []]
-    for url in [] if given else urls:
-        files.append(work / url.rsplit("/", 1)[1])
-        if not files[-1].exists():
-            download(url, files[-1])
+    if given:
+        files = [pathlib.Path(file) for file in given]
+    else:
+        try:
+            files = download_all(area["osm"], work)
+        except subprocess.CalledProcessError:
+            # Geofabrik refuses the connections of some of GitHub's machines, for as long as they run
+            print("Taking the extracts of the second server", flush=True)
+            files = download_all(area["osm_fallback"], work)
     for index, file in enumerate(files):
         cuts.append(work / f"cut{index}.osm.pbf")
         run("osmium", "extract", "--overwrite", "--set-bounds", "--strategy=smart",
@@ -187,7 +200,7 @@ def main():
         run("pmtiles", "extract", f"{MAPTERHORN}/planet.pmtiles", webp, f"--bbox={box}", f"--maxzoom={ZOOM}")
         png_heights(webp, part)
         part.rename(height)
-    osm = cut_osm(area["osm"], options.osm, bbox, work)
+    osm = cut_osm(area, options.osm, bbox, work)
     lines = contours(height, bbox, work)
 
     map_file = out / f"{options.area}-map.pmtiles"
