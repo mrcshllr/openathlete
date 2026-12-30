@@ -67,6 +67,17 @@ jobs:
           curl -fsSL --retry 5 -o "$RUNNER_TEMP/planetiler.jar" \
             "https://github.com/onthegomap/planetiler/releases/download/v$JAR_VERSION/planetiler.jar"
 
+      # A change here needs no new data: 4 GB less from servers run by volunteers.
+      # The monthly run and one by hand always load them anew.
+      - uses: actions/cache/restore@v6
+        if: github.event_name == 'push'
+        with:
+          path: &data |
+            ${{ runner.temp }}/work/osm.pbf
+            ${{ runner.temp }}/out/${{ matrix.area }}-height.pmtiles
+          key: karten-${{ matrix.area }}-${{ hashFiles('selfhost/karten/gebiete.json', 'selfhost/karten/build.py') }}-${{ github.run_id }}
+          restore-keys: karten-${{ matrix.area }}-${{ hashFiles('selfhost/karten/gebiete.json', 'selfhost/karten/build.py') }}-
+
       - name: Build
         env:
           PLANETILER: ${{ runner.temp }}/planetiler.jar
@@ -78,6 +89,11 @@ jobs:
 
       - name: Check
         run: python selfhost/karten/check.py "$RUNNER_TEMP/out" "$AREA"
+
+      - uses: actions/cache/save@v6
+        with:
+          path: *data
+          key: karten-${{ matrix.area }}-${{ hashFiles('selfhost/karten/gebiete.json', 'selfhost/karten/build.py') }}-${{ github.run_id }}
 
       - name: Publish
         env:

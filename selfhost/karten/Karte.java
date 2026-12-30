@@ -293,6 +293,8 @@ public class Karte implements Profile {
       point(f, out, "poi", "spring", 4, 14);
     } else if (f.hasTag("railway", "station", "halt") && !f.hasTag("station", "miniature")) {
       point(f, out, "poi", "station", 1, 11);
+    } else if (f.hasTag("railway", "tram_stop")) {
+      point(f, out, "poi", "tram", 4, 14);
     } else if (f.hasTag("aerialway", "station")) {
       point(f, out, "poi", "lift", 3, 13);
     } else if (f.hasTag("amenity", "parking") && !f.hasTag("access", "private", "no", "customers", "permit") &&
@@ -302,6 +304,9 @@ public class Karte implements Profile {
       point(f, out, "poi", "bus", f.hasTag("amenity") ? 3 : 4, f.hasTag("amenity") ? 13 : 14);
     } else if (f.hasTag("amenity", "restaurant", "cafe", "pub", "biergarten", "fast_food", "bar")) {
       point(f, out, "poi", "food", 4, 14);
+    } else if (f.hasTag("shop", "supermarket", "convenience", "bakery", "butcher", "farm", "kiosk", "deli",
+      "greengrocer")) {
+      point(f, out, "poi", "shop", 4, 14);
     } else if (f.hasTag("tourism", "camp_site", "caravan_site")) {
       point(f, out, "poi", "camp", 3, 13);
     } else if (f.hasTag("tourism", "viewpoint")) {

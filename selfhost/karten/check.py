@@ -18,6 +18,7 @@ import mapbox_vector_tile
 import numpy as np
 from PIL import Image
 from pmtiles.reader import MmapSource, Reader
+from pmtiles.tile import TileType
 
 # apps/watch reads these
 LAYERS = {
@@ -28,14 +29,14 @@ KINDS = {
     "land": {"forest", "scrub", "grass", "farmland", "rock", "scree", "glacier", "wetland", "residential"},
     "waterway": {"river", "stream"},
     "way": {"motorway", "major", "minor", "service", "track", "path", "footway", "via_ferrata", "rail", "lift", "piste"},
-    "poi": {"peak", "saddle", "hut", "shelter", "water", "spring", "parking", "viewpoint", "food", "station", "bus",
-            "lift", "camp", "toilets", "hospital"},
+    "poi": {"peak", "saddle", "hut", "shelter", "water", "spring", "parking", "viewpoint", "food", "shop", "station",
+            "tram", "bus", "lift", "camp", "toilets", "hospital"},
     "place": {"city", "town", "village", "hamlet", "locality", "lake", "glacier"},
 }
 # So common in the Alps that a package without one of them is broken
 EXPECTED = {
     "land": {"forest", "grass", "rock", "scree"}, "waterway": {"river", "stream"},
-    "way": {"major", "minor", "track", "path", "footway", "lift"}, "poi": {"peak", "saddle", "hut", "parking"},
+    "way": {"major", "minor", "track", "path", "footway", "lift"}, "poi": {"peak", "saddle", "hut", "parking", "food", "shop", "bus"},
     "place": {"village", "locality"},
 }
 
@@ -61,6 +62,8 @@ def check(out, package):
     with open(out / package["map"]["file"], "rb") as map_file, open(out / package["height"]["file"], "rb") as height_file:
         vector, height = Reader(MmapSource(map_file)), Reader(MmapSource(height_file))
         bbox = package["bbox"]
+        if height.header()["tile_type"] != TileType.PNG:
+            problems.append("the heights are no PNG, which not every watch reads")
         # Every tile of a small package, about 400 spread over a large one
         wanted = tiles(bbox, 14)
         wanted = wanted[::max(1, len(wanted) // 400)]
@@ -114,6 +117,8 @@ def heights(vector, height, wanted):
         data, tile = vector.get(14, x, y), height.get(12, x // 4, y // 4)
         if tile is None:
             return [f"no height tile 12/{x // 4}/{y // 4}"]
+        if not tile.startswith(b"\x89PNG"):
+            return [f"height tile 12/{x // 4}/{y // 4} is no PNG"]
         layer = data and mapbox_vector_tile.decode(gzip.decompress(data), default_options={"y_coord_down": True}).get("contour")
         rgb = np.asarray(Image.open(io.BytesIO(tile)).convert("RGB"), dtype="float32")
         grid = rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
