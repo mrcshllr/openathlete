@@ -22,6 +22,7 @@ import { EventTemplateController } from './controllers/event-template.controller
 import { ExerciseController } from './controllers/exercise.controller';
 import { InjuryController } from './controllers/injury.controller';
 import { ManualFitImportController } from './controllers/manual-fit-import.controller';
+import { MapAreaController } from './controllers/map-area.controller';
 import { MetricController } from './controllers/metric.controller';
 import { MonitoringViewController } from './controllers/monitoring-view.controller';
 import { RaceCourseController } from './controllers/race-course.controller';
@@ -67,6 +68,10 @@ import { InjuryService } from './services/injury.service';
 import { LabTeaserService } from './services/lab-teaser.service';
 import { ManualActivityService } from './services/manual-activity.service';
 import { ManualFitImportService } from './services/manual-fit-import.service';
+import { MapAreaBuildService } from './services/map-area/map-area-build.service';
+import { MapAreaService } from './services/map-area/map-area.service';
+import { MapPackageService } from './services/map-area/map-package.service';
+import { MapPlaceService } from './services/map-area/map-place.service';
 import { MetricThresholdService } from './services/metric-threshold.service';
 import { MetricService } from './services/metric.service';
 import { MonitoringViewService } from './services/monitoring-view.service';
@@ -140,6 +145,7 @@ import { YearReviewService } from './services/year-review.service';
     ManualFitImportController,
     RaceCourseController,
     RouteController,
+    MapAreaController,
     WatchController,
   ],
   providers: [
@@ -154,6 +160,10 @@ import { YearReviewService } from './services/year-review.service';
     RouteService,
     RoutingService,
     RouteMapService,
+    MapAreaService,
+    MapAreaBuildService,
+    MapPackageService,
+    MapPlaceService,
     WatchService,
     {
       provide: COURSE_ROUTE_SENDER,
@@ -245,6 +255,7 @@ import { YearReviewService } from './services/year-review.service';
   exports: [
     EventService,
     RouteMapService,
+    MapAreaBuildService,
     ActivityDuplicateService,
     ActivityRecordsService,
     ActivityPipelineService,

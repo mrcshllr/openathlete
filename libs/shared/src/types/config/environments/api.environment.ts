@@ -669,6 +669,14 @@ export const ApiEnvSchema = z
         'BRouter server that finds the paths of the route planner, such as http://brouter:17777. Unset, routes can be imported but not planned',
       ),
 
+    MAP_PACKAGES_URL: z
+      .string()
+      .url('MAP_PACKAGES_URL must be a URL')
+      .optional()
+      .describe(
+        'Folder with the vector map packages the watch areas are cut from: an index alpen.json and the PMTiles files it names, on a server that answers range requests. Unset, the packages published with the code on GitHub',
+      ),
+
     // Stripe (optional, required for subscription features)
     STRIPE_SECRET_KEY: z
       .string()

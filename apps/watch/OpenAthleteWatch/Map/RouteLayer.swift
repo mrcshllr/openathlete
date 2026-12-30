@@ -29,9 +29,7 @@ struct MapRoute {
 /// waypoints, the start and the end
 struct RouteLayer: View {
   let route: MapRoute
-  /// The map point of the top left corner, and the map's size in points
-  let origin: CGPoint
-  let scale: CGFloat
+  let projection: MapProjection
 
   private static let ahead = Color(red: 0.85, green: 0, blue: 0.55)
 
@@ -60,7 +58,7 @@ struct RouteLayer: View {
   }
 
   private func place(_ world: CGPoint) -> CGPoint {
-    CGPoint(x: world.x * scale - origin.x, y: world.y * scale - origin.y)
+    projection.place(world)
   }
 
   /// Only what crosses the display: a long route has thousands of points, and

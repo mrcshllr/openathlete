@@ -51,7 +51,7 @@ struct TileSource {
 /// the app, as the servers ask.
 @Observable
 final class TileStore {
-  static let shared = TileStore(source: .openTopoMap, vector: VectorMapStore.shared.active)
+  static let shared: TileStore = TileStore(source: .openTopoMap, vector: VectorMapStore.shared.active)
 
   let source: TileSource
   /// What the map can draw now; reading it in a view redraws on arrival

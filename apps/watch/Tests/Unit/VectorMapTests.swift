@@ -121,6 +121,89 @@ final class VectorMapTests: XCTestCase {
     }
     let labels = await map.labels(for: around)
     XCTAssertTrue(labels.contains { $0.id.label.text == "Zugspitze" })
+
+    // Two areas over each other: what is marked on either
+    func region(_ places: Set<MapPlace>) throws -> VectorMap.Region {
+      try VectorMap.Region(map: fixture("zugspitze-map"), heights: nil, places: places)
+    }
+    let bare = await VectorMap([try region([.water])]).labels(for: around)
+    XCTAssertFalse(bare.contains { $0.id.label.look == .poi(kind: "peak") })
+    let both = await VectorMap([try region([.water]), try region([.summit])]).labels(for: around)
+    XCTAssertTrue(both.contains { $0.id.label.look == .poi(kind: "peak") })
+  }
+
+  /// A package without compression that holds one byte for each tile
+  private func package(_ keys: [TileKey], bounds: [Double]) throws -> URL {
+    func varint(_ value: UInt64) -> [UInt8] {
+      value < 128 ? [UInt8(value)] : [UInt8(value & 127) | 128] + varint(value >> 7)
+    }
+    func number(_ value: Int, _ length: Int) -> [UInt8] {
+      (0..<length).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) }
+    }
+    let ids = keys.map(PMTiles.id).sorted()
+    var directory = varint(UInt64(ids.count))
+    for (index, id) in ids.enumerated() { directory += varint(index == 0 ? id : id - ids[index - 1]) }
+    for _ in ids { directory += [1] }
+    for _ in ids { directory += [1] }
+    for index in ids.indices { directory += [index == 0 ? 1 : 0] }
+    var file = [UInt8]("PMTiles".utf8) + [3]
+    file += number(127, 8) + number(directory.count, 8)
+    file += [UInt8](repeating: 0, count: 16)
+    file += number(127 + directory.count, 8) + number(0, 8)
+    file += number(127 + directory.count, 8) + number(ids.count, 8)
+    file += [UInt8](repeating: 0, count: 25) + [1, 1, 1, 12, 14]
+    file += bounds.flatMap { number(Int($0 * 10_000_000), 4) }
+    file += [UInt8](repeating: 0, count: 127 - file.count) + directory
+    file += [UInt8](repeating: 9, count: ids.count)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data(file).write(to: url)
+    addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+    return url
+  }
+
+  func testAStripCoversItsTilesOnly() throws {
+    // Along the bottom and the right side of a square of 5 by 5 tiles
+    let strip = (0..<5).map { TileKey(z: 14, x: 8690 + $0, y: 5738) }
+      + (0..<4).map { TileKey(z: 14, x: 8694, y: 5734 + $0) }
+    let west = 8690.0 / 16384 * 360 - 180
+    let east = 8695.0 / 16384 * 360 - 180
+    let package = try PMTiles(
+      package(
+        strip + [TileKey(z: 12, x: 8690 >> 2, y: 5738 >> 2)],
+        bounds: [
+          west, WebMercator.latitude(ofWorldY: 5739.0 / 16384), east,
+          WebMercator.latitude(ofWorldY: 5734.0 / 16384),
+        ]))
+    XCTAssertTrue(package.covers(TileKey(z: 17, x: 8692 << 3 | 5, y: 5738 << 3 | 2)))
+    XCTAssertFalse(package.covers(TileKey(z: 14, x: 8691, y: 5735)))
+    XCTAssertFalse(package.covers(TileKey(z: 17, x: 8691 << 3, y: 5735 << 3)))
+    XCTAssertTrue(package.covers(TileKey(z: 12, x: 8690 >> 2, y: 5738 >> 2)))
+    XCTAssertFalse(package.covers(TileKey(z: 11, x: 8690 >> 3, y: 5738 >> 3)))
+
+    // Looked at from a place on the strip
+    let middle = try XCTUnwrap(package.middle())
+    XCTAssertTrue(
+      package.covers(TileKey(z: 14, x: Int(middle.x * 16384), y: Int(middle.y * 16384))))
+  }
+
+  func testMarksOnlyTheChosenPlaces() throws {
+    let tile = try XCTUnwrap(
+      VectorTile(XCTUnwrap(PMTiles(fixture("zugspitze-map")).tile(summit))))
+    func kinds(_ places: Set<MapPlace>) -> Set<String> {
+      Set(
+        LabelPlacer.candidates(in: tile, of: summit, zoom: 17, places: places).compactMap {
+          if case .poi(let kind) = $0.label.look { return kind } else { return nil }
+        })
+    }
+    let all = kinds(Set(MapPlace.allCases))
+    XCTAssertTrue(all.isSuperset(of: ["peak", "food"]))
+    XCTAssertTrue(kinds([.summit]).isSubset(of: ["peak", "saddle"]))
+    XCTAssertTrue(kinds([.summit]).contains("peak"))
+    XCTAssertEqual(kinds([.food]), all.intersection(["hut", "food", "shop"]))
+    XCTAssertEqual(kinds([]), [])
+    XCTAssertEqual(MapPlace(kind: "tram"), .stop)
+    XCTAssertEqual(MapPlace(kind: "spring"), .water)
+    XCTAssertEqual(MapPlace(kind: "lift"), .other)
   }
 
   /// The heights are read from the picture's bytes, whose order is Apple's to

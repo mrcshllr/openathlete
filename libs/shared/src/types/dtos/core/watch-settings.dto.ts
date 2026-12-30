@@ -193,6 +193,11 @@ export const watchSportSettingsSchema = z.object({
    */
   waypointRadius: z.number().min(10).max(500).optional(),
   showMap: z.boolean(),
+  /**
+   * The map turns with the athlete, else north stays up. Left out by a watch
+   * app older than it.
+   */
+  mapHeadingUp: z.boolean().optional(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
     .array(watchFieldNameSchema)
@@ -329,6 +334,7 @@ export function defaultWatchSportSettings(
     offRouteAlerts: true,
     waypointRadius: WATCH_DEFAULT_WAYPOINT_RADIUS,
     showMap: true,
+    mapHeadingUp: false,
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],
     intervalAlerts: true,

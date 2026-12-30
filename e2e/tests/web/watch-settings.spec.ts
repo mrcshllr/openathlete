@@ -18,6 +18,7 @@ test('sets up the data fields of the watch, which reads them back', async ({
   await page.goto('/dashboard/settings?tab=watch');
   await page.locator('#watch-sport').click();
   await page.getByRole('option', { name: 'Trail Running' }).click();
+  await page.getByRole('link', { name: /^Data pages/ }).click();
 
   await page.locator('#watch-field-count').click();
   await page.getByRole('option', { name: '5', exact: true }).click();

@@ -18,6 +18,7 @@ struct RootView: View {
     lastSync = Date()
     Task { await account.syncSettings() }
     Task { await RouteStore.shared.refresh() }
+    Task { await VectorMapStore.shared.refresh() }
   }
 
   var body: some View {
@@ -107,7 +108,7 @@ private struct StartList: View {
           NavigationLink {
             MapSettingsView()
           } label: {
-            Label("Karte", systemImage: "map")
+            Label("Karten", systemImage: "map")
           }
           NavigationLink {
             SensorListView()

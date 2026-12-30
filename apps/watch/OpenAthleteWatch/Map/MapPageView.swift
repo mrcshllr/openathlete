@@ -21,6 +21,9 @@ final class MapCamera {
 
   /// The middle of a map moved by hand; nil follows the position
   private(set) var movedCenter: CGPoint?
+  /// The direction up when a finger moved the map: it turns no further until
+  /// it follows again
+  private var movedHeading = 0.0
   /// Where the finger touched, and the map's middle then. By the touch, a
   /// drag the system broke off cannot make the next one jump.
   private var grip: (finger: CGPoint, center: CGPoint)?
@@ -30,19 +33,27 @@ final class MapCamera {
     grip = nil
   }
 
+  /// The direction that points up on the map
+  func heading(course: Double?, turns: Bool) -> Double {
+    guard turns else { return 0 }
+    return movedCenter == nil ? course ?? 0 : movedHeading
+  }
+
   /// Moves the map with the finger; without a hand's move it starts at the
   /// position
-  func drag(from position: CGPoint) -> some Gesture {
+  func drag(from position: CGPoint, heading: Double = 0) -> some Gesture {
     DragGesture(minimumDistance: 5)
       .onChanged { [self] value in
         if grip?.finger != value.startLocation {
           grip = (value.startLocation, movedCenter ?? position)
         }
+        if movedCenter == nil { movedHeading = heading }
         let start = grip?.center ?? position
         let scale = CGFloat(1 << zoom) * TileMapView.tileSize
+        let way = MapProjection.unturned(value.translation, heading: heading)
         movedCenter = CGPoint(
-          x: min(1, max(0, start.x - value.translation.width / scale)),
-          y: min(1, max(0, start.y - value.translation.height / scale)))
+          x: min(1, max(0, start.x - way.width / scale)),
+          y: min(1, max(0, start.y - way.height / scale)))
       }
       .onEnded { [self] _ in grip = nil }
   }
@@ -119,15 +130,19 @@ struct MapPageView: View {
       // The clock's band covers the top: the position is in the middle of
       // what is left
       let scale = CGFloat(1 << camera.zoom) * TileMapView.tileSize
-      let middle = camera.movedCenter ?? position
-      let center = CGPoint(x: middle.x, y: middle.y - 16 / scale)
+      let turns = workout.settings.turnsMap
+      let heading = camera.heading(course: track.course, turns: turns)
+      // Turned, more of what lies ahead
+      let center = MapProjection.center(
+        showing: camera.movedCenter ?? position, below: turns ? 32 : 16, scale: scale,
+        heading: heading)
       TileMapView(
         center: center, position: position, track: track.route, zoom: camera.zoom,
-        route: track.mapRoute
+        heading: heading, course: track.course, route: track.mapRoute
       )
         .contentShape(Rectangle())
         // Before the pages' own swipe, which would turn the page instead
-        .highPriorityGesture(camera.drag(from: position))
+        .highPriorityGesture(camera.drag(from: position, heading: heading))
         .onTapGesture(perform: onEnlarge)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
@@ -139,6 +154,11 @@ struct MapPageView: View {
         }
         .overlay(alignment: .top) {
           RouteChip().padding(.top, clockLine + 13)
+        }
+        .overlay(alignment: .leading) {
+          if turns {
+            Compass(heading: heading, size: 24).padding(.leading, 4).allowsHitTesting(false)
+          }
         }
         .overlay(alignment: .bottomLeading) {
           if showsScale {
@@ -183,13 +203,30 @@ struct LargeMapView: View {
       ZStack {
         Color.black
         if let position = workout.position ?? workout.route.last {
-          let center = camera.movedCenter ?? position
+          let turns = workout.settings.turnsMap
+          let heading = camera.heading(course: workout.course, turns: turns)
+          let center = MapProjection.center(
+            showing: camera.movedCenter ?? position, below: turns ? 36 : 0,
+            scale: CGFloat(1 << camera.zoom) * TileMapView.tileSize, heading: heading)
           TileMapView(
             center: center, position: position, track: workout.route, zoom: camera.zoom,
-            route: workout.mapRoute
+            heading: heading, course: workout.course, route: workout.mapRoute
           )
             .contentShape(Rectangle())
-            .gesture(camera.drag(from: position))
+            .gesture(camera.drag(from: position, heading: heading))
+            .overlay(alignment: .leading) {
+              Button {
+                camera.follow()
+                workout.turnMap(!turns)
+              } label: {
+                Compass(heading: heading, size: 30)
+                  .frame(width: 44, height: 44)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(
+                turns ? "Karte nach Norden ausrichten" : "Karte in Gehrichtung drehen")
+            }
             .overlay(alignment: .bottom) {
               VStack(spacing: 3) {
                 ScaleBar(center: center, zoom: camera.zoom)
@@ -357,6 +394,38 @@ struct ZoomLevels: View {
     .accessibilityElement()
     .accessibilityLabel("Zoomstufe \(camera.zooms.count - camera.level) von \(camera.zooms.count)")
     .allowsHitTesting(false)
+  }
+}
+
+/// Where north is on the map, in red
+private struct Compass: View {
+  let heading: Double
+  let size: CGFloat
+
+  var body: some View {
+    ZStack {
+      Circle().fill(.black.opacity(0.7))
+      VStack(spacing: 0) {
+        Triangle().fill(.red)
+        Triangle().fill(.white).rotationEffect(.degrees(180))
+      }
+      .frame(width: size * 0.3, height: size * 0.76)
+      .rotationEffect(.degrees(-heading))
+    }
+    .frame(width: size, height: size)
+    .accessibilityHidden(true)
+  }
+
+  private struct Triangle: Shape {
+    func path(in rect: CGRect) -> Path {
+      var path = Path()
+      path.addLines([
+        CGPoint(x: rect.midX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY),
+        CGPoint(x: rect.minX, y: rect.maxY),
+      ])
+      path.closeSubpath()
+      return path
+    }
   }
 }
 
