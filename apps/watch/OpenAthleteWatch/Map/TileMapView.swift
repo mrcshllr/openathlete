@@ -25,7 +25,8 @@ enum WebMercator {
 struct TileMapView: View {
   /// All in the projection's units (WebMercator)
   let center: CGPoint
-  let position: CGPoint
+  /// nil shows a place without the athlete
+  let position: CGPoint?
   let track: [CGPoint]
   let zoom: Int
   /// The route to follow, under the track
@@ -106,6 +107,7 @@ struct TileMapView: View {
               path, with: .color(.orange),
               style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
           }
+          guard let position else { return }
           let here = CGRect(
             x: position.x * scale - origin.x - 7, y: position.y * scale - origin.y - 7,
             width: 14, height: 14)

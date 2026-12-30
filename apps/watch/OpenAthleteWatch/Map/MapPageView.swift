@@ -339,7 +339,7 @@ private struct MapStatus: View {
 
 /// A dot for each zoom level beside the crown, the current one lit, close at
 /// the top
-private struct ZoomLevels: View {
+struct ZoomLevels: View {
   let camera: MapCamera
 
   var body: some View {
@@ -398,7 +398,7 @@ private struct MapButton: View {
 }
 
 /// A round length and the bar it takes on the map
-private struct ScaleBar: View {
+struct ScaleBar: View {
   let center: CGPoint
   let zoom: Int
 
@@ -427,7 +427,7 @@ private struct ScaleBar: View {
 }
 
 /// Why tiles are missing, and the source of the map
-private struct MapSource: View {
+struct MapSource: View {
   var body: some View {
     VStack(spacing: 1) {
       // A grey map says why it is grey

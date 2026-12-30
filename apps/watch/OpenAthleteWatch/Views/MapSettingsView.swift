@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 
 /// Which map the map page shows, and the vector map's trial region
@@ -16,6 +17,13 @@ struct MapSettingsView: View {
         Text("Außerhalb des geladenen Gebiets zeigt auch die Vektorkarte die Bildkarte.")
       }
       Section {
+        if let map = store.map, store.isChosen {
+          NavigationLink {
+            MapRegionView(map: map)
+          } label: {
+            Label("Ansehen", systemImage: "eye")
+          }
+        }
         if store.isLoading {
           HStack {
             ProgressView().frame(width: 24)
@@ -73,6 +81,49 @@ struct MapSettingsView: View {
 
   private static func milliseconds(_ time: TimeInterval) -> String {
     "\(Int((time * 1000).rounded())) ms"
+  }
+}
+
+/// The region without a recording, to look around in from anywhere: the crown
+/// zooms, a finger moves the map
+struct MapRegionView: View {
+  let map: VectorMap
+  @State private var camera = MapCamera()
+  @State private var crown = 0.0
+  @State private var crownStep = 0
+
+  var body: some View {
+    let start = WebMercator.world(
+      CLLocationCoordinate2D(
+        latitude: (map.bounds.south + map.bounds.north) / 2,
+        longitude: (map.bounds.west + map.bounds.east) / 2))
+    let center = camera.movedCenter ?? start
+    TileMapView(center: center, position: nil, track: [], zoom: camera.zoom)
+      .contentShape(Rectangle())
+      .highPriorityGesture(camera.drag(from: start))
+      .overlay(alignment: .bottom) {
+        VStack(spacing: 3) {
+          ScaleBar(center: center, zoom: camera.zoom)
+          MapSource()
+        }
+        .padding(.bottom, 12)
+      }
+      .overlay(alignment: .trailing) { ZoomLevels(camera: camera).padding(.trailing, 5) }
+      .ignoresSafeArea()
+      .focusable()
+      .digitalCrownRotation(
+        $crown, from: -100_000, through: 100_000, by: 1, sensitivity: .low,
+        isContinuous: false, isHapticFeedbackEnabled: true
+      )
+      .digitalCrownAccessory(.hidden)
+      .onChange(of: crown) { _, value in
+        let step = Int(value.rounded())
+        guard step != crownStep else { return }
+        camera.zoom(in: step - crownStep)
+        crownStep = step
+      }
+      // The whole region's middle is seen best from a little higher
+      .onAppear { if camera.turns == 0 { camera.zoom(in: -3) } }
   }
 }
 

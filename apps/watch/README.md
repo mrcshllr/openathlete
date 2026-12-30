@@ -194,7 +194,8 @@ Vektorkarte zeichnet die Uhr selbst aus Daten von OpenStreetMap: Wege, Höhenlin
 Gipfel, Hütten, Wasserstellen und weitere Zeichen, scharf auf sieben Zoomstufen (etwa 100 m bis
 6,8 km Bildbreite). Namen und Zeichen liegen aufrecht über der Karte und überdecken sich nicht. Es
 gibt vorerst ein Gebiet von etwa 20 × 20 km um Garmisch und die Zugspitze, geladen wird es dort mit
-„Karte laden“ (die App muss dabei offen bleiben). Außerhalb erscheint die Bildkarte. Dieselbe Seite
+„Karte laden“ (die App muss dabei offen bleiben), „Ansehen“ zeigt es auch ohne Aufzeichnung.
+Außerhalb erscheint die Bildkarte. Dieselbe Seite
 zeigt, wie lange die Uhr für eine Kachel braucht.
 
 - `Map/PMTiles.swift`, `Map/VectorTile.swift`: lesen das Paket (PMTiles 3 mit Vektorkacheln bis
