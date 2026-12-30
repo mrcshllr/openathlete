@@ -185,7 +185,7 @@ public class Karte implements Profile {
         kind = "minor";
         zoom = 11;
       }
-      case "tertiary_link", "unclassified", "residential", "living_street", "road", "pedestrian" -> kind = "minor";
+      case "tertiary_link", "unclassified", "residential", "living_street", "road" -> kind = "minor";
       case "service" -> {
         if (!f.hasTag("service", "parking_aisle", "driveway", "drive-through")) {
           kind = "service";
@@ -193,9 +193,14 @@ public class Karte implements Profile {
         }
       }
       case "track" -> kind = "track";
-      case "path", "footway", "bridleway", "steps", "cycleway" -> {
-        if (!f.hasTag("footway", "sidewalk", "crossing")) {
+      case "path", "bridleway" -> kind = "path";
+      case "footway", "steps", "pedestrian", "cycleway" -> {
+        // Pavements and park ways must not look like mountain paths, unless they are graded like one
+        if (f.hasTag("sac_scale") || f.hasTag("trail_visibility")) {
           kind = "path";
+        } else if (!f.hasTag("footway", "sidewalk", "crossing")) {
+          kind = "footway";
+          zoom = 13;
         }
       }
       case "via_ferrata" -> kind = "via_ferrata";
