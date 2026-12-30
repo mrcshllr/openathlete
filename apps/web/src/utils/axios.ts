@@ -159,6 +159,14 @@ export const routes = {
     createPlanned: '/route/plan',
     updatePlanned: (routeId: number) => `/route/${routeId}/plan`,
   },
+  mapArea: {
+    list: '/map-area',
+    area: (mapAreaId: number) => `/map-area/${mapAreaId}`,
+    rebuild: (mapAreaId: number) => `/map-area/${mapAreaId}/rebuild`,
+    coverage: '/map-area/coverage',
+    places: '/map-area/places',
+    settings: '/map-area/settings',
+  },
   watch: {
     getSettings: '/watch/settings',
     saveSettings: (sport: string) => `/watch/settings/${sport}`,

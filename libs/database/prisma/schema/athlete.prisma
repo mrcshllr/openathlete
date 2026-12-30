@@ -50,6 +50,8 @@ model Athlete {
   clubSessionTargetNotices ClubSessionTargetNotice[]
   watchSportSettings       WatchSportSettings[]
   routes                   Route[]
+  mapAreas                 MapArea[]
+  watchMapSettings         WatchMapSettings?
 
   // timestamps
   createdAt DateTime @default(now()) @map("created_at")

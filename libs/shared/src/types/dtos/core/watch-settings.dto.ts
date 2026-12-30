@@ -204,6 +204,11 @@ export const watchSportSettingsSchema = z.object({
   /** Vibrate at the foot and at the top of a route's climbs */
   climbAlerts: z.boolean().optional(),
   showMap: z.boolean(),
+  /**
+   * The map turns with the athlete, else north stays up. Left out by a watch
+   * app older than it.
+   */
+  mapHeadingUp: z.boolean().optional(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
     .array(watchFieldNameSchema)
@@ -342,6 +347,7 @@ export function defaultWatchSportSettings(
     routeProfile: true,
     climbAlerts: true,
     showMap: true,
+    mapHeadingUp: false,
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],
     intervalAlerts: true,

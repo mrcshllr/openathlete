@@ -196,10 +196,16 @@ macht sie beim nächsten Öffnen weiter. Wo die Offline-Karte liegt, zeigt die U
 
 ### Karte
 
-Die Kartenseite zeigt OpenTopoMap (Höhenlinien, Schummerung) mit deiner Spur, genordet, und
+Die Kartenseite zeigt OpenTopoMap (Höhenlinien, Schummerung) mit deiner Spur und
 darunter 1 bis 6 Werte. Anzahl und Felder wählst du je Sportart („Anzeige“ → „Werte auf der
 Karte“ oder in der App); vorgegeben sind Distanz und Aufstieg. Die Karte bleibt immer gleich
 groß, mehr Werte werden kleiner. Links neben der Uhrzeit läuft die Trainingszeit.
+
+Norden ist oben, oder die Karte dreht sich mit dir („Anzeige“ → „Karte in Gehrichtung“, in der App
+unter „Kartenseite“, oder während der Aufzeichnung auf der großen Karte der Kompass links). Dein
+Standort ist ein schwarzer Kreis mit einem weißen Pfeil, der immer zeigt, wohin du gehst. Die
+Richtung kommt vom GPS: Im Stehen bleibt die letzte. Namen der Vektorkarte bleiben beim Drehen
+aufrecht, die der Bildkarte sind Teil des Bildes und drehen sich mit.
 
 Die Digital Crown zoomt zwischen fünf Stufen (etwa 200 m bis 3,4 km Bildbreite); dabei
 erscheinen kurz Maßstab und Zoomstufe. Mit dem Finger verschiebst du die Karte in alle
@@ -217,22 +223,32 @@ Fehlen Kacheln, steht auf der Karte der Grund („kein Netz“ oder der Fehler d
 OpenTopoMap erlaubt nicht, Bereiche im Voraus herunterzuladen; für unterwegs ohne Netz gibt
 es die Offline-Karte einer Route.
 
-### Vektorkarte (Versuch)
+### Vektorkarte und Gebiete
 
-Unter „Karte“ auf der Startseite wählst du zwischen der Bildkarte und einer Vektorkarte. Die
-Vektorkarte zeichnet die Uhr selbst aus Daten von OpenStreetMap: Wege, Höhenlinien, Schummerung,
-Gipfel, Hütten, Wasserstellen und weitere Zeichen, scharf auf sieben Zoomstufen (etwa 100 m bis
-6,8 km Bildbreite). Namen und Zeichen liegen aufrecht über der Karte und überdecken sich nicht. Es
-gibt vorerst ein Gebiet von etwa 20 × 20 km um Garmisch und die Zugspitze, geladen wird es dort mit
-„Karte laden“ (die App muss dabei offen bleiben), „Ansehen“ zeigt es auch ohne Aufzeichnung.
-Außerhalb erscheint die Bildkarte. Dieselbe Seite
-zeigt, wie lange die Uhr für eine Kachel braucht.
+Die Vektorkarte zeichnet die Uhr selbst aus Daten von OpenStreetMap: Wege, Höhenlinien,
+Schummerung und Zeichen, scharf auf sieben Zoomstufen (etwa 100 m bis 6,8 km Bildbreite). Namen und
+Zeichen liegen aufrecht über der Karte und überdecken sich nicht.
+
+Welche Gebiete auf die Uhr kommen, wählst du in der App unter *Einstellungen → Apple Watch →
+Karten*: ein Rechteck bis 60 × 60 km oder einen Streifen entlang einer Route, mit eigenem Namen und
+den Zeichen, die du sehen willst (Wasserstellen, Gipfel, Hütten und Einkehr, Haltestellen, weitere).
+Dein Server schneidet das Gebiet zu, und die Uhr holt es, sobald du ihre App öffnest. Das Laden
+läuft im Hintergrund weiter, auch bei geschlossener App. Name und Zeichen änderst du jederzeit ohne
+neues Laden; nach einem neuen Zuschnitt bleibt die alte Karte, bis die neue da ist. Was du in der App
+löschst, verschwindet auch von der Uhr.
+
+Unter „Karten“ auf der Startseite der Uhr stehen die Gebiete mit ihrem Stand, Antippen zeigt eines
+auch ohne Aufzeichnung. Dort (und in der App) wählst du zwischen Vektorkarte und Bildkarte; die
+letzte Änderung gilt. Außerhalb deiner Gebiete erscheint die Bildkarte. Dieselbe Seite zeigt, wie
+lange die Uhr für eine Kachel braucht.
 
 - `Map/PMTiles.swift`, `Map/VectorTile.swift`: lesen das Paket (PMTiles 3 mit Vektorkacheln bis
   Zoom 14, dazu Höhendaten bis Zoom 12). Die Ebenen stehen in `VectorTile.Layer`.
 - `Map/MapStyle.swift`: Farben, Breiten und ab welchem Zoom etwas erscheint.
 - `Map/MapLabels.swift`: welche Namen und Zeichen Platz bekommen.
-- `Map/VectorMap.swift`: zeichnet Kacheln und Beschriftung, neben dem Hauptthread.
+- `Map/VectorMap.swift`: zeichnet Kacheln und Beschriftung aller Gebiete, neben dem Hauptthread.
+- `Map/VectorMapStore.swift`: gleicht Gebiete und Kartenart mit dem Server ab (`map-area`) und meldet
+  ihm, was auf der Uhr ist. `Map/MapDownloads.swift` lädt die Dateien im Hintergrund.
 
 ## Wie die Aufzeichnung nach OpenAthlete kommt
 

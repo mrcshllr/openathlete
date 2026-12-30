@@ -43,6 +43,9 @@ final class WorkoutManager: NSObject {
   private(set) var route: [CGPoint] = []
   /// Where the map is centred: also from a fix too coarse for the route
   private(set) var position: CGPoint?
+  /// Where the athlete is heading, in degrees
+  var course: Double? { direction.degrees }
+  private var direction = MapHeading()
   private(set) var gpsAccuracy: Double?
   private(set) var summary: WorkoutSummary?
   private(set) var settings = SportSettings.defaults(for: .running)
@@ -218,6 +221,7 @@ final class WorkoutManager: NSObject {
     file = nil
     route = []
     position = nil
+    direction = MapHeading()
     lastPosition = nil
     summary = nil
     interval = nil
@@ -596,6 +600,10 @@ final class WorkoutManager: NSObject {
       position = WebMercator.world(location.coordinate)
     }
     guard location.horizontalAccuracy <= 30 else { return }
+    // Set only when it changes: each change draws the map
+    var direction = _direction
+    direction.update(course: location.course, speed: location.speed)
+    if direction.degrees != _direction.degrees { self.direction = direction } else { _direction = direction }
 
     // The first fix can be an old one, from where the watch was before
     guard location.timestamp >= startDate ?? .distantPast else { return }
@@ -742,12 +750,22 @@ final class WorkoutManager: NSObject {
     var route: [CGPoint]
     var position: CGPoint?
     var mapRoute: MapRoute?
+    var course: Double?
   }
 
   func trackValues(shown: Bool) -> TrackValues {
-    if shown { return TrackValues(route: route, position: position, mapRoute: mapRoute) }
+    if shown { 
+      return TrackValues(route: route, position: position, mapRoute: mapRoute, course: course)
+    }
     _ = restingTurn
-    return TrackValues(route: _route, position: _position, mapRoute: _mapRoute)
+    return TrackValues(
+      route: _route, position: _position, mapRoute: _mapRoute, course: _direction.degrees)
+  }
+
+  /// Chosen on the large map, for this recording and the sport's next ones
+  func turnMap(_ turns: Bool) {
+    settings.mapHeadingUp = turns
+    SettingsStore.shared.update(sport) { $0.mapHeadingUp = turns }
   }
 
   /// The step's figures for 5 s over whatever page is shown
@@ -1335,6 +1353,10 @@ final class WorkoutManager: NSObject {
             latitude: 47.4210 + Double($0) * 0.0001, longitude: 10.9850 + Double($0) * 0.00005))
       }
       position = route.last
+      // As the track above runs, and with -demoHeadingUp to the south-east
+      let turns = ProcessInfo.processInfo.arguments.contains("-demoHeadingUp")
+      direction.update(course: turns ? 130 : 19, speed: 2)
+      settings.mapHeadingUp = turns
       if ProcessInfo.processInfo.arguments.contains("-demoRoute") { startDemoRoute() }
       if ProcessInfo.processInfo.arguments.contains("-demoSensorsLost") {
         SensorManager.shared.sensors.first.map {

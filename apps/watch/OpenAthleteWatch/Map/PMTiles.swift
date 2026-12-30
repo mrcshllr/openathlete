@@ -2,8 +2,8 @@ import Foundation
 
 /// A map package in one file: PMTiles version 3, all of a region's tiles
 /// behind a directory (https://docs.protomaps.com/pmtiles/). The file is
-/// mapped, not read: only the tiles drawn take memory. Not safe across
-/// threads: each package belongs to one queue.
+/// mapped, not read: only the tiles drawn take memory. Read from any thread: the
+/// display asks what there is while another queue draws.
 final class PMTiles {
   /// Degrees
   struct Bounds: Equatable {
@@ -34,6 +34,7 @@ final class PMTiles {
   private let packsTiles: Bool
   private let root: [Entry]
   private var leafCache: [UInt64: [Entry]] = [:]
+  private let lock = NSLock()
 
   init(_ url: URL) throws {
     file = try Data(contentsOf: url, options: .alwaysMapped)
@@ -68,16 +69,55 @@ final class PMTiles {
 
   /// A tile's content, unpacked; nil where the package has none
   func tile(_ key: TileKey) -> Data? {
+    entry(key).flatMap { Self.part(file, tiles + $0.offset, $0.length, packed: packsTiles) }
+  }
+
+  /// Whether the package has something to draw at a tile of its zooms or
+  /// closer. Asked of the directory and not of the bounds: a strip along a
+  /// route leaves most of them empty.
+  func covers(_ key: TileKey) -> Bool {
+    let step = max(0, key.z - maxZoom)
+    return entry(TileKey(z: key.z - step, x: key.x >> step, y: key.y >> step)) != nil
+  }
+
+  /// The middle of the covered tile closest to that of the bounds, in the
+  /// projection's units: the middle of a strip can lie beside it
+  func middle() -> CGPoint? {
+    let count = Double(1 << maxZoom)
+    func row(_ latitude: Double) -> Double {
+      let radians = latitude * .pi / 180
+      return (1 - log(tan(radians) + 1 / cos(radians)) / .pi) / 2 * count
+    }
+    let (left, right) = ((bounds.west + 180) / 360 * count, (bounds.east + 180) / 360 * count)
+    let (top, bottom) = (row(bounds.north), row(bounds.south))
+    guard left < right, top < bottom, right - left < 1000, bottom - top < 1000 else { return nil }
+    let middle = (x: (left + right) / 2, y: (top + bottom) / 2)
+    if covers(TileKey(z: maxZoom, x: Int(middle.x), y: Int(middle.y))) {
+      return CGPoint(x: middle.x / count, y: middle.y / count)
+    }
+    var best: (x: Double, y: Double, distance: Double)?
+    for x in Int(left)...Int(right) {
+      for y in Int(top)...Int(bottom) {
+        let (dx, dy) = (Double(x) + 0.5 - middle.x, Double(y) + 0.5 - middle.y)
+        let distance = dx * dx + dy * dy
+        guard distance < best?.distance ?? .infinity, covers(TileKey(z: maxZoom, x: x, y: y))
+        else { continue }
+        best = (Double(x) + 0.5, Double(y) + 0.5, distance)
+      }
+    }
+    return best.map { CGPoint(x: $0.x / count, y: $0.y / count) }
+  }
+
+  private func entry(_ key: TileKey) -> Entry? {
     guard key.z >= minZoom, key.z <= maxZoom else { return nil }
     let id = Self.id(key)
+    lock.lock()
+    defer { lock.unlock() }
     var entries = root
     // The format allows three directories on the way to a tile
     for _ in 0..<4 {
       guard let entry = Self.find(id, in: entries) else { return nil }
-      if entry.run > 0 {
-        guard id < entry.id + entry.run else { return nil }
-        return Self.part(file, tiles + entry.offset, entry.length, packed: packsTiles)
-      }
+      if entry.run > 0 { return id < entry.id + entry.run ? entry : nil }
       if let known = leafCache[entry.offset] {
         entries = known
       } else {
@@ -92,16 +132,6 @@ final class PMTiles {
       }
     }
     return nil
-  }
-
-  /// Whether a tile, of any zoom, lies in the region at least in part
-  func covers(_ key: TileKey) -> Bool {
-    let count = Double(1 << key.z)
-    let west = Double(key.x) / count * 360 - 180
-    let north = WebMercator.latitude(ofWorldY: Double(key.y) / count)
-    let south = WebMercator.latitude(ofWorldY: Double(key.y + 1) / count)
-    return west < bounds.east && west + 360 / count > bounds.west
-      && south < bounds.north && north > bounds.south
   }
 
   /// The tile's place on the Hilbert curve through all zooms

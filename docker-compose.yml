@@ -189,6 +189,9 @@ services:
       # to nothing (BROUTER_URL=) for no planner
       BROUTER_URL: ${BROUTER_URL-http://brouter:17777}
 
+      # Vector maps for the watch: empty reads the packages on GitHub
+      MAP_PACKAGES_URL: ${MAP_PACKAGES_URL:-}
+
       # Push notifications (optional)
       FIREBASE_FUNCTIONS_URL: ${FIREBASE_FUNCTIONS_URL:-}
 

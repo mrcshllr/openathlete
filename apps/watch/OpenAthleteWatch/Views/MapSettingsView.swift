@@ -1,52 +1,42 @@
-import CoreLocation
 import SwiftUI
 
-/// Which map the map page shows, and the vector map's trial region
+/// The vector maps on the watch, chosen in the OpenAthlete app, and which kind
+/// of map the map page shows
 struct MapSettingsView: View {
   private let store = VectorMapStore.shared
   private let tiles = TileStore.shared
 
   var body: some View {
     List {
+      if let problem = store.problem {
+        Text(problem).font(.footnote).foregroundStyle(.red)
+      }
       Section {
+        ForEach(store.areas) { area in
+          if store.held[area.mapAreaId] != nil, store.isChosen {
+            NavigationLink {
+              MapRegionView(areaId: area.mapAreaId)
+            } label: {
+              row(area)
+            }
+          } else {
+            row(area)
+          }
+        }
+        if store.hasTrial { trial }
+      } header: {
+        Text("Gebiete")
+      } footer: {
+        Text(
+          "Neue Gebiete wählst du in der OpenAthlete-App: Einstellungen, Apple Watch, Karten.")
+      }
+      Section {
+        kind("Vektorkarte", isVector: true)
         kind("Bildkarte", isVector: false)
-        kind("Vektorkarte", isVector: true).disabled(store.map == nil)
       } header: {
         Text("Kartenart")
       } footer: {
-        Text("Außerhalb des geladenen Gebiets zeigt auch die Vektorkarte die Bildkarte.")
-      }
-      Section {
-        if let map = store.map, store.isChosen {
-          NavigationLink {
-            MapRegionView(map: map)
-          } label: {
-            Label("Ansehen", systemImage: "eye")
-          }
-        }
-        if store.isLoading {
-          HStack {
-            ProgressView().frame(width: 24)
-            Text("Lädt. Die App muss offen bleiben.").font(.footnote)
-          }
-        } else {
-          if store.map != nil {
-            LabeledContent("Größe") { Text("\(max(1, store.bytes / 1_000_000)) MB") }
-          }
-          Button(store.map == nil ? "Karte laden" : "Neu laden", systemImage: "arrow.down.circle") {
-            store.load()
-          }
-          if store.map != nil {
-            Button("Löschen", role: .destructive) { store.remove() }
-          }
-        }
-        if let problem = store.problem {
-          Text(problem).font(.footnote).foregroundStyle(.red)
-        }
-      } header: {
-        Text(VectorMapStore.regionName)
-      } footer: {
-        Text("Versuch mit etwa 20 × 20 km.")
+        Text("Außerhalb deiner Gebiete zeigt auch die Vektorkarte die Bildkarte.")
       }
       if !store.sources.isEmpty {
         NavigationLink("Quellen") { MapSourcesView() }
@@ -63,12 +53,56 @@ struct MapSettingsView: View {
         }
       }
     }
-    .navigationTitle("Karte")
+    .navigationTitle("Karten")
+    .refreshable { await store.refresh() }
+    .task {
+      await store.refresh()
+      // An area just chosen in the app takes the server some seconds to cut
+      while !Task.isCancelled {
+        do { try await Task.sleep(for: .seconds(8)) } catch { return }
+        if store.areas.contains(where: { $0.status == "BUILDING" }) { await store.refresh() }
+      }
+    }
+  }
+
+  private func row(_ area: MapArea) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(area.name)
+      if let percent = store.loading[area.mapAreaId] {
+        ProgressView(value: Double(percent), total: 100).tint(.green)
+        Text("Lädt, \(percent) %").font(.caption2).foregroundStyle(.secondary)
+      } else {
+        Text(state(of: area)).font(.caption2)
+          .foregroundStyle(area.status == "FAILED" ? Color.orange : Color.secondary)
+      }
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private func state(of area: MapArea) -> String {
+    switch area.status {
+    case "BUILDING": return "Wird erstellt"
+    case "FAILED":
+      return area.failure == "OUTSIDE" ? "Dafür gibt es keine Karte" : "Nicht erstellt, siehe App"
+    default:
+      return store.held[area.mapAreaId] == nil
+        ? "Noch nicht geladen" : "\(max(1, area.bytes / 1_000_000)) MB"
+    }
+  }
+
+  @ViewBuilder private var trial: some View {
+    if store.isChosen {
+      NavigationLink("Garmisch (Versuch)") { MapRegionView(areaId: nil) }
+    } else {
+      Text("Garmisch (Versuch)")
+    }
+    Button("Versuch löschen", role: .destructive) { store.removeTrial() }
   }
 
   private func kind(_ title: String, isVector: Bool) -> some View {
     Button {
       store.choose(isVector)
+      Task { await store.refresh() }
     } label: {
       HStack {
         Text(title)
@@ -84,21 +118,34 @@ struct MapSettingsView: View {
   }
 }
 
-/// The region without a recording, to look around in from anywhere: the crown
+/// An area without a recording, to look around in from anywhere: the crown
 /// zooms, a finger moves the map
 struct MapRegionView: View {
-  let map: VectorMap
+  /// nil is the trial region
+  let areaId: Int?
+  @State private var start: CGPoint?
   @State private var camera = MapCamera()
   @State private var crown = 0.0
   @State private var crownStep = 0
 
   var body: some View {
-    let start = WebMercator.world(
-      CLLocationCoordinate2D(
-        latitude: (map.bounds.south + map.bounds.north) / 2,
-        longitude: (map.bounds.west + map.bounds.east) / 2))
+    Group {
+      if let start {
+        map(from: start)
+      } else {
+        ProgressView()
+      }
+    }
+    .onAppear {
+      if start == nil { start = VectorMapStore.shared.middle(of: areaId) }
+      // The whole area's middle is seen best from a little higher
+      if camera.turns == 0 { camera.zoom(in: -3) }
+    }
+  }
+
+  private func map(from start: CGPoint) -> some View {
     let center = camera.movedCenter ?? start
-    TileMapView(center: center, position: nil, track: [], zoom: camera.zoom)
+    return TileMapView(center: center, position: nil, track: [], zoom: camera.zoom)
       .contentShape(Rectangle())
       .highPriorityGesture(camera.drag(from: start))
       .overlay(alignment: .bottom) {
@@ -122,19 +169,17 @@ struct MapRegionView: View {
         camera.zoom(in: step - crownStep)
         crownStep = step
       }
-      // The whole region's middle is seen best from a little higher
-      .onAppear { if camera.turns == 0 { camera.zoom(in: -3) } }
   }
 }
 
 /// Everyone whose data is in the vector map
 private struct MapSourcesView: View {
-  private let store = VectorMapStore.shared
+  @State private var sources: [MapArea.Source] = []
 
   var body: some View {
     List {
       Section {
-        ForEach(store.sources, id: \.self) { source in
+        ForEach(sources, id: \.self) { source in
           VStack(alignment: .leading, spacing: 2) {
             Text(source.name).font(.footnote.weight(.semibold))
             Text(source.producer).font(.caption2)
@@ -147,5 +192,6 @@ private struct MapSourcesView: View {
       }
     }
     .navigationTitle("Quellen")
+    .onAppear { sources = VectorMapStore.shared.sources }
   }
 }

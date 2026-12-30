@@ -146,6 +146,30 @@ final class MapPageTests: XCTestCase {
     keep("Vektor groß")
   }
 
+  /// Pictures of the map turned to where the athlete is heading, and back
+  func testTurnsTheMapToTheHeading() throws {
+    let map = try XCTUnwrap(
+      Bundle(for: Self.self).path(forResource: "zugspitze-map", ofType: "pmtiles"))
+    app.launchArguments = [
+      "-demoRecording", "-demoRoute", "-demoHeadingUp", "-demoVectorMap", map,
+    ]
+    app.launch()
+    XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+    turn("to the map", by: 1) { self.page(200).exists }
+    sleep(4)
+    keep("Gehrichtung 1 Kartenseite")
+    dragMap(app.buttons["Zu meiner Position"])
+    self.map.tap()
+    let toNorth = app.buttons["Karte nach Norden ausrichten"]
+    XCTAssertTrue(toNorth.waitForExistence(timeout: 5))
+    sleep(3)
+    keep("Gehrichtung 2 Große Karte verschoben")
+    toNorth.tap()
+    XCTAssertTrue(app.buttons["Karte in Gehrichtung drehen"].waitForExistence(timeout: 5))
+    sleep(3)
+    keep("Gehrichtung 3 Norden oben")
+  }
+
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }
 
   private func dragMap(_ recenter: XCUIElement) {
