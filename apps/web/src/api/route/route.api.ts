@@ -8,6 +8,7 @@ import {
   RouteMapDto,
   RoutePlannerDto,
   RouteSummaryDto,
+  RouteTerrainDto,
   SavePlannedRouteDto,
   UpdateRouteDto,
 } from '@openathlete/shared';
@@ -21,6 +22,14 @@ export class RouteAPI {
   /** The route with its line */
   static async get(routeId: number): Promise<RouteDto> {
     const res = await client.get<RouteDto>(routes.route.route(routeId));
+    return res.data;
+  }
+
+  /** How steep the ground is beside it */
+  static async terrain(routeId: number): Promise<RouteTerrainDto> {
+    const res = await client.get<RouteTerrainDto>(
+      routes.route.terrain(routeId),
+    );
     return res.data;
   }
 

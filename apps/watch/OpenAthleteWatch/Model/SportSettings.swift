@@ -100,9 +100,35 @@ struct SportSettings: Codable, Hashable {
   var climbAlerts: Bool?
   var hasClimbAlerts: Bool { climbAlerts ?? true }
 
+  /// The same before a route passes steep ground. Off unless asked for: a
+  /// summer path in the Alps passes much of it.
+  var steepAlerts: Bool?
+  var hasSteepAlerts: Bool { steepAlerts ?? false }
+
   /// The map turns with the athlete; else north stays up
   var mapHeadingUp: Bool?
   var turnsMap: Bool { mapHeadingUp ?? false }
+
+  /// What lies over the vector map, by its name: one only a newer version
+  /// knows must not make every setting unreadable
+  var mapOverlay: String?
+  var overlay: MapOverlay {
+    get { mapOverlay.flatMap(MapOverlay.init) ?? .none }
+    set { mapOverlay = newValue.rawValue }
+  }
+
+  /// The vector map in its summer or winter look, stored as the overlay
+  var mapSeason: String?
+  var season: MapSeason {
+    get { mapSeason.flatMap(MapSeason.init) ?? .summer }
+    set { mapSeason = newValue.rawValue }
+  }
+
+  /// Whether the recording shows how steep the ground is
+  var showsTerrainSlope: Bool {
+    let shown = pages.flatMap(\.fields) + (showMap ? mapValues : []) + intervalValues
+    return shown.contains { $0 == .slopeHere || $0 == .slopeAround }
+  }
 
   /// Both only on this watch, the server does not keep them:
   /// The position with less effort, for the long days. Less exact.

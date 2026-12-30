@@ -38,6 +38,8 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
   case endDistance, endAscent, endDescent, endTime, endArrival
   // Route: what is left of the climb the athlete is on, else of the next one
   case climbDistance, climbAscent, climbGrade, climbTime
+  // The ground around, from the heights of the vector map
+  case slopeHere, slopeAround
 
   var id: String { rawValue }
 
@@ -102,6 +104,7 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
       return [.route, .altitude]
     case .waypointTime, .waypointArrival, .endTime, .endArrival, .climbTime:
       return [.route, .time]
+    case .slopeHere, .slopeAround: return [.altitude]
     }
   }
 
@@ -195,6 +198,8 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .climbAscent: return "Anstieg Aufstieg"
     case .climbGrade: return "Anstieg Steigung Ø"
     case .climbTime: return "Anstieg ETE (Restzeit)"
+    case .slopeHere: return "Hang hier"
+    case .slopeAround: return "Hang Umkreis 50 m"
     }
   }
 
@@ -281,6 +286,8 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .climbAscent: return "ANST-AUFSTIEG"
     case .climbGrade: return "ANST-STEIGUNG Ø"
     case .climbTime: return "ANST-ETE"
+    case .slopeHere: return "HANG HIER"
+    case .slopeAround: return "HANG 50 M"
     }
   }
 
@@ -296,6 +303,10 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
       return "Schnitt vom Start bis jetzt"
     case .climbDistance, .climbAscent, .climbGrade, .climbTime:
       return "Was vom Anstieg der Route übrig ist, auf dem du bist; sonst der nächste voraus"
+    case .slopeHere:
+      return "Neigung des Geländes, wo du stehst, aus der Vektorkarte"
+    case .slopeAround:
+      return "Steilste Stelle im Umkreis von 50 m, aus der Vektorkarte"
     default: return nil
     }
   }
@@ -453,6 +464,8 @@ extension DataField {
     case .climbAscent: return climb(m) { f.meters($0.ascent) }
     case .climbGrade: return climb(m) { FieldValue(text: f.integer($0.grade), unit: "%") }
     case .climbTime: return climb(m) { FieldValue(text: f.duration($0.time)) }
+    case .slopeHere: return FieldValue(text: f.integer(m.slope?.here), unit: "°")
+    case .slopeAround: return FieldValue(text: f.integer(m.slope?.steepest), unit: "°")
     }
   }
 

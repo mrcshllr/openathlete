@@ -63,6 +63,9 @@ struct MetricsSnapshot: Codable {
   /// What is left of the route; nil without one
   var route: RouteStatus?
 
+  /// How steep the ground is; nil without heights there or without a position
+  var slope: TerrainSlope?
+
   // Graphic fields
   /// Pace (min/km) rather than speed (km/h), as the sport reads it
   var showsPace = true
@@ -207,6 +210,7 @@ extension MetricsSnapshot {
       climb: RouteClimbStatus(
         index: 0, count: 2, top: "Hütte", ahead: 0, distance: 1900, ascent: 176, grade: 9,
         time: 940, start: 3100, end: 6200))
+    m.slope = TerrainSlope(here: 22, steepest: 34)
     return m
   }
 }

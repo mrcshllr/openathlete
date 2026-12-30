@@ -65,6 +65,7 @@ final class TileStore {
 
   /// The vector map in place of the pictures, where it covers the place
   private(set) var vector: VectorMap?
+  private(set) var look = MapLook()
   /// How long its squares took
   private(set) var timing = VectorMap.Timing()
   /// Squares to draw, the one asked for last at the end
@@ -134,6 +135,28 @@ final class TileStore {
   /// Changes between the vector map and the pictures
   func show(_ vector: VectorMap?) {
     self.vector = vector
+    drawAnew()
+  }
+
+  func show(_ look: MapLook) {
+    guard look != self.look else { return }
+    self.look = look
+    if vector != nil { drawAnew() }
+  }
+
+  /// What has to be known of the overlay at a place. Where it has nothing to
+  /// show, steep ground would look harmless without a word.
+  func overlayNote(at world: CGPoint) -> OverlayNote? {
+    guard look.overlay != .none else { return nil }
+    let key = TileKey(z: 14, x: Int(world.x * 16384), y: Int(world.y * 16384))
+    guard vector?.hasHeights(key) == true else {
+      return OverlayNote(text: "\(look.overlay.title): hier keine Daten", urgency: .missing)
+    }
+    guard look.overlay == .avalanche else { return nil }
+    return OverlayNote(look.avalanche?.part(at: SIMD2(world.x, world.y))?.state ?? .none)
+  }
+
+  private func drawAnew() {
     toDraw = []
     loading = []
     timing = .init()
@@ -257,11 +280,13 @@ final class TileStore {
         continue
       }
       isDrawing = true
-      vector.draw(key) { [weak self] image, time in
+      let look = look
+      vector.draw(key, look) { [weak self] image, time in
         guard let self else { return }
         self.isDrawing = false
         guard let now = self.vector else { return }
-        if now === vector {
+        // Changed meanwhile, the square was asked for again
+        if now === vector, look == self.look {
           self.timing.add(time)
           if let image {
             self.show(key, image, done: true, drawn: true)

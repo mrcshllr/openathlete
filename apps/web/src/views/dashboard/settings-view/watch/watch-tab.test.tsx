@@ -183,6 +183,35 @@ describe('Apple Watch settings', () => {
     expect(element.querySelector('#watch-map-heading')).toBeNull();
   });
 
+  it('shows what lies over the map, also what only the watch knows', async () => {
+    api.getSettings.mockResolvedValue({
+      sports: [entry({ ...running, mapOverlay: 'slope', mapSeason: 'winter' })],
+    });
+    await render('page=map');
+    const overlay = () =>
+      element.querySelector('#watch-map-overlay')?.textContent;
+    expect(overlay()).toBe('watch_map_overlay_slope');
+    const season = () =>
+      element.querySelector('#watch-map-season')?.textContent;
+    expect(season()).toBe('watch_map_season_winter');
+    await act(async () => root.unmount());
+
+    const { mapOverlay: _, mapSeason: __, ...older } = running;
+    api.getSettings.mockResolvedValue({ sports: [entry(older)] });
+    root = createRoot(element);
+    await render('page=map');
+    expect(overlay()).toBe('watch_map_overlay_none');
+    expect(season()).toBe('watch_map_season_summer');
+    await act(async () => root.unmount());
+
+    api.getSettings.mockResolvedValue({
+      sports: [entry({ ...running, mapOverlay: 'runout' })],
+    });
+    root = createRoot(element);
+    await render('page=map');
+    expect(overlay()).toBe('runout');
+  });
+
   it('shows the radius of a waypoint, and that of a watch app older than it', async () => {
     api.getSettings.mockResolvedValue({
       sports: [entry({ ...running, waypointRadius: 50 })],
@@ -220,6 +249,12 @@ describe('Apple Watch settings', () => {
     await click(element.querySelector('#watch-climb-alerts'));
     expect(api.saveSettings.mock.lastCall![0].settings).toMatchObject({
       climbAlerts: false,
+    });
+    // Off until it is asked for
+    expect(checked('#watch-steep-alerts')).toBe('false');
+    await click(element.querySelector('#watch-steep-alerts'));
+    expect(api.saveSettings.mock.lastCall![0].settings).toMatchObject({
+      steepAlerts: true,
     });
   });
 

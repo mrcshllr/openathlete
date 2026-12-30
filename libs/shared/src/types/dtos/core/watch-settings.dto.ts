@@ -124,6 +124,8 @@ export const WATCH_FIELDS = {
   climbAscent: ['route', 'altitude'],
   climbGrade: ['route', 'altitude'],
   climbTime: ['route', 'time'],
+  slopeHere: ['altitude'],
+  slopeAround: ['altitude'],
 } as const satisfies Record<string, readonly WatchFieldCategory[]>;
 
 export type WatchField = keyof typeof WATCH_FIELDS;
@@ -170,6 +172,14 @@ export const WATCH_WAYPOINT_RADII = [10, 25, 50, 100] as const;
 /** What the route's line alone gives, and what a watch app without the setting does */
 export const WATCH_DEFAULT_WAYPOINT_RADIUS = 10;
 
+/** What can lie over the watch's vector map */
+export const WATCH_MAP_OVERLAYS = ['none', 'slope', 'avalanche'] as const;
+export type WatchMapOverlay = (typeof WATCH_MAP_OVERLAYS)[number];
+
+/** How the watch's vector map looks */
+export const WATCH_MAP_SEASONS = ['summer', 'winter'] as const;
+export type WatchMapSeason = (typeof WATCH_MAP_SEASONS)[number];
+
 /** Any name passes: a watch newer than the server may know fields it does not */
 const watchFieldNameSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 
@@ -203,12 +213,21 @@ export const watchSportSettingsSchema = z.object({
   routeProfile: z.boolean().optional(),
   /** Vibrate at the foot and at the top of a route's climbs */
   climbAlerts: z.boolean().optional(),
+  /** Vibrate before a route passes ground of 35 degrees and more */
+  steepAlerts: z.boolean().optional(),
   showMap: z.boolean(),
   /**
    * The map turns with the athlete, else north stays up. Left out by a watch
    * app older than it.
    */
   mapHeadingUp: z.boolean().optional(),
+  /**
+   * What lies over the vector map (WATCH_MAP_OVERLAYS), any name as with the
+   * fields. Left out by a watch app older than it.
+   */
+  mapOverlay: watchFieldNameSchema.optional(),
+  /** The look of the vector map (WATCH_MAP_SEASONS), as the overlay */
+  mapSeason: watchFieldNameSchema.optional(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
     .array(watchFieldNameSchema)
@@ -346,8 +365,11 @@ export function defaultWatchSportSettings(
     waypointRadius: WATCH_DEFAULT_WAYPOINT_RADIUS,
     routeProfile: true,
     climbAlerts: true,
+    steepAlerts: false,
     showMap: true,
     mapHeadingUp: false,
+    mapOverlay: 'none',
+    mapSeason: 'summer',
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],
     intervalAlerts: true,

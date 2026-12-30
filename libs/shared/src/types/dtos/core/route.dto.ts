@@ -170,6 +170,16 @@ export const routeDtoSchema = routeSummaryDtoSchema.extend({
 });
 export type RouteDto = z.infer<typeof routeDtoSchema>;
 
+/** How steep the ground is along a route */
+export const routeTerrainDtoSchema = z.object({
+  /**
+   * Degrees of the steepest place within ROUTE_TERRAIN_REACH of each sample of
+   * the profile; null without height data
+   */
+  steepness: z.array(z.number().nullable()),
+});
+export type RouteTerrainDto = z.infer<typeof routeTerrainDtoSchema>;
+
 /** A route as a watch follows it: running sums at each sample */
 export const watchRouteDtoSchema = routeDtoSchema.extend({
   track: z.object({

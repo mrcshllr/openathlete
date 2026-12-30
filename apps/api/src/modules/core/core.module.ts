@@ -13,6 +13,7 @@ import { EventController } from './controllers';
 import { ActivityDuplicatesController } from './controllers/activity-duplicates.controller';
 import { ActivityFeedbackController } from './controllers/activity-feedback.controller';
 import { AthleteController } from './controllers/athlete.controller';
+import { AvalancheBulletinController } from './controllers/avalanche-bulletin.controller';
 import { CoachNoteController } from './controllers/coach-note.controller';
 import { CoachController } from './controllers/coach.controller';
 import { CycleController } from './controllers/cycle.controller';
@@ -51,6 +52,7 @@ import { ActivityRecordsService } from './services/activity-records.service';
 import { AthleteCalendarExportService } from './services/athlete-calendar-export.service';
 import { AthleteSettingsService } from './services/athlete-settings.service';
 import { AthleteService } from './services/athlete.service';
+import { AvalancheBulletinService } from './services/avalanche/avalanche-bulletin.service';
 import { CalendarFeedService } from './services/calendar-feed.service';
 import { CoachGettingStartedService } from './services/coach-getting-started.service';
 import { CoachNoteService } from './services/coach-note.service';
@@ -72,6 +74,7 @@ import { MapAreaBuildService } from './services/map-area/map-area-build.service'
 import { MapAreaService } from './services/map-area/map-area.service';
 import { MapPackageService } from './services/map-area/map-package.service';
 import { MapPlaceService } from './services/map-area/map-place.service';
+import { RouteTerrainService } from './services/map-area/route-terrain.service';
 import { MetricThresholdService } from './services/metric-threshold.service';
 import { MetricService } from './services/metric.service';
 import { MonitoringViewService } from './services/monitoring-view.service';
@@ -145,6 +148,7 @@ import { YearReviewService } from './services/year-review.service';
     ManualFitImportController,
     RaceCourseController,
     RouteController,
+    AvalancheBulletinController,
     MapAreaController,
     WatchController,
   ],
@@ -163,6 +167,8 @@ import { YearReviewService } from './services/year-review.service';
     MapAreaService,
     MapAreaBuildService,
     MapPackageService,
+    RouteTerrainService,
+    AvalancheBulletinService,
     MapPlaceService,
     WatchService,
     {

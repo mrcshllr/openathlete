@@ -8,6 +8,8 @@ import {
   WATCH_DEFAULT_INTERVAL_FIELDS,
   WATCH_DEFAULT_MAP_FIELDS,
   WATCH_DEFAULT_WAYPOINT_RADIUS,
+  WATCH_MAP_OVERLAYS,
+  WATCH_MAP_SEASONS,
   WATCH_MAX_FIELDS,
   WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
@@ -39,6 +41,31 @@ export interface SportPageProps {
 const withCurrent = <T,>(choices: readonly T[], current: T): T[] =>
   choices.includes(current) ? [...choices] : [...choices, current];
 
+/** One only a newer watch app knows keeps its name */
+const overlayLabel = (overlay: string): string => {
+  switch (overlay) {
+    case 'none':
+      return m.watch_map_overlay_none();
+    case 'slope':
+      return m.watch_map_overlay_slope();
+    case 'avalanche':
+      return m.watch_map_overlay_avalanche();
+    default:
+      return overlay;
+  }
+};
+
+const seasonLabel = (season: string): string => {
+  switch (season) {
+    case 'summer':
+      return m.watch_map_season_summer();
+    case 'winter':
+      return m.watch_map_season_winter();
+    default:
+      return season;
+  }
+};
+
 export function PagesPage({ settings, update }: SportPageProps) {
   return (
     <div className="space-y-8">
@@ -64,9 +91,13 @@ export function MapPage({ settings, update }: SportPageProps) {
     <MapSection
       shown={settings.showMap}
       turns={settings.mapHeadingUp ?? false}
+      season={settings.mapSeason ?? 'summer'}
+      overlay={settings.mapOverlay ?? 'none'}
       fields={settings.mapFields ?? [...WATCH_DEFAULT_MAP_FIELDS]}
       onShow={(showMap) => update({ showMap })}
       onTurn={(mapHeadingUp) => update({ mapHeadingUp })}
+      onSeason={(mapSeason) => update({ mapSeason })}
+      onOverlay={(mapOverlay) => update({ mapOverlay })}
       onChange={(mapFields) => update({ mapFields })}
     />
   );
@@ -159,6 +190,13 @@ export function AlertsPage({ settings, update }: SportPageProps) {
             description={m.watch_climb_alerts_description()}
             checked={settings.climbAlerts ?? true}
             onChange={(climbAlerts) => update({ climbAlerts })}
+          />
+          <SwitchRow
+            id="watch-steep-alerts"
+            title={m.watch_steep_alerts()}
+            description={m.watch_steep_alerts_description()}
+            checked={settings.steepAlerts ?? false}
+            onChange={(steepAlerts) => update({ steepAlerts })}
           />
         </SettingsPanel>
       </SettingsSection>
@@ -356,16 +394,24 @@ function PagesSection({
 function MapSection({
   shown,
   turns,
+  season,
+  overlay,
   fields,
   onShow,
   onTurn,
+  onSeason,
+  onOverlay,
   onChange,
 }: {
   shown: boolean;
   turns: boolean;
+  season: string;
+  overlay: string;
   fields: string[];
   onShow: (shown: boolean) => void;
   onTurn: (turns: boolean) => void;
+  onSeason: (season: string) => void;
+  onOverlay: (overlay: string) => void;
   onChange: (fields: string[]) => void;
 }) {
   const [slot, setSlot] = useState<number | null>(null);
@@ -387,6 +433,24 @@ function MapSection({
               description={m.watch_map_heading_description()}
               checked={turns}
               onChange={onTurn}
+            />
+            <ChoiceRow
+              id="watch-map-season"
+              title={m.watch_map_season()}
+              description={m.watch_map_season_description()}
+              value={season}
+              choices={withCurrent<string>(WATCH_MAP_SEASONS, season)}
+              label={seasonLabel}
+              onChange={onSeason}
+            />
+            <ChoiceRow
+              id="watch-map-overlay"
+              title={m.watch_map_overlay()}
+              description={m.watch_map_overlay_description()}
+              value={overlay}
+              choices={withCurrent<string>(WATCH_MAP_OVERLAYS, overlay)}
+              label={overlayLabel}
+              onChange={onOverlay}
             />
             <div className="p-4">
               <WatchMapPreview fields={fields} onSelect={setSlot} />

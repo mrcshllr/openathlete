@@ -194,6 +194,12 @@ beim Öffnen und behält sie für unterwegs. Vor dem Start wählst du die Route 
   bekommt keine Meldung zum Fuß. Seiten und Meldung sind je Sportart abschaltbar
   (Einstellungen > Sportart > „Profil und Anstiege der Route“ und unter Alarme „Anstiege der
   Route“, oder in der App unter Apple Watch).
+- **Steiles Gelände:** Auf Wunsch (Alarme → „Steiles Gelände ab 35°“, oder in der App unter Apple
+  Watch) vibriert die Uhr 100 m vor einem Abschnitt, neben dem das Gelände im Umkreis von 30 m 35°
+  oder steiler ist, und nennt Steilheit und Länge. Abschnitte mit weniger als 150 m Abstand zählen
+  als einer, jeder wird einmal gemeldet. Sie rechnet das aus den Höhen der Kartengebiete; wo sie
+  fehlen, sagt sie es beim Start. Vorab zeigt die App dasselbe unter „Tour prüfen“ bei der Route.
+  Beides ersetzt weder den Lawinenlagebericht noch den Blick ins Gelände.
 
 **Offline-Karte:** In der App stellst du zu einer Route eine Karte bereit (Breite und
 Feinheit wählbar), auf der Uhr lädst du sie mit „Karte laden“. Sie kommt von deinem eigenen
@@ -246,6 +252,33 @@ läuft im Hintergrund weiter, auch bei geschlossener App. Name und Zeichen ände
 neues Laden; nach einem neuen Zuschnitt bleibt die alte Karte, bis die neue da ist. Was du in der App
 löschst, verschwindet auch von der Uhr.
 
+Über der Vektorkarte kann die **Hangneigung** liegen: gelb ab 30°, orange ab 35°, rot ab 40°, violett ab
+45°, grau ab 50°, wie auf der Karte von swisstopo. Du wählst sie je Sportart mit dem Ebenen-Knopf auf der
+großen Karte, unter „Anzeige“ → „Kartenebene“ oder in der App unter „Kartenseite“. Die Uhr rechnet sie
+aus den Höhen, die mit dem Gebiet schon geladen sind, auch ohne Netz. Fehlen dort Höhen, steht „hier
+keine Daten“ auf der Karte. Die Felder „Hang hier“ und „Hang Umkreis 50 m“ zeigen die Neigung an deinem
+Standort und die steilste Stelle ringsum. Die Höhen liegen etwa 13 m auseinander: Kleine Stufen und
+Felsbänder fehlen. Die Ebene ersetzt weder den Lawinenlagebericht noch den Blick ins Gelände.
+
+Die Vektorkarte gibt es als **Sommer- und Winterkarte**. Im Winter ist sie hell wie Schnee und zeigt
+Skitouren (violett), Pisten in der Farbe ihrer Schwierigkeit, Loipen (türkis), Rodelbahnen (orange) und
+Lifte; Sommerwege treten zurück. Du wählst sie je Sportart an denselben Stellen wie die Ebenen, die auch
+über der Winterkarte liegen können. Neu laden musst du die Gebiete dafür nicht. Winterwanderwege,
+Schutzgebiete und Sperrungen sind in den Kartenpaketen noch nicht enthalten.
+
+Die Ebene **Lawinenhänge** schraffiert die Hänge ab 30°, deren Höhe und Richtung der Lawinenlagebericht
+nennt; die übrigen Hänge ab 30° sind blass. Eine Waldgrenze zählt vorsichtig ab 1600 m. Dein Server holt
+die Berichte der Warndienste (Bayern, Tirol, Südtirol, Salzburg, Vorarlberg) für die Regionen deiner
+Gebiete, die Uhr behält sie für unterwegs. Ob ein Bericht noch gilt, prüft sie selbst:
+
+- Gültig: rot schraffiert, auf der großen Karte mit Stufe und Ende der Gültigkeit.
+- Abgelaufen, höchstens von vorgestern, und kein gültiger da: grau schraffiert, dazu dauerhaft in Rot
+  „Lagebericht von vorgestern, abgelaufen“.
+- Älter, noch nicht gültig oder keiner: nichts, und „Kein aktueller Lagebericht“ auf der Karte.
+
+„Lawinenlagebericht“ auf der Startseite zeigt je Region die letzten 5 Berichte zum Nachlesen, abgelaufene
+als solche.
+
 Unter „Karten“ auf der Startseite der Uhr stehen die Gebiete mit ihrem Stand, Antippen zeigt eines
 auch ohne Aufzeichnung. Dort (und in der App) wählst du zwischen Vektorkarte und Bildkarte; die
 letzte Änderung gilt. Außerhalb deiner Gebiete erscheint die Bildkarte. Dieselbe Seite zeigt, wie
@@ -255,6 +288,9 @@ lange die Uhr für eine Kachel braucht.
   Zoom 14, dazu Höhendaten bis Zoom 12). Die Ebenen stehen in `VectorTile.Layer`.
 - `Map/MapStyle.swift`: Farben, Breiten und ab welchem Zoom etwas erscheint.
 - `Map/MapLabels.swift`: welche Namen und Zeichen Platz bekommen.
+- `Map/Slope.swift`: Neigung aus den Höhen, ihre Klassen und Farben.
+- `Map/AvalancheBulletin.swift`: welcher Bericht gezeigt werden darf und welche Hänge er nennt.
+  `Map/AvalancheStore.swift` holt die Berichte vom Server (`avalanche-bulletin`).
 - `Map/VectorMap.swift`: zeichnet Kacheln und Beschriftung aller Gebiete, neben dem Hauptthread.
 - `Map/VectorMapStore.swift`: gleicht Gebiete und Kartenart mit dem Server ab (`map-area`) und meldet
   ihm, was auf der Uhr ist. `Map/MapDownloads.swift` lädt die Dateien im Hintergrund.

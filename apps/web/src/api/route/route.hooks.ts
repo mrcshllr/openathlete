@@ -9,6 +9,7 @@ import { isAxiosError } from 'axios';
 import {
   BuildRouteMapDto,
   RouteLegQuery,
+  RouteSummaryDto,
   SavePlannedRouteDto,
   UpdateRouteDto,
 } from '@openathlete/shared';
@@ -36,6 +37,19 @@ export const useRouteQuery = (routeId: number, enabled = true) =>
     queryKey: routeKey(routeId),
     queryFn: () => RouteAPI.get(routeId),
     enabled,
+  });
+
+/** Of one line of the route: drawn anew, it is asked for again */
+export const useRouteTerrainQuery = (
+  { routeId, updatedAt }: Pick<RouteSummaryDto, 'routeId' | 'updatedAt'>,
+  enabled: boolean,
+) =>
+  useQuery({
+    queryKey: ['RouteAPI.terrain', routeId, updatedAt],
+    queryFn: () => RouteAPI.terrain(routeId),
+    enabled,
+    staleTime: Infinity,
+    retry: false,
   });
 
 /** Whether this server can plan routes; one older than the planner cannot */

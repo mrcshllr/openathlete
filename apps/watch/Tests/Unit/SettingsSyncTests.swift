@@ -119,6 +119,19 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertFalse(store.settings(for: .hiking).hasClimbAlerts)
   }
 
+  func testWordBeforeSteepGround() {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertFalse(store.settings(for: .skiTouring).hasSteepAlerts)
+    var value = RemoteSportSettings(.defaults(for: .skiTouring))
+    XCTAssertEqual(value.steepAlerts, false)
+    value.steepAlerts = true
+    store.take(value, for: .skiTouring, sent: nil)
+    XCTAssertTrue(store.settings(for: .skiTouring).hasSteepAlerts)
+    value.steepAlerts = nil
+    store.take(value, for: .skiTouring, sent: nil)
+    XCTAssertTrue(store.settings(for: .skiTouring).hasSteepAlerts)
+  }
+
   func testTurnsTheMap() {
     let store = SettingsStore(defaults: defaults)
     XCTAssertFalse(store.settings(for: .hiking).turnsMap, "North is up until it is chosen")
@@ -131,6 +144,25 @@ final class SettingsSyncTests: XCTestCase {
     value.mapHeadingUp = false
     store.take(value, for: .hiking, sent: nil)
     XCTAssertFalse(store.settings(for: .hiking).turnsMap)
+  }
+
+  func testMapOverlay() {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertEqual(store.settings(for: .skiTouring).overlay, .none)
+    store.update(.skiTouring) { $0.overlay = .slope }
+    store.update(.skiTouring) { $0.season = .winter }
+    // A server older than both answers without
+    var value = remote([["clock"]])
+    value.mapOverlay = nil
+    value.mapSeason = nil
+    store.take(value, for: .skiTouring, sent: store.unsent[.skiTouring])
+    XCTAssertEqual(store.settings(for: .skiTouring).overlay, .slope)
+    XCTAssertEqual(store.settings(for: .skiTouring).season, .winter)
+    // One only a newer watch app knows draws nothing, and is not lost
+    value.mapOverlay = "runout"
+    store.take(value, for: .skiTouring, sent: nil)
+    XCTAssertEqual(store.settings(for: .skiTouring).overlay, .none)
+    XCTAssertEqual(RemoteSportSettings(store.settings(for: .skiTouring)).mapOverlay, "runout")
   }
 
   func testWaypointRadius() throws {
@@ -209,7 +241,8 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertEqual(
       Set(settings.keys),
       ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "waypointRadius",
-       "routeProfile", "climbAlerts", "showMap", "mapHeadingUp",
+       "routeProfile", "climbAlerts", "steepAlerts", "showMap", "mapHeadingUp", "mapOverlay",
+       "mapSeason",
        "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])

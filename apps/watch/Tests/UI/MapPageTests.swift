@@ -104,7 +104,10 @@ final class MapPageTests: XCTestCase {
       XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "No \(title) on \(name)")
       keep(name)
     }
-    for (argument, name) in [("-demoClimb", "Route 7 Anstieg beginnt"), ("-demoClimbed", "Route 8 Anstieg geschafft")] {
+    for (argument, name) in [
+      ("-demoClimb", "Route 7 Anstieg beginnt"), ("-demoClimbed", "Route 8 Anstieg geschafft"),
+      ("-demoSteep", "Route 9 Steiles Gelände"),
+    ] {
       app.terminate()
       app.launchArguments = ["-demoRecording", "-demoRoute", argument]
       app.launch()
@@ -170,6 +173,65 @@ final class MapPageTests: XCTestCase {
     XCTAssertTrue(app.buttons["Karte in Gehrichtung drehen"].waitForExistence(timeout: 5))
     sleep(3)
     keep("Gehrichtung 3 Norden oben")
+  }
+
+  /// Pictures of the slope over the map, its choice and its fields
+  func testShowsTheSlope() throws {
+    let map = try XCTUnwrap(
+      Bundle(for: Self.self).path(forResource: "zugspitze-map", ofType: "pmtiles"))
+    app.launchArguments = [
+      "-demoRecording", "-demoSlope", "-demoWinter", "-demoVectorMap", map,
+    ]
+    app.launch()
+    XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+    turn("to the map", by: 1) { self.page(200).exists }
+    sleep(4)
+    keep("Hangneigung 1 Kartenseite")
+    self.map.tap()
+    let layers = app.buttons["Kartenebenen"]
+    XCTAssertTrue(layers.waitForExistence(timeout: 5))
+    for _ in 0..<3 {
+      XCUIDevice.shared.rotateDigitalCrown(delta: -0.3)
+      sleep(1)
+    }
+    sleep(3)
+    keep("Hangneigung 2 Große Karte")
+    layers.tap()
+    XCTAssertTrue(app.buttons["Keine"].waitForExistence(timeout: 5))
+    keep("Hangneigung 3 Ebenen")
+    XCTAssertTrue(app.buttons["Winter"].exists)
+    app.buttons["Keine"].tap()
+    XCTAssertTrue(layers.waitForExistence(timeout: 5))
+    sleep(3)
+    keep("Hangneigung 4 Ohne")
+  }
+
+  /// Pictures of the avalanche bulletin over the map: a valid one, one of the
+  /// day before yesterday with its warning, and none once they are too old
+  func testShowsTheAvalancheBulletin() throws {
+    let bundle = Bundle(for: Self.self)
+    let map = try XCTUnwrap(bundle.path(forResource: "zugspitze-map", ofType: "pmtiles"))
+    let bulletins = try XCTUnwrap(bundle.path(forResource: "avalanche-demo", ofType: "json"))
+    for (age, words) in [
+      (0, "Stufe 3"), (3, "vorgestern, abgelaufen"), (4, "Kein aktueller Lagebericht"),
+    ] {
+      app.terminate()
+      app.launchArguments = [
+        "-demoRecording", "-demoAvalancheMap", "-demoVectorMap", map, "-demoAvalanche", bulletins,
+        "-demoAvalancheAge", "\(age)",
+      ]
+      app.launch()
+      XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+      turn("to the map", by: 1) { self.page(200).exists }
+      sleep(4)
+      let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+      keep("Lawinen \(age) Kartenseite")
+      self.map.tap()
+      XCTAssertTrue(app.buttons["Kartenebenen"].waitForExistence(timeout: 5))
+      XCTAssertTrue(note.waitForExistence(timeout: 10), "No word that the bulletin is: \(words)")
+      sleep(3)
+      keep("Lawinen \(age) Große Karte")
+    }
   }
 
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }

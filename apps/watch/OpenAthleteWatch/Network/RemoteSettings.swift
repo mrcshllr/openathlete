@@ -15,9 +15,15 @@ struct RemoteSportSettings: Codable, Equatable {
   /// Both missing from a server older than the climbs of a route
   var routeProfile: Bool?
   var climbAlerts: Bool?
+  /// Missing from a server older than the word before steep ground
+  var steepAlerts: Bool?
   var showMap: Bool
   /// Missing from a server older than the turned map
   var mapHeadingUp: Bool?
+  /// Missing from a server older than the map's overlays
+  var mapOverlay: String?
+  /// Missing from a server older than the winter map
+  var mapSeason: String?
   /// Missing from a server older than the values under the map
   var mapFields: [String]?
   /// Missing from a server older than the values of the interval page
@@ -35,8 +41,12 @@ struct RemoteSportSettings: Codable, Equatable {
     waypointRadius = settings.waypointReach
     routeProfile = settings.showsRouteProfile
     climbAlerts = settings.hasClimbAlerts
+    steepAlerts = settings.hasSteepAlerts
     showMap = settings.showMap
     mapHeadingUp = settings.turnsMap
+    // One only a newer watch app knows goes back as it came
+    mapOverlay = settings.mapOverlay ?? MapOverlay.none.rawValue
+    mapSeason = settings.mapSeason ?? MapSeason.summer.rawValue
     mapFields = settings.mapValues.map(\.rawValue)
     intervalFields = settings.intervalValues.map(\.rawValue)
     intervalAlerts = settings.intervalAlerts
@@ -55,8 +65,11 @@ struct RemoteSportSettings: Codable, Equatable {
     try container.encode(waypointRadius, forKey: .waypointRadius)
     try container.encode(routeProfile, forKey: .routeProfile)
     try container.encode(climbAlerts, forKey: .climbAlerts)
+    try container.encode(steepAlerts, forKey: .steepAlerts)
     try container.encode(showMap, forKey: .showMap)
     try container.encode(mapHeadingUp, forKey: .mapHeadingUp)
+    try container.encode(mapOverlay, forKey: .mapOverlay)
+    try container.encode(mapSeason, forKey: .mapSeason)
     try container.encode(mapFields, forKey: .mapFields)
     try container.encode(intervalFields, forKey: .intervalFields)
     try container.encode(intervalAlerts, forKey: .intervalAlerts)
@@ -82,8 +95,11 @@ struct RemoteSportSettings: Codable, Equatable {
     if let waypointRadius { value.waypointRadius = waypointRadius }
     if let routeProfile { value.routeProfile = routeProfile }
     if let climbAlerts { value.climbAlerts = climbAlerts }
+    if let steepAlerts { value.steepAlerts = steepAlerts }
     value.showMap = showMap
     if let mapHeadingUp { value.mapHeadingUp = mapHeadingUp }
+    if let mapOverlay { value.mapOverlay = mapOverlay }
+    if let mapSeason { value.mapSeason = mapSeason }
     if let mapFields, !mapFields.isEmpty { value.mapFields = mapFields }
     if let intervalFields, !intervalFields.isEmpty { value.intervalFields = intervalFields }
     value.intervalAlerts = intervalAlerts

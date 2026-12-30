@@ -132,6 +132,8 @@ const FIELDS: Record<WatchField, [label: () => string, sample?: string]> = {
   climbAscent: [() => climb(m.watch_field_ascent()), '176'],
   climbGrade: [() => climb(average(m.slope())), '9'],
   climbTime: [() => climb(m.watch_field_ete()), '15:40'],
+  slopeHere: [() => m.watch_field_slope_here(), '22'],
+  slopeAround: [() => m.watch_field_slope_around(), '34'],
 };
 
 /** What a field shows, where the names alone leave open which one to take */
@@ -150,6 +152,10 @@ export const watchFieldExplanation = (
     case 'climbGrade':
     case 'climbTime':
       return m.watch_field_climb_help();
+    case 'slopeHere':
+      return m.watch_field_slope_here_help();
+    case 'slopeAround':
+      return m.watch_field_slope_around_help();
     default:
       return undefined;
   }

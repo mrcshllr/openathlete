@@ -103,6 +103,22 @@ struct SportSettingsView: View {
             isOn: Binding(
               get: { settings.turnsMap },
               set: { value in store.update(sport) { $0.mapHeadingUp = value } }))
+          Picker(
+            "Kartenebene",
+            selection: Binding(
+              get: { settings.overlay },
+              set: { value in store.update(sport) { $0.overlay = value } })
+          ) {
+            ForEach(MapOverlay.allCases) { Text($0.title).tag($0) }
+          }
+          Picker(
+            "Kartenbild",
+            selection: Binding(
+              get: { settings.season },
+              set: { value in store.update(sport) { $0.season = value } })
+          ) {
+            ForEach(MapSeason.allCases) { Text($0.title).tag($0) }
+          }
           Toggle(
             "Karte über Mobilfunk laden",
             isOn: Binding(
@@ -165,6 +181,11 @@ struct SportSettingsView: View {
           isOn: Binding(
             get: { settings.hasClimbAlerts },
             set: { value in store.update(sport) { $0.climbAlerts = value } }))
+        Toggle(
+          "Steiles Gelände ab 35°",
+          isOn: Binding(
+            get: { settings.hasSteepAlerts },
+            set: { value in store.update(sport) { $0.steepAlerts = value } }))
       }
 
       Section {

@@ -7,6 +7,8 @@ import {
   WATCH_DEFAULT_MAP_FIELDS,
   WATCH_DEFAULT_WAYPOINT_RADIUS,
   WATCH_FIELDS,
+  WATCH_MAP_OVERLAYS,
+  WATCH_MAP_SEASONS,
   WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
   WATCH_SPORTS,
@@ -14,11 +16,12 @@ import {
   defaultWatchSportSettings,
 } from '@openathlete/shared';
 
-const swift = (file: string) =>
+const swift = (file: string, folder = 'Model') =>
   readFileSync(
     resolve(
       import.meta.dirname,
-      '../../../../../../watch/OpenAthleteWatch/Model',
+      '../../../../../../watch/OpenAthleteWatch',
+      folder,
       file,
     ),
     'utf8',
@@ -75,6 +78,15 @@ describe('watch app sources', () => {
     expect(source).toContain(
       `maxIntervalFields = ${WATCH_MAX_INTERVAL_FIELDS}\n`,
     );
+  });
+
+  it('offers what the watch can lay over the map', () => {
+    expect(cases(swift('Slope.swift', 'Map'), 'MapOverlay')).toEqual([
+      ...WATCH_MAP_OVERLAYS,
+    ]);
+    expect(cases(swift('MapStyle.swift', 'Map'), 'MapSeason')).toEqual([
+      ...WATCH_MAP_SEASONS,
+    ]);
   });
 
   it('offers the radii of a waypoint of the watch', () => {

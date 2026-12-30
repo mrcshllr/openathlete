@@ -62,7 +62,7 @@ final class VectorMapTests: XCTestCase {
     let package = try PMTiles(fixture("zugspitze-map"))
     let tile = try XCTUnwrap(VectorTile(XCTUnwrap(package.tile(summit))))
     func points(_ key: TileKey) -> Int {
-      MapPainter(key: key, source: summit, side: 192).strokes(MapStyle.lines, tile)
+      MapPainter(key: key, source: summit, side: 192).strokes(MapStyle.lines(.summer), tile)
         .reduce(0) { $0 + $1.points.count }
     }
     let close = TileKey(z: 17, x: summit.x << 3 | 3, y: summit.y << 3 | 4)
@@ -83,6 +83,52 @@ final class VectorMapTests: XCTestCase {
       .init(label: label("hut", "Weit weg"), world: CGPoint(x: 0.8, y: 0.5), priority: 6),
     ])
     XCTAssertEqual(placed.map(\.label.text), ["Zugspitze", "", "Weit weg"])
+  }
+
+  func testKnowsHowSteepThePlaceIs() async throws {
+    let map = try VectorMap(map: fixture("zugspitze-map"), heights: fixture("zugspitze-height"))
+    let count = CGFloat(1 << summit.z)
+    let place = CGPoint(x: (CGFloat(summit.x) + 0.5) / count, y: (CGFloat(summit.y) + 0.5) / count)
+    let found = await map.slope(at: place)
+    let slope = try XCTUnwrap(found)
+    XCTAssertGreaterThan(slope.steepest, 20)
+    XCTAssertLessThan(slope.steepest, 85)
+    XCTAssertGreaterThanOrEqual(slope.steepest, slope.here)
+    XCTAssertTrue(map.hasHeights(summit))
+    let flat = try VectorMap(map: fixture("zugspitze-map"), heights: nil)
+    let nothing = await flat.slope(at: place)
+    XCTAssertNil(nothing)
+    XCTAssertFalse(flat.hasHeights(summit))
+  }
+
+  func testDrawsSkiToursAndPistesInWinter() {
+    func line(_ use: String, _ difficulty: String = "") -> VectorTile.Feature {
+      var feature = VectorTile.Feature(shape: .line, kind: "piste")
+      feature.use = use
+      feature.difficulty = difficulty
+      feature.points = [SIMD2(0.1, 0.1), SIMD2(0.9, 0.9)]
+      feature.starts = [0]
+      feature.low = feature.points[0]
+      feature.high = feature.points[1]
+      return feature
+    }
+    func colors(_ feature: VectorTile.Feature, _ season: MapSeason) -> [MapStyle.Color] {
+      MapPainter(key: summit, source: summit, side: 192)
+        .strokes(MapStyle.lines(season), VectorTile([.way: [feature]])).map { stroke in
+          switch stroke.pen {
+          case .fill(let color), .line(let color, _, _): return color
+          }
+        }
+    }
+    let kinds = [
+      line("skitour"), line("nordic"), line("sled"), line("downhill", "easy"),
+      line("downhill", "intermediate"), line("downhill", "advanced"), line("downhill"),
+    ]
+    // Each once, but the ski tour with its white edge, and told apart
+    XCTAssertEqual(kinds.map { colors($0, .winter).count }, [2, 1, 1, 1, 1, 1, 1])
+    XCTAssertEqual(Set(kinds.map { colors($0, .winter).last }).count, kinds.count)
+    // In summer all are one pale band
+    XCTAssertEqual(Set(kinds.map { colors($0, .summer) }).count, 1)
   }
 
   func testShadesTheSideAwayFromTheLight() throws {
@@ -115,6 +161,17 @@ final class VectorMapTests: XCTestCase {
     shot.name = "Vektorkachel, \(Int(time * 1000)) ms"
     shot.lifetime = .keepAlways
     add(shot)
+
+    // The same with the slope over it
+    let (coloured, slopeTime) = await withCheckedContinuation { done in
+      map.draw(key, MapLook(season: .winter, overlay: .slope)) { done.resume(returning: ($0, $1)) }
+    }
+    let slopes = try XCTUnwrap(coloured)
+    XCTAssertNotEqual(slopes.pngData(), picture.pngData())
+    let slopeShot = XCTAttachment(image: slopes)
+    slopeShot.name = "Winter mit Hangneigung, \(Int(slopeTime * 1000)) ms"
+    slopeShot.lifetime = .keepAlways
+    add(slopeShot)
 
     let around = (0..<4).flatMap { x in
       (0..<4).map { TileKey(z: 16, x: summit.x << 2 + x, y: summit.y << 2 + $0) }

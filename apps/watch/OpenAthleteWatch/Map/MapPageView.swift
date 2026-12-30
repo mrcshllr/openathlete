@@ -138,7 +138,8 @@ struct MapPageView: View {
         heading: heading)
       TileMapView(
         center: center, position: position, track: track.route, zoom: camera.zoom,
-        heading: heading, course: track.course, route: track.mapRoute
+        heading: heading, course: track.course, route: track.mapRoute,
+        overlay: workout.settings.overlay, season: workout.settings.season
       )
         .contentShape(Rectangle())
         // Before the pages' own swipe, which would turn the page instead
@@ -178,7 +179,7 @@ struct MapPageView: View {
             FollowButton(camera: camera, size: 34).padding(.trailing, 1).padding(.bottom, 12)
           }
         }
-        .overlay(alignment: .bottom) { MapSource().padding(.bottom, 1) }
+        .overlay(alignment: .bottom) { MapSource(center: center, notes: .warnings).padding(.bottom, 1) }
         .animation(.easeOut(duration: 0.15), value: showsScale)
     } else {
       VStack(spacing: 6) {
@@ -197,6 +198,10 @@ struct LargeMapView: View {
   let camera: MapCamera
   let onDone: () -> Void
   @Environment(WorkoutManager.self) private var workout
+  @State private var choosesOverlay = false
+
+  /// Clear of the sources, which with a bulletin are two lines
+  private var buttonsBottom: CGFloat { workout.settings.overlay == .avalanche ? 36 : 26 }
 
   var body: some View {
     GeometryReader { safe in
@@ -210,7 +215,8 @@ struct LargeMapView: View {
             scale: CGFloat(1 << camera.zoom) * TileMapView.tileSize, heading: heading)
           TileMapView(
             center: center, position: position, track: workout.route, zoom: camera.zoom,
-            heading: heading, course: workout.course, route: workout.mapRoute
+            heading: heading, course: workout.course, route: workout.mapRoute,
+            overlay: workout.settings.overlay, season: workout.settings.season
           )
             .contentShape(Rectangle())
             .gesture(camera.drag(from: position, heading: heading))
@@ -229,10 +235,20 @@ struct LargeMapView: View {
             }
             .overlay(alignment: .bottom) {
               VStack(spacing: 3) {
+                OverlayLegend(overlay: workout.settings.overlay, center: center)
+                  // Clear of the tick
+                  .offset(x: -26)
                 ScaleBar(center: center, zoom: camera.zoom)
-                MapSource()
+                MapSource(center: center, notes: .none)
               }
               .padding(.bottom, 12)
+            }
+            // At the top: below, the buttons would lie over a warning
+            .overlay(alignment: .top) {
+              OverlayNotes(center: center)
+                .padding(.leading, 50)
+                .padding(.trailing, 16)
+                .padding(.top, safe.safeAreaInsets.top * 0.5 + 14)
             }
         }
       }
@@ -246,13 +262,25 @@ struct LargeMapView: View {
       .overlay(alignment: .trailing) { ZoomLevels(camera: camera).padding(.trailing, 5) }
       .overlay(alignment: .bottomLeading) {
         if camera.movedCenter != nil {
-          FollowButton(camera: camera).padding(.leading, 18).padding(.bottom, 26)
+          FollowButton(camera: camera).padding(.leading, 18).padding(.bottom, buttonsBottom)
         }
       }
       .overlay(alignment: .bottomTrailing) {
         MapButton(symbol: "checkmark", label: "Fertig", tint: .blue, action: onDone)
           .padding(.trailing, 18)
-          .padding(.bottom, 26)
+          .padding(.bottom, buttonsBottom)
+      }
+      .overlay(alignment: .topLeading) {
+        OverlayButton(isActive: workout.settings.overlay != .none) { choosesOverlay = true }
+          .padding(.leading, 8)
+          .padding(.top, safe.safeAreaInsets.top * 0.5 + 10)
+      }
+      .overlay {
+        if choosesOverlay {
+          OverlayChoice(
+            overlay: workout.settings.overlay, season: workout.settings.season,
+            choose: workout.choose, onDone: { choosesOverlay = false })
+        }
       }
       .ignoresSafeArea()
     }
@@ -444,7 +472,7 @@ private struct FollowButton: View {
 }
 
 /// A round button on the map, 44 pt to hit whatever its size
-private struct MapButton: View {
+struct MapButton: View {
   let symbol: String
   let label: String
   let tint: Color
@@ -497,6 +525,13 @@ struct ScaleBar: View {
 
 /// Why tiles are missing, and the source of the map
 struct MapSource: View {
+  /// The middle of the map, in the projection's units
+  let center: CGPoint
+  /// About the overlay: all where there is room, none where they lie elsewhere
+  var notes = Notes.all
+
+  enum Notes { case none, warnings, all }
+
   var body: some View {
     VStack(spacing: 1) {
       // A grey map says why it is grey
@@ -507,8 +542,9 @@ struct MapSource: View {
           .background(.orange, in: Capsule())
           .foregroundStyle(.black)
       }
+      if notes != .none { OverlayNotes(center: center, onlyWarnings: notes == .warnings) }
       // Shown at all times, as the tiles' licence asks
-      Text(TileStore.shared.attributions.joined(separator: "\n"))
+      Text((TileStore.shared.attributions + bulletinSource).joined(separator: "\n"))
         .font(.system(size: 8))
         .multilineTextAlignment(.center)
         .foregroundStyle(.black)
@@ -516,5 +552,9 @@ struct MapSource: View {
         .background(.white.opacity(0.7), ignoresSafeAreaEdges: [])
     }
     .allowsHitTesting(false)
+  }
+  private var bulletinSource: [String] {
+    let part = TileStore.shared.look.avalanche?.part(at: SIMD2(center.x, center.y))
+    return part?.state.bulletin.map { [$0.source.name] } ?? []
   }
 }

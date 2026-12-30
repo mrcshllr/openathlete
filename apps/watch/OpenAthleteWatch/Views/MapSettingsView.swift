@@ -127,6 +127,10 @@ struct MapRegionView: View {
   @State private var camera = MapCamera()
   @State private var crown = 0.0
   @State private var crownStep = 0
+  @State private var choosesOverlay = false
+  /// To look around with; each sport has its own for the recording
+  @AppStorage("mapRegionOverlay") private var overlay = MapOverlay.none
+  @AppStorage("mapRegionSeason") private var season = MapSeason.summer
 
   var body: some View {
     Group {
@@ -145,17 +149,31 @@ struct MapRegionView: View {
 
   private func map(from start: CGPoint) -> some View {
     let center = camera.movedCenter ?? start
-    return TileMapView(center: center, position: nil, track: [], zoom: camera.zoom)
+    return TileMapView(
+      center: center, position: nil, track: [], zoom: camera.zoom, overlay: overlay,
+      season: season
+    )
       .contentShape(Rectangle())
       .highPriorityGesture(camera.drag(from: start))
       .overlay(alignment: .bottom) {
         VStack(spacing: 3) {
+          OverlayLegend(overlay: overlay, center: center)
           ScaleBar(center: center, zoom: camera.zoom)
-          MapSource()
+          MapSource(center: center)
         }
         .padding(.bottom, 12)
       }
       .overlay(alignment: .trailing) { ZoomLevels(camera: camera).padding(.trailing, 5) }
+      .overlay(alignment: .leading) {
+        OverlayButton(isActive: overlay != .none) { choosesOverlay = true }.padding(.leading, 4)
+      }
+      .overlay {
+        if choosesOverlay {
+          OverlayChoice(
+            overlay: overlay, season: season,
+            choose: { overlay = $0; season = $1 }, onDone: { choosesOverlay = false })
+        }
+      }
       .ignoresSafeArea()
       .focusable()
       .digitalCrownRotation(

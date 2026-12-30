@@ -2,6 +2,7 @@ import {
   useRemoveRouteMutation,
   useRoutePlannerQuery,
   useRouteQuery,
+  useRouteTerrainQuery,
   useUpdateRouteMutation,
 } from '@/api/route';
 import { ConfirmAction } from '@/components/confirm-action';
@@ -15,7 +16,7 @@ import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
 import { routePlannerPath } from '@/routes/paths';
 import { PencilLine, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -23,10 +24,14 @@ import {
   MAX_COURSE_WAYPOINTS,
   RouteDto,
   RouteSummaryDto,
+  RouteTerrainSummary,
   RouteWaypointDto,
+  summarizeRouteTerrain,
 } from '@openathlete/shared';
 
 import { RouteMapSection } from './route-map-section';
+import { RouteTerrainSection } from './route-terrain-section';
+import { TERRAIN_COLORS, terrainLabel } from './terrain-class';
 
 /** The line is drawn from at most this many points */
 const MAP_POINTS = 2000;
@@ -50,6 +55,15 @@ export function RouteDetails({
   const planner = useRoutePlannerQuery();
   const remove = useRemoveRouteMutation();
   const [removing, setRemoving] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const terrain = useRouteTerrainQuery(route, checking);
+  const summary = useMemo(
+    () =>
+      data && terrain.data
+        ? summarizeRouteTerrain(data.profile.distance, terrain.data.steepness)
+        : null,
+    [data, terrain.data],
+  );
 
   if (!data)
     return (
@@ -59,7 +73,7 @@ export function RouteDetails({
     );
   return (
     <div className="space-y-6 border-t p-4">
-      <RouteLine route={data} />
+      <RouteLine route={data} terrain={summary} />
       {data.plan && planner.data?.available && (
         <Button variant="outline" asChild>
           <Link to={routePlannerPath(route.routeId)}>
@@ -72,6 +86,11 @@ export function RouteDetails({
         // The fields start from what is stored, also after a save
         key={data.updatedAt}
         route={data}
+      />
+      <RouteTerrainSection
+        summary={summary}
+        query={terrain}
+        onCheck={() => (checking ? void terrain.refetch() : setChecking(true))}
       />
       <RouteMapSection map={route.map} route={data} />
       <Button
@@ -99,7 +118,13 @@ export function RouteDetails({
   );
 }
 
-function RouteLine({ route }: { route: RouteDto }) {
+function RouteLine({
+  route,
+  terrain,
+}: {
+  route: RouteDto;
+  terrain: RouteTerrainSummary | null;
+}) {
   const { distance, latlng } = route.profile;
   const step = Math.max(1, Math.ceil(latlng.length / MAP_POINTS));
   const polyline = latlng.filter(
@@ -109,9 +134,24 @@ function RouteLine({ route }: { route: RouteDto }) {
     const after = distance.findIndex((metres) => metres >= waypoint.distance);
     return latlng[after === -1 ? latlng.length - 1 : after];
   });
+  const steep = terrain?.stretches.map(({ from, range: [first, last] }) => ({
+    key: `${first}`,
+    // On to the next point: a single one would be a dot
+    range: [
+      Math.floor(first / step),
+      Math.min(polyline.length - 1, Math.floor(last / step) + 1),
+    ] as [number, number],
+    label: terrainLabel(from),
+    color: TERRAIN_COLORS[from],
+  }));
   return (
     <div role="img" aria-label={route.name}>
-      <Map polyline={polyline} pins={pins} className="h-60 w-full rounded-md" />
+      <Map
+        polyline={polyline}
+        pins={pins}
+        highlights={steep}
+        className="h-60 w-full rounded-md"
+      />
     </div>
   );
 }

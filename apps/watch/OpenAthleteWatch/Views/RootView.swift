@@ -18,7 +18,11 @@ struct RootView: View {
     lastSync = Date()
     Task { await account.syncSettings() }
     Task { await RouteStore.shared.refresh() }
-    Task { await VectorMapStore.shared.refresh() }
+    Task {
+      await VectorMapStore.shared.refresh()
+      // Of the areas just taken over
+      await AvalancheStore.shared.refreshIfOld()
+    }
   }
 
   var body: some View {
@@ -109,6 +113,13 @@ private struct StartList: View {
             MapSettingsView()
           } label: {
             Label("Karten", systemImage: "map")
+          }
+          if AvalancheStore.shared.report?.regions.isEmpty == false {
+            NavigationLink {
+              AvalancheListView()
+            } label: {
+              Label("Lawinenlagebericht", systemImage: "mountain.2")
+            }
           }
           NavigationLink {
             SensorListView()
