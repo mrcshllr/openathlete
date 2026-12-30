@@ -40,7 +40,8 @@ def run(*command, **kwargs):
 def download(url, path):
     """Under another name first: a file cut short is not taken for a whole one"""
     part = path.with_name(path.name + ".part")
-    run("curl", "-fsSL", "--retry", "5", "-o", part, url)
+    # Geofabrik sometimes refuses a connection, which --retry alone does not try again
+    run("curl", "-fsSL", "--retry", "8", "--retry-all-errors", "--retry-delay", "45", "-o", part, url)
     part.rename(path)
 
 
