@@ -29,14 +29,14 @@ KINDS = {
     "land": {"forest", "scrub", "grass", "farmland", "rock", "scree", "glacier", "wetland", "residential"},
     "waterway": {"river", "stream"},
     "way": {"motorway", "major", "minor", "service", "track", "path", "footway", "via_ferrata", "rail", "lift", "piste"},
-    "poi": {"peak", "saddle", "hut", "shelter", "water", "spring", "parking", "viewpoint", "food", "station", "bus",
-            "lift", "camp", "toilets", "hospital"},
+    "poi": {"peak", "saddle", "hut", "shelter", "water", "spring", "parking", "viewpoint", "food", "shop", "station",
+            "tram", "bus", "lift", "camp", "toilets", "hospital"},
     "place": {"city", "town", "village", "hamlet", "locality", "lake", "glacier"},
 }
 # So common in the Alps that a package without one of them is broken
 EXPECTED = {
     "land": {"forest", "grass", "rock", "scree"}, "waterway": {"river", "stream"},
-    "way": {"major", "minor", "track", "path", "footway", "lift"}, "poi": {"peak", "saddle", "hut", "parking"},
+    "way": {"major", "minor", "track", "path", "footway", "lift"}, "poi": {"peak", "saddle", "hut", "parking", "food", "shop", "bus"},
     "place": {"village", "locality"},
 }
 
