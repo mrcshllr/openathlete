@@ -229,6 +229,14 @@ struct AvalancheLayer: Equatable {
   }
 }
 
+/// How the vector map is drawn, beside its data
+struct MapLook: Equatable {
+  var season = MapSeason.summer
+  var overlay = MapOverlay.none
+  /// What may be drawn of the bulletins now, while they are the overlay
+  var avalanche: AvalancheLayer?
+}
+
 /// Where a problem of a bulletin lies
 struct Danger: Equatable {
   let lower: Float

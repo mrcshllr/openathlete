@@ -130,6 +130,7 @@ struct MapRegionView: View {
   @State private var choosesOverlay = false
   /// To look around with; each sport has its own for the recording
   @AppStorage("mapRegionOverlay") private var overlay = MapOverlay.none
+  @AppStorage("mapRegionSeason") private var season = MapSeason.summer
 
   var body: some View {
     Group {
@@ -149,7 +150,8 @@ struct MapRegionView: View {
   private func map(from start: CGPoint) -> some View {
     let center = camera.movedCenter ?? start
     return TileMapView(
-      center: center, position: nil, track: [], zoom: camera.zoom, overlay: overlay
+      center: center, position: nil, track: [], zoom: camera.zoom, overlay: overlay,
+      season: season
     )
       .contentShape(Rectangle())
       .highPriorityGesture(camera.drag(from: start))
@@ -167,10 +169,9 @@ struct MapRegionView: View {
       }
       .overlay {
         if choosesOverlay {
-          OverlayChoice(chosen: overlay) { chosen in
-            if let chosen { overlay = chosen }
-            choosesOverlay = false
-          }
+          OverlayChoice(
+            overlay: overlay, season: season,
+            choose: { overlay = $0; season = $1 }, onDone: { choosesOverlay = false })
         }
       }
       .ignoresSafeArea()

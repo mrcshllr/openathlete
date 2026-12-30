@@ -1,5 +1,15 @@
 import Foundation
 
+/// How the vector map looks. The raw value is stored in the settings: never
+/// rename a case.
+enum MapSeason: String, CaseIterable, Codable, Identifiable {
+  case summer, winter
+
+  var id: String { rawValue }
+
+  var title: String { self == .winter ? "Winter" : "Sommer" }
+}
+
 /// How the vector map looks: which part of the data is drawn at which zoom,
 /// in which order, colour and width. Made for a small display in the sun:
 /// pale ground, dark thin contour lines, paths in strong red.
@@ -36,7 +46,17 @@ enum MapStyle {
     var takes: (VectorTile.Feature) -> Bool = { _ in true }
   }
 
-  static let ground = Color(0xF5F2E8)
+  static func ground(_ season: MapSeason) -> Color {
+    season == .winter ? Color(0xFBFCFE) : Color(0xF5F2E8)
+  }
+
+  static func areas(_ season: MapSeason) -> [Rule] {
+    season == .winter ? winterAreas : areas
+  }
+
+  static func lines(_ season: MapSeason) -> [Rule] {
+    season == .winter ? winterLines : lines
+  }
 
   /// Wider when closer, against the widths below at zoom 16
   static func widthFactor(_ zoom: Int) -> Double {
@@ -53,7 +73,7 @@ enum MapStyle {
 
   /// The ground, under the hill shading. Areas overlap: a glacier lies on the
   /// rock, not under it.
-  static let areas: [Rule] =
+  private static let areas: [Rule] =
     [
       ("residential", 0xE5DDD3), ("farmland", 0xF2ECD2), ("grass", 0xE4EFC9),
       ("forest", 0xBEDBA5), ("scrub", 0xD5E5B5), ("wetland", 0xCFE6DB), ("rock", 0xD6D1C9),
@@ -63,41 +83,14 @@ enum MapStyle {
     }
 
   /// What lies on the ground, over the hill shading
-  static let lines: [Rule] =
-    [
-      // Every 20 m; paler from afar, where a steep face would turn brown
-      Rule(
-        layer: .contour, from: 14, until: 14, pen: .line(Color(0xA9713A, 0.4), width: 0.4),
-        grows: false
-      ) { !isFull($0) },
-      Rule(layer: .contour, from: 15, pen: .line(Color(0xA9713A, 0.55), width: 0.6), grows: false) {
-        !isFull($0)
-      },
-      Rule(layer: .contour, from: 12, pen: .line(Color(0x9A6230, 0.75), width: 0.9), grows: false) {
-        isFull($0)
-      },
-      Rule(layer: .waterway, from: 14, pen: .line(Color(0x4A9BD1), width: 1.1)) {
-        $0.kind != "river"
-      },
-      Rule(layer: .waterway, from: 0, pen: .line(Color(0x4A9BD1), width: 2.4)) {
-        $0.kind == "river"
-      },
-      Rule(layer: .water, from: 0, pen: .fill(Color(0x8CC6EA))),
-      Rule(layer: .water, from: 14, pen: .line(Color(0x4A9BD1), width: 0.7)),
+  private static let lines: [Rule] =
+    contours(0xA9713A, full: 0x9A6230) + water + [
       Rule(layer: .building, from: 15, pen: .fill(Color(0xB5A595))),
       Rule(layer: .boundary, from: 0, pen: .line(Color(0x8E4FA8, 0.7), width: 1.6, dash: [7, 3, 1.5, 3])),
       // Marked hiking routes: a broad band under the path itself
     ] + trails + [
       way(["piste"], from: 13, 0x5BA8E5, 3, alpha: 0.45),
-      // Roads with a dark edge, the great ones on top
-      way(["service"], from: 15, 0x9B958C, 2.4),
-      way(["minor"], from: 13, 0x8F8980, 4),
-      way(["major"], from: 0, 0xA88324, 5),
-      way(["motorway"], from: 0, 0xA85A1E, 6.4),
-      way(["service"], from: 15, 0xFFFFFF, 1.4),
-      way(["minor"], from: 13, 0xFFFFFF, 2.8),
-      way(["major"], from: 0, 0xFFDC73, 3.8),
-      way(["motorway"], from: 0, 0xF7A25B, 5),
+    ] + roads + [
       way(["track"], from: 13, 0xFFFFFF, 3, alpha: 0.7),
       way(["track"], from: 13, 0x7A4B1E, 1.6, dash: [7, 2.5]),
       // Pavements and steps in towns, not to be taken for a path uphill
@@ -109,14 +102,110 @@ enum MapStyle {
       way(["path"], from: 13, 0x8C1010, 1.9, dash: [1.4, 2.6]) { $0.sac > 3 },
       way(["via_ferrata"], from: 13, 0x1D1D1D, 2.6, dash: [1.4, 3.4]),
       way(["via_ferrata"], from: 13, 0xC8201A, 1),
-      Rule(layer: .way, from: 14, pen: .line(Color(0x4A4A4A, 0.5), width: 1.2, dash: [3, 3])) {
-        $0.kind == "rail" && $0.isTunnel
-      },
-      way(["rail"], from: 0, 0x4A4A4A, 2.2),
-      way(["rail"], from: 14, 0xFFFFFF, 1, dash: [5, 5]),
+    ] + rails + [
       way(["lift"], from: 13, 0x333333, 1.2),
       way(["lift"], from: 13, 0x333333, 4, dash: [1.2, 12]),
     ]
+
+  // MARK: Winter
+
+  /// Snow: what grows is hardly there, the forest stays for the way through it
+  private static let winterAreas: [Rule] =
+    [
+      ("residential", 0xE8E5E2), ("farmland", 0xF7F9FA), ("grass", 0xF5F9F7),
+      ("forest", 0xCFDFD0), ("scrub", 0xE4EDE4), ("wetland", 0xEEF5F7), ("rock", 0xDFE1E5),
+      ("scree", 0xEDEEF1), ("glacier", 0xD3EAF8),
+    ].map { kind, color in
+      Rule(layer: .land, from: 0, pen: .fill(Color(color))) { $0.kind == kind }
+    }
+
+  /// Summer paths are thin: under the snow there is no telling them. What is
+  /// skied comes last, over everything.
+  private static let winterLines: [Rule] =
+    contours(0x7F95A8, full: 0x64798C) + water + [
+      Rule(layer: .building, from: 15, pen: .fill(Color(0xA9A29B))),
+      Rule(layer: .boundary, from: 0, pen: .line(Color(0x8E4FA8, 0.7), width: 1.6, dash: [7, 3, 1.5, 3])),
+    ] + roads + [
+      way(["track"], from: 13, 0x8A7A6C, 1.3, dash: [7, 2.5]),
+      way(["footway"], from: 15, 0xA39B96, 1, dash: [3, 2]),
+      way(["path"], from: 14, 0x8B6F68, 1.1, dash: [4, 2.6]),
+      way(["via_ferrata"], from: 14, 0x3A3A3A, 1.4, dash: [1.4, 3.4]),
+    ] + rails + [
+      // Downhill in the colours of its signs
+      piste("downhill", 0x55606C, 3.6) { !pisteColors.keys.contains($0.difficulty) },
+    ] + pisteColors.sorted { $0.key < $1.key }.map { difficulty, color in
+      piste("downhill", color, 3.6) { $0.difficulty == difficulty }
+    } + [
+      piste("nordic", 0x0B8F8A, 2.2, dash: [6, 2]),
+      piste("sled", 0xE07B12, 2.6, dash: [2.5, 2.5]),
+      way(["lift"], from: 12, 0x222222, 1.6),
+      way(["lift"], from: 13, 0x222222, 5, dash: [1.4, 12]),
+      // On a white edge, to be seen on forest and over the slopes' colours
+      piste("skitour", 0xFFFFFF, 5, alpha: 0.85),
+      piste("skitour", 0x6A1FB0, 2.6, dash: [8, 2.5]),
+    ]
+
+  /// Blue, red and black, as the signs beside the pistes in the Alps
+  private static let pisteColors: [String: UInt32] = [
+    "novice": 0x2E9E48, "easy": 0x1F6FD6, "intermediate": 0xD7263D, "advanced": 0x1A1A1A,
+    "expert": 0x1A1A1A, "freeride": 0xE0A800,
+  ]
+
+  private static func piste(
+    _ use: String, _ color: UInt32, _ width: Double, alpha: Double = 1, dash: [Double] = [],
+    _ also: @escaping (VectorTile.Feature) -> Bool = { _ in true }
+  ) -> Rule {
+    way(["piste"], from: 12, color, width, alpha: alpha, dash: dash) { $0.use == use && also($0) }
+  }
+
+  // MARK: In both
+
+  private static func contours(_ color: UInt32, full: UInt32) -> [Rule] {
+    [
+      // Every 20 m; paler from afar, where a steep face would turn brown
+      Rule(
+        layer: .contour, from: 14, until: 14, pen: .line(Color(color, 0.4), width: 0.4),
+        grows: false
+      ) { !isFull($0) },
+      Rule(layer: .contour, from: 15, pen: .line(Color(color, 0.55), width: 0.6), grows: false) {
+        !isFull($0)
+      },
+      Rule(layer: .contour, from: 12, pen: .line(Color(full, 0.75), width: 0.9), grows: false) {
+        isFull($0)
+      },
+    ]
+  }
+
+  private static let water: [Rule] = [
+    Rule(layer: .waterway, from: 14, pen: .line(Color(0x4A9BD1), width: 1.1)) {
+      $0.kind != "river"
+    },
+    Rule(layer: .waterway, from: 0, pen: .line(Color(0x4A9BD1), width: 2.4)) {
+      $0.kind == "river"
+    },
+    Rule(layer: .water, from: 0, pen: .fill(Color(0x8CC6EA))),
+    Rule(layer: .water, from: 14, pen: .line(Color(0x4A9BD1), width: 0.7)),
+  ]
+
+  /// With a dark edge, the great ones on top
+  private static let roads: [Rule] = [
+    way(["service"], from: 15, 0x9B958C, 2.4),
+    way(["minor"], from: 13, 0x8F8980, 4),
+    way(["major"], from: 0, 0xA88324, 5),
+    way(["motorway"], from: 0, 0xA85A1E, 6.4),
+    way(["service"], from: 15, 0xFFFFFF, 1.4),
+    way(["minor"], from: 13, 0xFFFFFF, 2.8),
+    way(["major"], from: 0, 0xFFDC73, 3.8),
+    way(["motorway"], from: 0, 0xF7A25B, 5),
+  ]
+
+  private static let rails: [Rule] = [
+    Rule(layer: .way, from: 14, pen: .line(Color(0x4A4A4A, 0.5), width: 1.2, dash: [3, 3])) {
+      $0.kind == "rail" && $0.isTunnel
+    },
+    way(["rail"], from: 0, 0x4A4A4A, 2.2),
+    way(["rail"], from: 14, 0xFFFFFF, 1, dash: [5, 5]),
+  ]
 
   /// The stronger lines at each full 100 m
   private static func isFull(_ contour: VectorTile.Feature) -> Bool {

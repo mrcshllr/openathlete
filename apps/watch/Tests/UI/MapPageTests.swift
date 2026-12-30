@@ -174,7 +174,9 @@ final class MapPageTests: XCTestCase {
   func testShowsTheSlope() throws {
     let map = try XCTUnwrap(
       Bundle(for: Self.self).path(forResource: "zugspitze-map", ofType: "pmtiles"))
-    app.launchArguments = ["-demoRecording", "-demoSlope", "-demoVectorMap", map]
+    app.launchArguments = [
+      "-demoRecording", "-demoSlope", "-demoWinter", "-demoVectorMap", map,
+    ]
     app.launch()
     XCTAssertTrue(page(1).waitForExistence(timeout: 60))
     turn("to the map", by: 1) { self.page(200).exists }
@@ -192,6 +194,7 @@ final class MapPageTests: XCTestCase {
     layers.tap()
     XCTAssertTrue(app.buttons["Keine"].waitForExistence(timeout: 5))
     keep("Hangneigung 3 Ebenen")
+    XCTAssertTrue(app.buttons["Winter"].exists)
     app.buttons["Keine"].tap()
     XCTAssertTrue(layers.waitForExistence(timeout: 5))
     sleep(3)

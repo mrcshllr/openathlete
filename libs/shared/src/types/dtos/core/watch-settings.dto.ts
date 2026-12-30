@@ -176,6 +176,10 @@ export const WATCH_DEFAULT_WAYPOINT_RADIUS = 10;
 export const WATCH_MAP_OVERLAYS = ['none', 'slope', 'avalanche'] as const;
 export type WatchMapOverlay = (typeof WATCH_MAP_OVERLAYS)[number];
 
+/** How the watch's vector map looks */
+export const WATCH_MAP_SEASONS = ['summer', 'winter'] as const;
+export type WatchMapSeason = (typeof WATCH_MAP_SEASONS)[number];
+
 /** Any name passes: a watch newer than the server may know fields it does not */
 const watchFieldNameSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 
@@ -220,6 +224,8 @@ export const watchSportSettingsSchema = z.object({
    * fields. Left out by a watch app older than it.
    */
   mapOverlay: watchFieldNameSchema.optional(),
+  /** The look of the vector map (WATCH_MAP_SEASONS), as the overlay */
+  mapSeason: watchFieldNameSchema.optional(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
     .array(watchFieldNameSchema)
@@ -360,6 +366,7 @@ export function defaultWatchSportSettings(
     showMap: true,
     mapHeadingUp: false,
     mapOverlay: 'none',
+    mapSeason: 'summer',
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],
     intervalAlerts: true,

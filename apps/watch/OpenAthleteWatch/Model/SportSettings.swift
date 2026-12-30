@@ -112,6 +112,13 @@ struct SportSettings: Codable, Hashable {
     set { mapOverlay = newValue.rawValue }
   }
 
+  /// The vector map in its summer or winter look, stored as the overlay
+  var mapSeason: String?
+  var season: MapSeason {
+    get { mapSeason.flatMap(MapSeason.init) ?? .summer }
+    set { mapSeason = newValue.rawValue }
+  }
+
   /// Whether the recording shows how steep the ground is
   var showsTerrainSlope: Bool {
     let shown = pages.flatMap(\.fields) + (showMap ? mapValues : []) + intervalValues

@@ -247,6 +247,12 @@ keine Daten“ auf der Karte. Die Felder „Hang hier“ und „Hang Umkreis 50 
 Standort und die steilste Stelle ringsum. Die Höhen liegen etwa 13 m auseinander: Kleine Stufen und
 Felsbänder fehlen. Die Ebene ersetzt weder den Lawinenlagebericht noch den Blick ins Gelände.
 
+Die Vektorkarte gibt es als **Sommer- und Winterkarte**. Im Winter ist sie hell wie Schnee und zeigt
+Skitouren (violett), Pisten in der Farbe ihrer Schwierigkeit, Loipen (türkis), Rodelbahnen (orange) und
+Lifte; Sommerwege treten zurück. Du wählst sie je Sportart an denselben Stellen wie die Ebenen, die auch
+über der Winterkarte liegen können. Neu laden musst du die Gebiete dafür nicht. Winterwanderwege,
+Schutzgebiete und Sperrungen sind in den Kartenpaketen noch nicht enthalten.
+
 Die Ebene **Lawinenhänge** schraffiert die Hänge ab 30°, deren Höhe und Richtung der Lawinenlagebericht
 nennt; die übrigen Hänge ab 30° sind blass. Eine Waldgrenze zählt vorsichtig ab 1600 m. Dein Server holt
 die Berichte der Warndienste (Bayern, Tirol, Südtirol, Salzburg, Vorarlberg) für die Regionen deiner

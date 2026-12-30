@@ -185,19 +185,23 @@ describe('Apple Watch settings', () => {
 
   it('shows what lies over the map, also what only the watch knows', async () => {
     api.getSettings.mockResolvedValue({
-      sports: [entry({ ...running, mapOverlay: 'slope' })],
+      sports: [entry({ ...running, mapOverlay: 'slope', mapSeason: 'winter' })],
     });
     await render('page=map');
     const overlay = () =>
       element.querySelector('#watch-map-overlay')?.textContent;
     expect(overlay()).toBe('watch_map_overlay_slope');
+    const season = () =>
+      element.querySelector('#watch-map-season')?.textContent;
+    expect(season()).toBe('watch_map_season_winter');
     await act(async () => root.unmount());
 
-    const { mapOverlay: _, ...older } = running;
+    const { mapOverlay: _, mapSeason: __, ...older } = running;
     api.getSettings.mockResolvedValue({ sports: [entry(older)] });
     root = createRoot(element);
     await render('page=map');
     expect(overlay()).toBe('watch_map_overlay_none');
+    expect(season()).toBe('watch_map_season_summer');
     await act(async () => root.unmount());
 
     api.getSettings.mockResolvedValue({

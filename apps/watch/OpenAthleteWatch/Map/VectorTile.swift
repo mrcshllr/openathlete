@@ -89,6 +89,10 @@ struct VectorTile {
     /// 1 is the most important
     var rank = 9
     var isTunnel = false
+    /// Of a piste: downhill, nordic, skitour, sled
+    var use = ""
+    /// Of a piste, as OpenStreetMap names it: easy, intermediate …
+    var difficulty = ""
     /// 0 to 1 across the tile, a little beyond at its border
     var points: [SIMD2<Float>] = []
     /// Where each line or ring starts in `points`
@@ -221,6 +225,8 @@ extension VectorTile.Feature {
     case ("name", .text(let text)): name = text
     case ("ref", .text(let text)): ref = text
     case ("color", .text(let text)): color = text
+    case ("type", .text(let text)): use = text
+    case ("difficulty", .text(let text)): difficulty = text
     case ("ele", .number(let number)): elevation = Self.whole(number)
     case ("ele", .text(let text)): elevation = Double(text).flatMap(Self.whole)
     case ("sac", .number(let number)): sac = Self.whole(number) ?? 0

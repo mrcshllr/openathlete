@@ -8,6 +8,7 @@ import {
   WATCH_DEFAULT_WAYPOINT_RADIUS,
   WATCH_FIELDS,
   WATCH_MAP_OVERLAYS,
+  WATCH_MAP_SEASONS,
   WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
   WATCH_SPORTS,
@@ -82,6 +83,9 @@ describe('watch app sources', () => {
   it('offers what the watch can lay over the map', () => {
     expect(cases(swift('Slope.swift', 'Map'), 'MapOverlay')).toEqual([
       ...WATCH_MAP_OVERLAYS,
+    ]);
+    expect(cases(swift('MapStyle.swift', 'Map'), 'MapSeason')).toEqual([
+      ...WATCH_MAP_SEASONS,
     ]);
   });
 

@@ -139,7 +139,7 @@ struct MapPageView: View {
       TileMapView(
         center: center, position: position, track: track.route, zoom: camera.zoom,
         heading: heading, course: track.course, route: track.mapRoute,
-        overlay: workout.settings.overlay
+        overlay: workout.settings.overlay, season: workout.settings.season
       )
         .contentShape(Rectangle())
         // Before the pages' own swipe, which would turn the page instead
@@ -213,7 +213,7 @@ struct LargeMapView: View {
           TileMapView(
             center: center, position: position, track: workout.route, zoom: camera.zoom,
             heading: heading, course: workout.course, route: workout.mapRoute,
-            overlay: workout.settings.overlay
+            overlay: workout.settings.overlay, season: workout.settings.season
           )
             .contentShape(Rectangle())
             .gesture(camera.drag(from: position, heading: heading))
@@ -265,10 +265,9 @@ struct LargeMapView: View {
       }
       .overlay {
         if choosesOverlay {
-          OverlayChoice(chosen: workout.settings.overlay) { overlay in
-            if let overlay { workout.chooseOverlay(overlay) }
-            choosesOverlay = false
-          }
+          OverlayChoice(
+            overlay: workout.settings.overlay, season: workout.settings.season,
+            choose: workout.choose, onDone: { choosesOverlay = false })
         }
       }
       .ignoresSafeArea()
@@ -545,7 +544,7 @@ struct MapSource: View {
     .allowsHitTesting(false)
   }
   private var bulletinSource: [String] {
-    let part = TileStore.shared.avalanche?.part(at: SIMD2(center.x, center.y))
+    let part = TileStore.shared.look.avalanche?.part(at: SIMD2(center.x, center.y))
     return part?.state.bulletin.map { [$0.source.name] } ?? []
   }
 }

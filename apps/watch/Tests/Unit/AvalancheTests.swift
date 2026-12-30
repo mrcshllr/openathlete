@@ -36,7 +36,7 @@ final class AvalancheTests: XCTestCase {
     return try AvalancheReport.read(Data(json.utf8))
   }
 
-  private func state(_ report: AvalancheReport, _ time: String) -> (id: String?, days: Int?) {
+  private func state(_ report: AvalancheReport, _ time: String) -> (String?, Int?) {
     switch report.state(of: "DE-BY-30", at: date(time), calendar: calendar) {
     case .valid(let bulletin): return (bulletin.id, nil)
     case .old(let bulletin, let days): return (bulletin.id, days)

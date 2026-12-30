@@ -15,9 +15,10 @@ struct OverlayButton: View {
 /// What can lie over the map. In the map's own view, not a sheet: the Digital
 /// Crown would not come back to the map after one.
 struct OverlayChoice: View {
-  let chosen: MapOverlay
-  /// nil leaves it as it is
-  let choose: (MapOverlay?) -> Void
+  let overlay: MapOverlay
+  let season: MapSeason
+  let choose: (MapOverlay, MapSeason) -> Void
+  let onDone: () -> Void
 
   var body: some View {
     ScrollView {
@@ -25,27 +26,22 @@ struct OverlayChoice: View {
         HStack {
           Text("Ebenen").font(.headline)
           Spacer()
-          MapButton(symbol: "xmark", label: "Schließen", tint: .gray.opacity(0.4), size: 28) {
-            choose(nil)
-          }
+          MapButton(
+            symbol: "xmark", label: "Schließen", tint: .gray.opacity(0.4), size: 28, action: onDone)
         }
-        ForEach(MapOverlay.allCases) { overlay in
-          Button {
-            choose(overlay)
-          } label: {
-            HStack {
-              Text(overlay.title)
-              Spacer()
-              if overlay == chosen { Image(systemName: "checkmark").foregroundStyle(.green) }
-            }
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(.gray.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityAddTraits(overlay == chosen ? .isSelected : [])
+        ForEach(MapOverlay.allCases) { entry in
+          row(entry.title, isChosen: entry == overlay) { choose(entry, season) }
         }
+        Text("Kartenbild").font(.headline).padding(.top, 6)
+        ForEach(MapSeason.allCases) { entry in
+          row(entry.title, isChosen: entry == season) { choose(overlay, entry) }
+        }
+        Text(
+          "Winter: Skitouren violett, Loipen türkis, Rodelbahnen orange, Pisten in der Farbe ihrer "
+            + "Schwierigkeit. Nur auf der Vektorkarte. Eine eingezeichnete Tour sagt nichts über die "
+            + "Lawinengefahr.")
+          .font(.caption2)
+          .foregroundStyle(.secondary)
         Group {
           Text(
             "Rot schraffiert: Höhe und Richtung, die der Lagebericht nennt, ab 30°. Blass: andere Hänge "
@@ -63,6 +59,26 @@ struct OverlayChoice: View {
       .padding(.bottom, 30)
     }
     .background(.black)
+  }
+
+  /// Chosen, the map shows at once
+  private func row(_ title: String, isChosen: Bool, choose: @escaping () -> Void) -> some View {
+    Button {
+      choose()
+      onDone()
+    } label: {
+      HStack {
+        Text(title)
+        Spacer()
+        if isChosen { Image(systemName: "checkmark").foregroundStyle(.green) }
+      }
+      .padding(.horizontal, 12)
+      .frame(maxWidth: .infinity, minHeight: 44)
+      .background(.gray.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 }
 

@@ -79,13 +79,12 @@ final class VectorMap {
 
   /// The square's picture, on the main queue
   func draw(
-    _ key: TileKey, overlay: MapOverlay = .none, avalanche: AvalancheLayer? = nil,
-    then done: @escaping (UIImage?, TimeInterval) -> Void
+    _ key: TileKey, _ look: MapLook = MapLook(), then done: @escaping (UIImage?, TimeInterval) -> Void
   ) {
     queue.async { [self] in
       let start = ProcessInfo.processInfo.systemUptime
       // Each square leaves megabytes of pictures behind
-      let image = autoreleasepool { picture(of: key, overlay: overlay, avalanche: avalanche) }
+      let image = autoreleasepool { picture(of: key, look) }
       let time = ProcessInfo.processInfo.systemUptime - start
       DispatchQueue.main.async { done(image, time) }
     }
@@ -119,9 +118,7 @@ final class VectorMap {
     return tile
   }
 
-  private func picture(
-    of key: TileKey, overlay: MapOverlay, avalanche: AvalancheLayer?
-  ) -> UIImage? {
+  private func picture(of key: TileKey, _ look: MapLook) -> UIImage? {
     let side = TileMapView.tileSize
     guard let region = region(of: key) else { return nil }
     let source = MapPainter.source(of: key, maxZoom: region.package.maxZoom)
@@ -131,18 +128,18 @@ final class VectorMap {
     UIGraphicsBeginImageContextWithOptions(CGSize(width: side, height: side), true, 2)
     defer { UIGraphicsEndImageContext() }
     guard let context = UIGraphicsGetCurrentContext() else { return nil }
-    context.setFillColor(MapStyle.ground.cgColor)
+    context.setFillColor(MapStyle.ground(look.season).cgColor)
     context.fill(CGRect(x: 0, y: 0, width: side, height: side))
     context.setLineJoin(.round)
-    for stroke in painter.strokes(MapStyle.areas, tile) { stroke.draw(in: context) }
+    for stroke in painter.strokes(MapStyle.areas(look.season), tile) { stroke.draw(in: context) }
     shade(key, from: region.heights, side: side)
-    switch overlay {
+    switch look.overlay {
     case .none: break
     case .slope: colourSlope(key, from: region.heights, side: side)
     case .avalanche:
-      if let avalanche { hatch(avalanche, key, from: region.heights, side: side) }
+      if let avalanche = look.avalanche { hatch(avalanche, key, from: region.heights, side: side) }
     }
-    for stroke in painter.strokes(MapStyle.lines, tile) { stroke.draw(in: context) }
+    for stroke in painter.strokes(MapStyle.lines(look.season), tile) { stroke.draw(in: context) }
     return UIGraphicsGetImageFromCurrentImageContext()
   }
 

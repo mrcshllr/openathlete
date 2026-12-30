@@ -111,6 +111,14 @@ struct SportSettingsView: View {
           ) {
             ForEach(MapOverlay.allCases) { Text($0.title).tag($0) }
           }
+          Picker(
+            "Kartenbild",
+            selection: Binding(
+              get: { settings.season },
+              set: { value in store.update(sport) { $0.season = value } })
+          ) {
+            ForEach(MapSeason.allCases) { Text($0.title).tag($0) }
+          }
           Toggle(
             "Karte über Mobilfunk laden",
             isOn: Binding(

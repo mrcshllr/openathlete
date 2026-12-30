@@ -9,6 +9,7 @@ import {
   WATCH_DEFAULT_MAP_FIELDS,
   WATCH_DEFAULT_WAYPOINT_RADIUS,
   WATCH_MAP_OVERLAYS,
+  WATCH_MAP_SEASONS,
   WATCH_MAX_FIELDS,
   WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
@@ -54,6 +55,17 @@ const overlayLabel = (overlay: string): string => {
   }
 };
 
+const seasonLabel = (season: string): string => {
+  switch (season) {
+    case 'summer':
+      return m.watch_map_season_summer();
+    case 'winter':
+      return m.watch_map_season_winter();
+    default:
+      return season;
+  }
+};
+
 export function PagesPage({ settings, update }: SportPageProps) {
   return (
     <div className="space-y-8">
@@ -79,10 +91,12 @@ export function MapPage({ settings, update }: SportPageProps) {
     <MapSection
       shown={settings.showMap}
       turns={settings.mapHeadingUp ?? false}
+      season={settings.mapSeason ?? 'summer'}
       overlay={settings.mapOverlay ?? 'none'}
       fields={settings.mapFields ?? [...WATCH_DEFAULT_MAP_FIELDS]}
       onShow={(showMap) => update({ showMap })}
       onTurn={(mapHeadingUp) => update({ mapHeadingUp })}
+      onSeason={(mapSeason) => update({ mapSeason })}
       onOverlay={(mapOverlay) => update({ mapOverlay })}
       onChange={(mapFields) => update({ mapFields })}
     />
@@ -373,19 +387,23 @@ function PagesSection({
 function MapSection({
   shown,
   turns,
+  season,
   overlay,
   fields,
   onShow,
   onTurn,
+  onSeason,
   onOverlay,
   onChange,
 }: {
   shown: boolean;
   turns: boolean;
+  season: string;
   overlay: string;
   fields: string[];
   onShow: (shown: boolean) => void;
   onTurn: (turns: boolean) => void;
+  onSeason: (season: string) => void;
   onOverlay: (overlay: string) => void;
   onChange: (fields: string[]) => void;
 }) {
@@ -408,6 +426,15 @@ function MapSection({
               description={m.watch_map_heading_description()}
               checked={turns}
               onChange={onTurn}
+            />
+            <ChoiceRow
+              id="watch-map-season"
+              title={m.watch_map_season()}
+              description={m.watch_map_season_description()}
+              value={season}
+              choices={withCurrent<string>(WATCH_MAP_SEASONS, season)}
+              label={seasonLabel}
+              onChange={onSeason}
             />
             <ChoiceRow
               id="watch-map-overlay"
