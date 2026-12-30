@@ -92,11 +92,13 @@ final class MapPageTests: XCTestCase {
     }
 
     // The profile of the route and the climb the athlete is on
-    for (number, title, name) in [
-      (300, "Demo", "Route 5 Profil"), (301, "Anstieg bis Hochthörle", "Route 6 Anstieg"),
-    ] {
+    let pages: [(Int, String, String, [String])] = [
+      (300, "Demo", "Route 5 Profil", []), (301, "Anstieg bis Hochthörle", "Route 6 Anstieg", []),
+      (301, "Abschnitt bis Törlbach", "Route 9 Anstieg gezoomt", ["-demoClimbZoom"]),
+    ]
+    for (number, title, name, extra) in pages {
       app.terminate()
-      app.launchArguments = ["-demoRecording", "-demoRoute", "-demoPage", "\(number)"]
+      app.launchArguments = ["-demoRecording", "-demoRoute", "-demoPage", "\(number)"] + extra
       app.launch()
       XCTAssertTrue(page(number).waitForExistence(timeout: 60))
       XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "No \(title) on \(name)")

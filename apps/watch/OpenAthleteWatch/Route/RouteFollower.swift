@@ -30,6 +30,18 @@ struct RouteClimbStatus: Codable, Equatable {
   /// Where it starts and ends, in metres from the start of the route
   var start: Double
   var end: Double
+  /// The stretch between its waypoints that the athlete is on, before its
+  /// foot the first one; none on a climb without a waypoint below its top
+  var section: Section? = nil
+
+  struct Section: Codable, Equatable {
+    var start: Double
+    var end: Double
+    /// The waypoint it leads to; none where it leads to the top
+    var name: String?
+    /// Whether that is the next waypoint, which the WP- fields count down to
+    var isNext: Bool
+  }
 
   var isClimbing: Bool { ahead <= 0 }
   /// "Anstieg bis Eckbauer", or its number among the route's climbs
@@ -508,7 +520,25 @@ final class RouteFollower {
       grade: left > 0
         ? max(0, heights.altitude(at: climb.end) - heights.altitude(at: from)) / left * 100 : 0,
       time: max(0, value(expected, at: climb.end) - value(expected, at: from)) * dayFactor,
-      start: climb.start, end: climb.end)
+      start: climb.start, end: climb.end, section: section(of: climb))
+  }
+
+  /// A long climb is easier to read stretch by stretch: from its foot or the
+  /// waypoint behind to the waypoint ahead or its top. The waypoint at the
+  /// top is not one on the climb: the whole climb leads to it.
+  private func section(of climb: RouteClimb) -> RouteClimbStatus.Section? {
+    let waypoints = route.waypoints
+    let inner = waypoints.indices.filter {
+      waypoints[$0].distance > climb.start + Self.arrival
+        && waypoints[$0].distance < climb.end - Self.named
+    }
+    guard !inner.isEmpty else { return nil }
+    let ahead = inner.first { $0 >= nextWaypoint }
+    let behind = inner.last { $0 < nextWaypoint }
+    return RouteClimbStatus.Section(
+      start: behind.map { waypoints[$0].distance } ?? climb.start,
+      end: ahead.map { waypoints[$0].distance } ?? climb.end,
+      name: ahead.map { waypoints[$0].name }, isNext: ahead == nextWaypoint)
   }
 
   /// How much longer than expected today takes, from the way so far. At the

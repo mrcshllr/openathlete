@@ -6,13 +6,15 @@ import WatchKit
 /// and the map. A swipe turns them, on the
 /// map one over its values, as a finger on the map itself moves it. The
 /// Digital Crown turns them too, for wet fingers and gloves, except on the
-/// map, which it zooms.
+/// map, which it zooms. On a climb with waypoints it zooms in once before it
+/// turns on.
 struct WorkoutView: View {
   @Environment(WorkoutManager.self) private var workout
   @Environment(\.isLuminanceReduced) private var isDimmed
   @State private var selection = Self.firstPage
   @State private var camera = MapCamera()
   @State private var isMapLarge = false
+  @State private var isClimbZoomed = Self.startsZoomed
   @State private var isShowingSteps = false
 
   @FocusState private var hasCrown: Bool
@@ -32,6 +34,16 @@ struct WorkoutView: View {
       if WorkoutManager.isDemo { return max(1, UserDefaults.standard.integer(forKey: "demoPage")) }
     #endif
     return 1
+  }
+
+  /// The UI tests look at the zoomed climb too
+  private static var startsZoomed: Bool {
+    #if DEBUG
+      if WorkoutManager.isDemo {
+        return ProcessInfo.processInfo.arguments.contains("-demoClimbZoom")
+      }
+    #endif
+    return false
   }
 
   /// A planned session starts on its steps
@@ -82,7 +94,7 @@ struct WorkoutView: View {
           .environment(\.isPageShown, shows(Self.profilePage))
           .tag(Self.profilePage)
         if !profile.heights.climbs.isEmpty {
-          RouteClimbPage(profile: profile)
+          RouteClimbPage(profile: profile, isZoomed: isClimbZoomed)
             .environment(\.isPageShown, shows(Self.climbPage))
             .tag(Self.climbPage)
         }
@@ -163,10 +175,27 @@ struct WorkoutView: View {
     guard steps != 0 else { return }
     if isMapLarge || selection == Self.mapPage {
       if !crownRests { camera.zoom(in: steps) }
-    } else if let index = pages.firstIndex(of: selection) {
-      let next = pages[min(pages.count - 1, max(0, index + steps))]
-      if next == Self.mapPage { crownRests = true }
-      withAnimation { selection = next }
+    } else if let shown = pages.firstIndex(of: selection) {
+      // The stretch of a climb to its next waypoint lies behind the whole
+      // climb, as a page of its own would: a turn zooms in before it turns on
+      let zooms = workout.pageValues(shown: false).snapshot.route?.climb?.section != nil
+      let forward = steps > 0
+      var index = shown
+      var zoomed = isClimbZoomed
+      for _ in 0..<abs(steps) {
+        if pages[index] == Self.climbPage, zooms, zoomed != forward {
+          zoomed = forward
+          continue
+        }
+        let next = min(pages.count - 1, max(0, index + (forward ? 1 : -1)))
+        if next != index, pages[next] == Self.climbPage { zoomed = !forward }
+        index = next
+      }
+      if pages[index] == Self.mapPage { crownRests = true }
+      withAnimation {
+        selection = pages[index]
+        isClimbZoomed = zoomed
+      }
     }
   }
 }

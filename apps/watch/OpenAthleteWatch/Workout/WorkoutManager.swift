@@ -1304,8 +1304,8 @@ final class WorkoutManager: NSObject {
       return altitude
     }
 
-    /// On through the first waypoint and onto the first climb, with two
-    /// waypoints ahead
+    /// On through the first waypoint and onto the first climb, with three
+    /// waypoints ahead, one of them on the climb
     private func startDemoRoute() {
       let samples = 0..<200
       let altitude = samples.map { Self.demoAltitude(Double($0) * 25) }
@@ -1320,6 +1320,7 @@ final class WorkoutManager: NSObject {
         routeId: 1, name: "Demo",
         waypoints: [
           RouteWaypoint(name: "Eibsee", distance: 500, lap: true),
+          RouteWaypoint(name: "Törlbach", distance: 1500, lap: true),
           RouteWaypoint(name: "Hochthörle", distance: 2600, lap: true),
           RouteWaypoint(name: "Gamsalm", distance: 4100, lap: true),
         ],

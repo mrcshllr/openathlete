@@ -236,6 +236,8 @@ struct LargeMapView: View {
             .overlay(alignment: .bottom) {
               VStack(spacing: 3) {
                 OverlayLegend(overlay: workout.settings.overlay, center: center)
+                  // Clear of the tick
+                  .offset(x: -26)
                 ScaleBar(center: center, zoom: camera.zoom)
                 MapSource(center: center, notes: .none)
               }

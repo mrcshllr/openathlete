@@ -346,6 +346,47 @@ final class RouteFollowerTests: XCTestCase {
     XCTAssertEqual(walk(follower, [(0, 0), (50, 0)], from: &time), [.steep(0)])
   }
 
+  func testAClimbIsReadStretchByStretchBetweenItsWaypoints() {
+    // A hut on the climb, the summit at its top, and a lake long before it
+    let waypoints: [RouteWaypoint] = [
+      .init(name: "See", distance: 300, lap: true),
+      .init(name: "Hütte", distance: 1800, lap: true),
+      .init(name: "Gipfel", distance: 3000, lap: true),
+    ]
+    let follower = RouteFollower(
+      route: route([(0, 0), (4000, 0)], waypoints: waypoints, altitude: Self.hill), kind: .run)
+    var time = 0.0
+    walk(follower, [(0, 0), (100, 0)], from: &time)
+    // Before its foot the first stretch, which the next waypoint does not end
+    var section = follower.status().climb?.section
+    XCTAssertEqual(section?.start ?? 0, 1000, accuracy: 30)
+    XCTAssertEqual(section?.end, 1800)
+    XCTAssertEqual(section?.name, "Hütte")
+    XCTAssertEqual(section?.isNext, false)
+
+    walk(follower, [(100, 0), (1400, 0)], from: &time)
+    XCTAssertEqual(follower.status().climb?.section?.isNext, true)
+    XCTAssertEqual(follower.status().waypoint.name, "Hütte")
+
+    // Past the hut the stretch to the top, whose waypoint names the climb
+    walk(follower, [(1400, 0), (2000, 0)], from: &time)
+    section = follower.status().climb?.section
+    XCTAssertEqual(section?.start, 1800)
+    XCTAssertEqual(section?.end ?? 0, 3000, accuracy: 30)
+    XCTAssertNil(section?.name)
+    XCTAssertEqual(section?.isNext, false)
+    XCTAssertEqual(follower.status().climb?.title, "Anstieg bis Gipfel")
+
+    // Without a waypoint below the top there is nothing to zoom to
+    let plain = RouteFollower(
+      route: route([(0, 0), (4000, 0)], waypoints: [waypoints[2]], altitude: Self.hill),
+      kind: .run)
+    time = 0
+    walk(plain, [(0, 0), (1500, 0)], from: &time)
+    XCTAssertNotNil(plain.status().climb)
+    XCTAssertNil(plain.status().climb?.section)
+  }
+
   func testARouteThatStartsUphillTellsItsClimb() {
     let follower = RouteFollower(
       route: route([(0, 0), (2000, 0)], altitude: { 500 + $0 * 0.1 }), kind: .run)
