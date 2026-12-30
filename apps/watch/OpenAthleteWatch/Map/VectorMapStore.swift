@@ -10,19 +10,33 @@ final class VectorMapStore {
     directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("VectorMap", isDirectory: true))
 
-  /// A file of the region: the map, or the heights its shading comes from
+  /// A file of the region: the map, the heights its shading comes from, or
+  /// the list of sources
   enum Part: String, CaseIterable {
-    case map = "map.pmtiles"
-    case heights = "height.pmtiles"
+    case map = "garmisch-map.pmtiles"
+    case heights = "garmisch-height.pmtiles"
+    case sources = "alpen.json"
+  }
+
+  struct Source: Decodable, Hashable {
+    var name: String
+    var producer: String
+    var license: String
+  }
+
+  private struct Info: Decodable {
+    var attribution: [Source]
   }
 
   static let regionName = "Garmisch und Zugspitze"
   private static let server = URL(
-    string: "https://github.com/mrcshllr/openathlete/releases/download/vektorkarte-garmisch/")!
+    string: "https://github.com/mrcshllr/openathlete/releases/download/karten/")!
 
   /// nil until its file is here
   private(set) var map: VectorMap?
   private(set) var bytes = 0
+  /// Named in full, as their licences ask
+  private(set) var sources: [Source] = []
   private(set) var isLoading = false
   private(set) var problem: String?
 
@@ -66,6 +80,9 @@ final class VectorMapStore {
     let heights = file(.heights)
     let hasHeights = FileManager.default.fileExists(atPath: heights.path)
     map = try? VectorMap(map: file(.map), heights: hasHeights ? heights : nil)
+    let info = (try? Data(contentsOf: file(.sources)))
+      .flatMap { try? JSONDecoder().decode(Info.self, from: $0) }
+    sources = info?.attribution ?? []
     bytes = Part.allCases.reduce(0) { sum, part in
       let values = try? file(part).resourceValues(forKeys: [.fileSizeKey])
       return sum + (values?.fileSize ?? 0)
@@ -85,8 +102,8 @@ final class VectorMapStore {
         values.isExcludedFromBackup = true
         var folder = directory
         try? folder.setResourceValues(values)
-        // The heights first: with the map's file the region is complete
-        for part in [Part.heights, .map] {
+        // The map last: with its file the region is complete
+        for part in [Part.sources, .heights, .map] {
           let (file, response) = try await URLSession.shared.download(
             from: Self.server.appendingPathComponent(part.rawValue))
           guard (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -95,7 +112,11 @@ final class VectorMapStore {
           try Task.checkCancellation()
           // Beside the old file until it is known to be a map: one in use
           // stays readable after it is replaced
-          _ = try PMTiles(file)
+          if part == .sources {
+            _ = try JSONDecoder().decode(Info.self, from: Data(contentsOf: file))
+          } else {
+            _ = try PMTiles(file)
+          }
           let target = self.file(part)
           try? FileManager.default.removeItem(at: target)
           try FileManager.default.moveItem(at: file, to: target)
@@ -115,6 +136,7 @@ final class VectorMapStore {
     download?.cancel()
     try? FileManager.default.removeItem(at: directory)
     map = nil
+    sources = []
     bytes = 0
     choose(false)
   }

@@ -26,8 +26,6 @@ final class PMTiles {
   let minZoom: Int
   let maxZoom: Int
   let bounds: Bounds
-  /// The credits its sources ask for, as written into the package
-  let attribution: String?
 
   private let file: Data
   private let leaves: UInt64
@@ -66,9 +64,6 @@ final class PMTiles {
       let entries = Self.entries(directory)
     else { throw Problem.notAPackage }
     root = entries
-    let metadata = Self.part(file, number(24), number(32), packed: packsDirectories)
-      .flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
-    attribution = metadata?["attribution"] as? String
   }
 
   /// A tile's content, unpacked; nil where the package has none

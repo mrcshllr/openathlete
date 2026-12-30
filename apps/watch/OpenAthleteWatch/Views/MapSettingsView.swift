@@ -40,6 +40,9 @@ struct MapSettingsView: View {
       } footer: {
         Text("Versuch mit etwa 20 × 20 km.")
       }
+      if !store.sources.isEmpty {
+        NavigationLink("Quellen") { MapSourcesView() }
+      }
       if tiles.timing.count > 0 {
         Section {
           LabeledContent("Kacheln") { Text("\(tiles.timing.count)") }
@@ -70,5 +73,28 @@ struct MapSettingsView: View {
 
   private static func milliseconds(_ time: TimeInterval) -> String {
     "\(Int((time * 1000).rounded())) ms"
+  }
+}
+
+/// Everyone whose data is in the vector map
+private struct MapSourcesView: View {
+  private let store = VectorMapStore.shared
+
+  var body: some View {
+    List {
+      Section {
+        ForEach(store.sources, id: \.self) { source in
+          VStack(alignment: .leading, spacing: 2) {
+            Text(source.name).font(.footnote.weight(.semibold))
+            Text(source.producer).font(.caption2)
+            Text(source.license).font(.caption2).foregroundStyle(.secondary)
+          }
+        }
+      } footer: {
+        Text(
+          "Verändert: Höhen von Mapterhorn umgerechnet, Höhenlinien daraus berechnet und geglättet.")
+      }
+    }
+    .navigationTitle("Quellen")
   }
 }

@@ -4,6 +4,8 @@ import Foundation
 struct MapLabel: Hashable {
   enum Look: Hashable {
     case place(size: Int)
+    /// A lake or a glacier
+    case water
     case poi(kind: String)
     case road
     case trail(color: String)
@@ -106,7 +108,10 @@ struct LabelPlacer {
       guard let point = place.points.first,
         let (from, until, size) = placeZooms[place.kind], (from...until).contains(zoom)
       else { continue }
-      add(MapLabel(look: .place(size: size), text: place.name), point, 20 - size + place.rank)
+      let isWater = ["lake", "glacier"].contains(place.kind)
+      add(
+        MapLabel(look: isWater ? .water : .place(size: size), text: place.name), point,
+        20 - size + place.rank)
     }
     for poi in tile[.poi] {
       guard let point = poi.points.first, let (from, priority) = poiZooms[poi.kind],
@@ -131,7 +136,7 @@ struct LabelPlacer {
       }
     }
     if zoom >= 16 {
-      for way in tile[.way] where !way.name.isEmpty && way.kind != "piste" {
+      for way in tile[.way] where !way.name.isEmpty && !["piste", "rail"].contains(way.kind) {
         middle(of: way).map { add(MapLabel(look: .road, text: way.name), $0, 40) }
       }
     }
@@ -141,12 +146,13 @@ struct LabelPlacer {
   /// From and until which zoom, and the size of the letters
   private static let placeZooms: [String: (Int, Int, Int)] = [
     "city": (0, 16, 15), "town": (0, 16, 14), "village": (12, 17, 12), "hamlet": (14, 18, 11),
-    "locality": (15, 18, 10),
+    "locality": (15, 18, 10), "lake": (13, 18, 11), "glacier": (13, 18, 11),
   ]
 
   /// From which zoom for the most important of its kind, and its priority
   private static let poiZooms: [String: (Int, Int)] = [
     "peak": (12, 5), "hut": (13, 6), "shelter": (15, 12), "saddle": (14, 11), "water": (15, 12),
+    "spring": (15, 14),
     "station": (14, 13), "lift": (15, 15), "viewpoint": (15, 16), "food": (15, 16),
     "camp": (15, 16), "hospital": (14, 13), "parking": (15, 18), "bus": (16, 19),
     "toilets": (16, 19),

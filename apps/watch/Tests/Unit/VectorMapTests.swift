@@ -132,9 +132,4 @@ final class VectorMapTests: XCTestCase {
     XCTAssertEqual(try XCTUnwrap(grid.heights.max()), 2950, accuracy: 25)
     XCTAssertGreaterThan(try XCTUnwrap(grid.heights.min()), 700)
   }
-
-  func testNamesTheSourcesWithoutTags() {
-    XCTAssertEqual(
-      VectorMap.plain("<a href=\"https://x\">&copy; OpenStreetMap</a>"), "© OpenStreetMap")
-  }
 }

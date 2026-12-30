@@ -51,12 +51,13 @@ enum MapStyle {
     }
   }
 
-  /// The ground, under the hill shading
+  /// The ground, under the hill shading. Areas overlap: a glacier lies on the
+  /// rock, not under it.
   static let areas: [Rule] =
     [
-      ("farmland", 0xF2ECD2), ("grass", 0xE4EFC9), ("residential", 0xE5DDD3),
-      ("scrub", 0xD5E5B5), ("forest", 0xBEDBA5), ("wetland", 0xCFE6DB), ("scree", 0xE4E0D8),
-      ("rock", 0xD6D1C9), ("glacier", 0xE2F2FB),
+      ("residential", 0xE5DDD3), ("farmland", 0xF2ECD2), ("grass", 0xE4EFC9),
+      ("forest", 0xBEDBA5), ("scrub", 0xD5E5B5), ("wetland", 0xCFE6DB), ("rock", 0xD6D1C9),
+      ("scree", 0xE4E0D8), ("glacier", 0xE2F2FB),
     ].map { kind, color in
       Rule(layer: .land, from: 0, pen: .fill(Color(color))) { $0.kind == kind }
     }
@@ -99,6 +100,8 @@ enum MapStyle {
       way(["motorway"], from: 0, 0xF7A25B, 5),
       way(["track"], from: 13, 0xFFFFFF, 3, alpha: 0.7),
       way(["track"], from: 13, 0x7A4B1E, 1.6, dash: [7, 2.5]),
+      // Pavements and steps in towns, not to be taken for a path uphill
+      way(["footway"], from: 15, 0xB0605A, 1, dash: [3, 2]),
       way(["path"], from: 13, 0xFFFFFF, 3, alpha: 0.7),
       // Harder paths in shorter strokes, from T4 on in dots
       way(["path"], from: 13, 0xC8201A, 1.7, dash: [5, 2.2]) { $0.sac < 3 },
@@ -133,7 +136,8 @@ enum MapStyle {
   /// The colours of the signs on the trees
   private static let trailColors: [(String, UInt32)] = [
     ("white", 0xFFFFFF), ("black", 0x3A3A3A), ("green", 0x2E9E48), ("blue", 0x2B6FD6),
-    ("yellow", 0xF2C200), ("orange", 0xF08A1D), ("red", 0xE0342B),
+    ("yellow", 0xF2C200), ("orange", 0xF08A1D), ("brown", 0x8A5A2B), ("purple", 0x8E4FA8), ("gray", 0x8A8A8A),
+    ("red", 0xE0342B),
   ]
 
   private static let trails: [Rule] = trailColors.map { name, color in

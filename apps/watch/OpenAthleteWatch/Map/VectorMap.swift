@@ -33,6 +33,8 @@ final class VectorMap {
   /// closest zoom.
   static let zooms = [18, 17, 16, 15, 14, 13, 12]
 
+  /// Short, as the sources allow beside the map; all of them are listed in
+  /// the settings
   let attribution: String
 
   private let package: PMTiles
@@ -49,13 +51,7 @@ final class VectorMap {
   init(map: URL, heights: URL?) throws {
     package = try PMTiles(map)
     self.heights = heights.flatMap { try? PMTiles($0) }
-    let credits = [package.attribution, self.heights?.attribution].compactMap { $0 }
-      .map(Self.plain).filter { !$0.isEmpty }
-    // The map's data is OpenStreetMap's, whatever the package says
-    attribution =
-      credits.contains { $0.contains("OpenStreetMap") }
-      ? credits.joined(separator: " · ")
-      : (["© OpenStreetMap"] + credits).joined(separator: " · ")
+    attribution = "© OpenStreetMap" + (self.heights == nil ? "" : " · Höhen: Mapterhorn")
   }
 
   func covers(_ key: TileKey) -> Bool { package.covers(key) }
@@ -80,15 +76,6 @@ final class VectorMap {
         continuation.resume(returning: autoreleasepool { placedLabels(for: keys) })
       }
     }
-  }
-
-  /// "<a href=…>© OpenStreetMap</a>" as packages write it, without the tags
-  static func plain(_ attribution: String) -> String {
-    attribution
-      .replacingOccurrences(of: "<[^>]*>", with: "", options: .regularExpression)
-      .replacingOccurrences(of: "&copy;", with: "©")
-      .replacingOccurrences(of: "&amp;", with: "&")
-      .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
   // MARK: On the queue
@@ -281,6 +268,7 @@ extension MapLabel {
   private var font: UIFont {
     switch look {
     case .place(let size): return .systemFont(ofSize: CGFloat(size), weight: .bold)
+    case .water: return .italicSystemFont(ofSize: 11)
     case .poi: return .systemFont(ofSize: 11, weight: .semibold)
     case .road: return .systemFont(ofSize: 10, weight: .medium)
     case .trail: return .systemFont(ofSize: 9, weight: .bold)
@@ -292,6 +280,7 @@ extension MapLabel {
     switch look {
     case .poi(let kind): return Self.sign(kind).color
     case .contour: return MapStyle.Color(0x7A4B1E).uiColor
+    case .water: return MapStyle.Color(0x14588F).uiColor
     case .trail(let color): return ["white", "yellow"].contains(color) ? .black : .white
     default: return MapStyle.Color(0x1A1A1A).uiColor
     }
@@ -301,7 +290,8 @@ extension MapLabel {
     guard case .trail(let color) = look else { return nil }
     let colors: [String: UInt32] = [
       "white": 0xFFFFFF, "black": 0x222222, "green": 0x1F7D37, "blue": 0x2159B5,
-      "yellow": 0xF2C200, "orange": 0xC96A08, "red": 0xC8201A,
+      "yellow": 0xF2C200, "orange": 0xC96A08, "brown": 0x7A4B1E, "purple": 0x7A3A94,
+      "gray": 0x666666, "red": 0xC8201A,
     ]
     return MapStyle.Color(colors[color] ?? 0xC8201A).uiColor
   }
@@ -310,7 +300,7 @@ extension MapLabel {
     let signs: [String: (String, UInt32)] = [
       "peak": ("triangle.fill", 0x6B3E14), "saddle": ("chevron.up.chevron.down", 0x6B3E14),
       "hut": ("house.fill", 0xA3261B), "shelter": ("house", 0x7A4B1E),
-      "water": ("drop.fill", 0x1F6FC4), "parking": ("parkingsign", 0x2159B5),
+      "water": ("drop.fill", 0x1F6FC4), "spring": ("drop", 0x1F6FC4), "parking": ("parkingsign", 0x2159B5),
       "viewpoint": ("binoculars.fill", 0x2C7A3E), "food": ("fork.knife", 0xB4560B),
       "station": ("tram.fill", 0x333333), "bus": ("bus.fill", 0x2159B5),
       "lift": ("cablecar.fill", 0x333333), "camp": ("tent.fill", 0x2C7A3E),
@@ -393,8 +383,8 @@ extension MapLabel {
     let circle = CGRect(x: middle - side / 2, y: 0, width: side, height: side)
     UIColor.white.setFill()
     UIBezierPath(ovalIn: circle).fill()
-    // Summits, passes and shelters without a disc: there are many
-    let isPlain = ["peak", "saddle", "shelter"].contains(kind)
+    // Without a disc what there are many of, and a spring nobody calls drinkable
+    let isPlain = ["peak", "saddle", "shelter", "spring"].contains(kind)
     if !isPlain {
       sign.color.setFill()
       UIBezierPath(ovalIn: circle.insetBy(dx: 1, dy: 1)).fill()
