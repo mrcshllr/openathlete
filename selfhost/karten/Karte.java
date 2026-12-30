@@ -40,15 +40,11 @@ public class Karte implements Profile {
     return "OpenAthlete Karte";
   }
 
+  /** The credits of the height data depend on the area: build.py passes them on */
   @Override
   public String attribution() {
-    return arguments("attribution", OSM_ATTRIBUTION);
-  }
-
-  /** The credits of the height data depend on the area: build.py passes them on */
-  private static String arguments(String key, String fallback) {
-    String value = System.getenv("KARTE_" + key.toUpperCase());
-    return value == null || value.isEmpty() ? fallback : value;
+    String credits = System.getenv("KARTE_ATTRIBUTION");
+    return credits == null || credits.isEmpty() ? OSM_ATTRIBUTION : credits;
   }
 
   // Relations, read before the ways that belong to them
