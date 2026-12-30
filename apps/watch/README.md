@@ -51,7 +51,8 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   sie in Schüben). Gezeigt wird das Mittel der letzten 10 Sekunden (Rad: 5), bei
   gleichmäßigem Tempo bis zu 30 (Rad: 15). Die Steigung für die NGP kommt aus dem
   Barometer über 20 Sekunden, ihr Einfluss wird über rund 10 Sekunden geglättet. NGP aktuell
-  wird über weitere 20 Sekunden geglättet und in Schritten von 5 s/km gezeigt. Erst wenn sie
+  wird über weitere 20 Sekunden geglättet und in Schritten gezeigt: 5 s/km bis 7:00 /km, 15 bis 10:00,
+  30 bis 15:00, darüber 60, sonst flackert sie beim Gehen. Erst wenn sie
   8 Sekunden lang um mehr als 15 % abweicht, zieht sie schnell nach: Einen Antritt zeigt sie
   nach etwa 15 bis 20 Sekunden.
 - **Runden:** Auto-Runde je Sportart und eine Rundentaste. Die Runden werden als Runden

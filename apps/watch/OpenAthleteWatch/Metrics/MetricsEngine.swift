@@ -69,7 +69,7 @@ final class MetricsEngine: Codable {
   /// below, and whether the one shown is catching up with it
   private var gradedAway = 0
   private var gradedCatchesUp = false
-  /// The NGP in the field, in whole steps of 5 s/km
+  /// The NGP in the field, in whole steps (`paceStep`)
   private var gradedPaceShown: Double?
 
   // Seconds since the sensors last spoke: a strap that slips off or a power
@@ -596,8 +596,21 @@ final class MetricsEngine: Codable {
       return
     }
     let pace = 1000 / now
-    if let shown = gradedPaceShown, abs(pace - shown) < 4 { return }
-    gradedPaceShown = (pace / 5).rounded() * 5
+    let step = Self.paceStep(pace)
+    if let shown = gradedPaceShown, abs(pace - shown) < 0.8 * step { return }
+    gradedPaceShown = (pace / step).rounded() * step
+  }
+
+  /// The step of the NGP shown, in s/km. The same wavering of the speed is
+  /// many more seconds a km at a walk than at a run: in steps of 5 s, a hike
+  /// changed the figure every other second. Never more than some 5 % off.
+  static func paceStep(_ pace: Double) -> Double {
+    switch pace {
+    case ..<420: return 5
+    case ..<600: return 15
+    case ..<900: return 30
+    default: return 60
+    }
   }
 
   /// The flat speed costing the same effort as the current one on its slope,

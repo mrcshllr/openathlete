@@ -115,6 +115,19 @@ final class MetricsEngineTests: XCTestCase {
     XCTAssertLessThan(changes, paces.count / 10)
   }
 
+  func testHikeKeepsNGPCalm() {
+    // Uphill at a walk, every few seconds a little faster or slower
+    let run = record(seconds: 900, grade: 0.15) { 1 + 0.25 * sin(Double($0) / 2) }.dropFirst(120)
+    let paces = run.map { pace($0.gradeAdjustedSpeed) }
+    for value in paces {
+      XCTAssertEqual(value, 633, accuracy: 90)
+      let step = value < 600 ? 15.0 : 30
+      XCTAssertEqual((value / step).rounded() * step, value, accuracy: 0.01)
+    }
+    let changes = zip(paces, paces.dropFirst()).filter { abs($0 - $1) > 1 }.count
+    XCTAssertLessThan(changes, paces.count / 10)
+  }
+
   func testFastStartOfAnIntervalShowsInNGP() {
     let run = record(seconds: 200) { $0 <= 120 ? 2.5 : 4.5 }
     XCTAssertGreaterThan(run[139].gradeAdjustedSpeed ?? 0, 4)
