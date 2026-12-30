@@ -5,7 +5,8 @@ import Observation
 /// their files, and whether the map page draws them. All on the main thread.
 @Observable
 final class VectorMapStore {
-  static let shared = VectorMapStore(
+  // Named: this and the tiles' store refer to each other
+  static let shared: VectorMapStore = VectorMapStore(
     directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("VectorMap", isDirectory: true),
     loader: { MapDownloads() }, show: { TileStore.shared.show($0) })
