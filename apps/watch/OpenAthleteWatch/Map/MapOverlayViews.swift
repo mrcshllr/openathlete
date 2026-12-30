@@ -104,6 +104,8 @@ struct SlopeLegend: View {
 /// What the colours over the map mean
 struct OverlayLegend: View {
   let overlay: MapOverlay
+  /// The middle of the map, in the projection's units
+  let center: CGPoint
 
   var body: some View {
     switch overlay {
@@ -111,7 +113,11 @@ struct OverlayLegend: View {
     case .slope: SlopeLegend()
     case .avalanche:
       HStack(spacing: 4) {
-        swatch(.red, "im Bericht")
+        switch TileStore.shared.look.avalanche?.part(at: SIMD2(center.x, center.y))?.state {
+        case .valid: swatch(.red, "im Bericht")
+        case .old: swatch(.gray, "im alten Bericht")
+        default: EmptyView()
+        }
         swatch(AvalancheLayer.steep.color, "ab 30°")
       }
       .padding(.horizontal, 4)
@@ -149,6 +155,20 @@ extension OverlayNote {
         text: "Lagebericht von \(AvalancheText.ago(days)), abgelaufen", urgency: .outdated)
     case .none:
       self.init(text: "Kein aktueller Lagebericht", urgency: .missing)
+    }
+  }
+}
+
+/// What there is to say about the overlay in the middle of the map
+struct OverlayNotes: View {
+  let center: CGPoint
+  var onlyWarnings = false
+
+  var body: some View {
+    if let note = TileStore.shared.overlayNote(at: center),
+      !onlyWarnings || note.urgency != .plain
+    {
+      OverlayNoteView(note: note).allowsHitTesting(false)
     }
   }
 }

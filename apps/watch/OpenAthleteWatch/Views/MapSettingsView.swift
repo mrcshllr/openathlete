@@ -157,9 +157,9 @@ struct MapRegionView: View {
       .highPriorityGesture(camera.drag(from: start))
       .overlay(alignment: .bottom) {
         VStack(spacing: 3) {
-          OverlayLegend(overlay: overlay)
+          OverlayLegend(overlay: overlay, center: center)
           ScaleBar(center: center, zoom: camera.zoom)
-          MapSource(center: center, showsAllNotes: true)
+          MapSource(center: center)
         }
         .padding(.bottom, 12)
       }
