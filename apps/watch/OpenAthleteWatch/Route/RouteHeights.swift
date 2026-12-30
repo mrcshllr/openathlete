@@ -109,10 +109,13 @@ struct RouteHeights {
   }
 
   /// The slope around a place in percent, over a stretch long enough that the
-  /// steps of the height data do not show
-  func grade(at metres: Double, over span: Double = 100) -> Double {
-    let from = max(0, metres - span / 2)
-    let to = min(total, metres + span / 2)
+  /// steps of the height data do not show. Within a climb, the stretch ends
+  /// with it: the way down behind the top is not part of its last metres.
+  func grade(
+    at metres: Double, over span: Double = 100, within bounds: ClosedRange<Double>? = nil
+  ) -> Double {
+    let from = max(bounds?.lowerBound ?? 0, metres - span / 2)
+    let to = min(bounds?.upperBound ?? total, metres + span / 2)
     return to > from ? (altitude(at: to) - altitude(at: from)) / (to - from) * 100 : 0
   }
 
