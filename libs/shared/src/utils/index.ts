@@ -88,5 +88,6 @@ export * from './heart-rate-percentages';
 export * from './heatmap';
 export * from './tile-explorer';
 export * from './route-map';
+export * from './route-terrain';
 export * from './map-area';
 export * from './course-line';

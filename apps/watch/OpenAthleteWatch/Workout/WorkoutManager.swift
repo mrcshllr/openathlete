@@ -374,6 +374,29 @@ final class WorkoutManager: NSObject {
     follower?.radius = settings.waypointReach
     mapRoute = valid.map(MapRoute.init)
     routeProfile = valid.map(RouteProfile.init)
+    lookForSteepGround()
+  }
+
+  /// Beside the whole route, before it is walked: the word has to come ahead
+  /// of the ground. Where the watch has no heights it says so, as its silence
+  /// would else be taken for harmless ground.
+  private func lookForSteepGround() {
+    guard settings.hasSteepAlerts, let follower else { return }
+    let profile = follower.route.profile
+    let map = VectorMapStore.shared.map
+    Task { @MainActor [weak self] in
+      let places = profile.latlng.map {
+        WebMercator.world(CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]))
+      }
+      let steepest =
+        await map?.steepest(around: places, reach: SteepGround.reach)
+        ?? Array(repeating: nil, count: places.count)
+      // Another route by now, or none
+      guard let self, self.follower === follower else { return }
+      let ground = SteepGround(distance: profile.distance, steepest: steepest)
+      follower.steepStretches = ground.stretches
+      if ground.unknown > 0 { self.show(.steepUnknown(metres: ground.unknown)) }
+    }
   }
 
   /// The route's waypoints make the laps, in place of the distance
@@ -446,6 +469,10 @@ final class WorkoutManager: NSObject {
       guard settings.hasClimbAlerts else { return }
       show(.climbed(next: status.climb))
       play(.success)
+    case .steep(let index):
+      let stretch = follower.steepStretches[index]
+      show(.steep(stretch, ahead: max(0, stretch.start - follower.progress)))
+      play(.notification)
     }
   }
 
@@ -1333,6 +1360,10 @@ final class WorkoutManager: NSObject {
       }
       if ProcessInfo.processInfo.arguments.contains("-demoClimbed") {
         routeNotice = RouteNotice(kind: .climbed(next: follower.climb(1)))
+      }
+      if ProcessInfo.processInfo.arguments.contains("-demoSteep") {
+        routeNotice = RouteNotice(
+          kind: .steep(SteepStretch(start: 100, end: 350, steepest: 38.4), ahead: 100))
       }
     }
 

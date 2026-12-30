@@ -187,6 +187,12 @@ beim Öffnen und behält sie für unterwegs. Vor dem Start wählst du die Route 
   bekommt keine Meldung zum Fuß. Seiten und Meldung sind je Sportart abschaltbar
   (Einstellungen > Sportart > „Profil und Anstiege der Route“ und unter Alarme „Anstiege der
   Route“, oder in der App unter Apple Watch).
+- **Steiles Gelände:** Auf Wunsch (Alarme → „Steiles Gelände ab 35°“, oder in der App unter Apple
+  Watch) vibriert die Uhr 100 m vor einem Abschnitt, neben dem das Gelände im Umkreis von 30 m 35°
+  oder steiler ist, und nennt Steilheit und Länge. Abschnitte mit weniger als 150 m Abstand zählen
+  als einer, jeder wird einmal gemeldet. Sie rechnet das aus den Höhen der Kartengebiete; wo sie
+  fehlen, sagt sie es beim Start. Vorab zeigt die App dasselbe unter „Tour prüfen“ bei der Route.
+  Beides ersetzt weder den Lawinenlagebericht noch den Blick ins Gelände.
 
 **Offline-Karte:** In der App stellst du zu einer Route eine Karte bereit (Breite und
 Feinheit wählbar), auf der Uhr lädst du sie mit „Karte laden“. Sie kommt von deinem eigenen

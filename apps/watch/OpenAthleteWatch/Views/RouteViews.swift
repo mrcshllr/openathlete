@@ -234,6 +234,10 @@ struct RouteNotice: Identifiable {
     case climb(RouteClimbStatus)
     /// At its top, with the next one, if the route has another
     case climbed(next: RouteClimbStatus?)
+    /// Shortly before steep ground beside the route, or already there
+    case steep(SteepStretch, ahead: Double)
+    /// So much of the route has no heights to look for steep ground in
+    case steepUnknown(metres: Double)
   }
   let id = UUID()
   var kind: Kind
@@ -255,6 +259,18 @@ struct RouteNoticeOverlay: View {
       case .left(let off, let course): left(off, course)
       case .climb(let climb): self.climb(climb)
       case .climbed(let next): climbed(next)
+      case .steep(let stretch, let ahead): steep(stretch, ahead)
+      case .steepUnknown(let metres):
+        VStack(alignment: .leading, spacing: 4) {
+          Label("Höhendaten fehlen", systemImage: "questionmark.circle.fill")
+            .font(.headline).foregroundStyle(.orange).lineLimit(2)
+          Text(
+            "Auf \(Self.text(Format.distance(metres))) der Route kann die Uhr nicht vor steilem "
+              + "Gelände warnen. Lade dafür ein Kartengebiet."
+          )
+          .font(.footnote)
+        }
+        .padding(10)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -323,6 +339,25 @@ struct RouteNoticeOverlay: View {
       } else {
         Text("Kein Anstieg mehr voraus").font(.footnote.weight(.semibold))
       }
+    }
+    .padding(10)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+  }
+
+  private func steep(_ stretch: SteepStretch, _ ahead: Double) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Label("Steiles Gelände", systemImage: "exclamationmark.triangle.fill")
+        .font(.headline).foregroundStyle(.orange).lineLimit(2)
+      Text(ahead > 0 ? "in \(Self.text(Format.distance(ahead)))" : "ab hier")
+        .font(.footnote.weight(.semibold))
+      Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 2) {
+        GridRow {
+          figure("BIS ZU", "\(Int(stretch.steepest))°")
+          figure("LÄNGE", Self.text(Format.distance(stretch.length)))
+        }
+      }
+      Text("Ersetzt nicht deinen Blick ins Gelände.")
+        .font(.caption2).foregroundStyle(.secondary)
     }
     .padding(10)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

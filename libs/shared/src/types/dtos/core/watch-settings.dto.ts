@@ -213,6 +213,8 @@ export const watchSportSettingsSchema = z.object({
   routeProfile: z.boolean().optional(),
   /** Vibrate at the foot and at the top of a route's climbs */
   climbAlerts: z.boolean().optional(),
+  /** Vibrate before a route passes ground of 35 degrees and more */
+  steepAlerts: z.boolean().optional(),
   showMap: z.boolean(),
   /**
    * The map turns with the athlete, else north stays up. Left out by a watch
@@ -363,6 +365,7 @@ export function defaultWatchSportSettings(
     waypointRadius: WATCH_DEFAULT_WAYPOINT_RADIUS,
     routeProfile: true,
     climbAlerts: true,
+    steepAlerts: false,
     showMap: true,
     mapHeadingUp: false,
     mapOverlay: 'none',

@@ -119,6 +119,19 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertFalse(store.settings(for: .hiking).hasClimbAlerts)
   }
 
+  func testWordBeforeSteepGround() {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertFalse(store.settings(for: .skiTouring).hasSteepAlerts)
+    var value = RemoteSportSettings(.defaults(for: .skiTouring))
+    XCTAssertEqual(value.steepAlerts, false)
+    value.steepAlerts = true
+    store.take(value, for: .skiTouring, sent: nil)
+    XCTAssertTrue(store.settings(for: .skiTouring).hasSteepAlerts)
+    value.steepAlerts = nil
+    store.take(value, for: .skiTouring, sent: nil)
+    XCTAssertTrue(store.settings(for: .skiTouring).hasSteepAlerts)
+  }
+
   func testTurnsTheMap() {
     let store = SettingsStore(defaults: defaults)
     XCTAssertFalse(store.settings(for: .hiking).turnsMap, "North is up until it is chosen")
@@ -228,7 +241,7 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertEqual(
       Set(settings.keys),
       ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "waypointRadius",
-       "routeProfile", "climbAlerts", "showMap", "mapHeadingUp", "mapOverlay",
+       "routeProfile", "climbAlerts", "steepAlerts", "showMap", "mapHeadingUp", "mapOverlay",
        "mapSeason",
        "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)

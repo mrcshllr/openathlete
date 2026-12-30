@@ -65,6 +65,8 @@ enum RouteEvent: Equatable {
   /// The foot of the climb with this index was passed, and its top
   case climb(Int)
   case climbed(Int)
+  /// The stretch of steep ground with this index is just ahead
+  case steep(Int)
 }
 
 /// Finds the athlete on the route, fix by fix. Progress is measured along
@@ -87,6 +89,12 @@ final class RouteFollower {
   /// all are behind
   private(set) var nextClimb = 0
   private(set) var isClimbing = false
+  /// Beside the route; known only once the map has looked at all of it
+  var steepStretches: [SteepStretch] = [] {
+    didSet { toldSteep = [] }
+  }
+  /// Each is told once, also when the athlete is placed on the route anew
+  private var toldSteep: Set<Int> = []
 
   private let distance: [Double]
   /// Seconds expected up to each sample, by the sport
@@ -381,9 +389,22 @@ final class RouteFollower {
       {
         nextWaypoint += 1
       }
-      return events + climbEvents(jumped: true)
+      return events + climbEvents(jumped: true) + steepEvents()
     }
-    return events + arrivals(at: coordinate) + climbEvents(jumped: false)
+    return events + arrivals(at: coordinate) + climbEvents(jumped: false) + steepEvents()
+  }
+
+  /// The steep ground that begins within the next metres, or that the athlete
+  /// has come onto the route beside
+  private func steepEvents() -> [RouteEvent] {
+    guard
+      let index = steepStretches.indices.first(where: {
+        !toldSteep.contains($0) && steepStretches[$0].end > progress
+          && steepStretches[$0].start - SteepGround.notice <= progress
+      })
+    else { return [] }
+    toldSteep.insert(index)
+    return [.steep(index)]
   }
 
   /// The foot and the top of the climbs that this fix passes. Placed anew on

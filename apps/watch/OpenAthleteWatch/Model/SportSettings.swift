@@ -100,6 +100,11 @@ struct SportSettings: Codable, Hashable {
   var climbAlerts: Bool?
   var hasClimbAlerts: Bool { climbAlerts ?? true }
 
+  /// The same before a route passes steep ground. Off unless asked for: a
+  /// summer path in the Alps passes much of it.
+  var steepAlerts: Bool?
+  var hasSteepAlerts: Bool { steepAlerts ?? false }
+
   /// The map turns with the athlete; else north stays up
   var mapHeadingUp: Bool?
   var turnsMap: Bool { mapHeadingUp ?? false }

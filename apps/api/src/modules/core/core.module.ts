@@ -74,6 +74,7 @@ import { MapAreaBuildService } from './services/map-area/map-area-build.service'
 import { MapAreaService } from './services/map-area/map-area.service';
 import { MapPackageService } from './services/map-area/map-package.service';
 import { MapPlaceService } from './services/map-area/map-place.service';
+import { RouteTerrainService } from './services/map-area/route-terrain.service';
 import { MetricThresholdService } from './services/metric-threshold.service';
 import { MetricService } from './services/metric.service';
 import { MonitoringViewService } from './services/monitoring-view.service';
@@ -166,6 +167,7 @@ import { YearReviewService } from './services/year-review.service';
     MapAreaService,
     MapAreaBuildService,
     MapPackageService,
+    RouteTerrainService,
     AvalancheBulletinService,
     MapPlaceService,
     WatchService,

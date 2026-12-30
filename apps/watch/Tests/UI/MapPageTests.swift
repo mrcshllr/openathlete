@@ -102,7 +102,10 @@ final class MapPageTests: XCTestCase {
       XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "No \(title) on \(name)")
       keep(name)
     }
-    for (argument, name) in [("-demoClimb", "Route 7 Anstieg beginnt"), ("-demoClimbed", "Route 8 Anstieg geschafft")] {
+    for (argument, name) in [
+      ("-demoClimb", "Route 7 Anstieg beginnt"), ("-demoClimbed", "Route 8 Anstieg geschafft"),
+      ("-demoSteep", "Route 9 Steiles Gelände"),
+    ] {
       app.terminate()
       app.launchArguments = ["-demoRecording", "-demoRoute", argument]
       app.launch()

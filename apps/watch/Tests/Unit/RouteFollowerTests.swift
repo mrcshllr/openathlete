@@ -323,6 +323,29 @@ final class RouteFollowerTests: XCTestCase {
     XCTAssertEqual(walk(follower, [(3100, 0), (4000, 0)], from: &time), [.finished])
   }
 
+  func testSteepGroundIsToldAheadAndOnce() {
+    let follower = RouteFollower(route: route([(0, 0), (4000, 0)]), kind: .run)
+    follower.steepStretches = [
+      SteepStretch(start: 1000, end: 1200, steepest: 38),
+      SteepStretch(start: 3000, end: 3100, steepest: 41),
+    ]
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(0, 0), (850, 0)], from: &time), [])
+    XCTAssertEqual(walk(follower, [(850, 0), (950, 0)], from: &time), [.steep(0)])
+    // Off the route and back beside the same ground: not again
+    XCTAssertEqual(
+      walk(follower, [(950, 0), (950, 300), (1100, 0), (2800, 0)], from: &time)
+        .filter { $0 == .steep(0) || $0 == .steep(1) }, [])
+    XCTAssertEqual(walk(follower, [(2800, 0), (3200, 0)], from: &time), [.steep(1)])
+  }
+
+  func testSteepGroundBesideTheStartIsTold() {
+    let follower = RouteFollower(route: route([(0, 0), (4000, 0)]), kind: .run)
+    follower.steepStretches = [SteepStretch(start: 0, end: 300, steepest: 36)]
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(0, 0), (50, 0)], from: &time), [.steep(0)])
+  }
+
   func testARouteThatStartsUphillTellsItsClimb() {
     let follower = RouteFollower(
       route: route([(0, 0), (2000, 0)], altitude: { 500 + $0 * 0.1 }), kind: .run)

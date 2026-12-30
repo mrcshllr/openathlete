@@ -191,6 +191,13 @@ export function AlertsPage({ settings, update }: SportPageProps) {
             checked={settings.climbAlerts ?? true}
             onChange={(climbAlerts) => update({ climbAlerts })}
           />
+          <SwitchRow
+            id="watch-steep-alerts"
+            title={m.watch_steep_alerts()}
+            description={m.watch_steep_alerts_description()}
+            checked={settings.steepAlerts ?? false}
+            onChange={(steepAlerts) => update({ steepAlerts })}
+          />
         </SettingsPanel>
       </SettingsSection>
       <SettingsSection title={m.watch_alerts_in_session()}>

@@ -250,6 +250,12 @@ describe('Apple Watch settings', () => {
     expect(api.saveSettings.mock.lastCall![0].settings).toMatchObject({
       climbAlerts: false,
     });
+    // Off until it is asked for
+    expect(checked('#watch-steep-alerts')).toBe('false');
+    await click(element.querySelector('#watch-steep-alerts'));
+    expect(api.saveSettings.mock.lastCall![0].settings).toMatchObject({
+      steepAlerts: true,
+    });
   });
 
   it('goes back to what is saved when saving fails', async () => {

@@ -22,6 +22,8 @@ export interface MapHighlight {
   key: string;
   range: [number, number];
   label: string;
+  /** Orange when left out */
+  color?: string;
   onClick?: () => void;
 }
 
@@ -154,7 +156,11 @@ export function Map({
         <Polyline
           key={highlight.key}
           positions={toLeafletPath(track, highlight.range)}
-          pathOptions={{ color: '#f97316', weight: 6, opacity: 0.8 }}
+          pathOptions={{
+            color: highlight.color ?? '#f97316',
+            weight: 6,
+            opacity: 0.8,
+          }}
           eventHandlers={
             highlight.onClick ? { click: highlight.onClick } : undefined
           }

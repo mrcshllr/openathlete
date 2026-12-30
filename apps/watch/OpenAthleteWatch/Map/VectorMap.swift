@@ -109,6 +109,24 @@ final class VectorMap {
     }
   }
 
+  /// The steepest ground within reach of each place, nil without heights
+  /// there. In parts: the squares of the map come in between.
+  func steepest(around places: [CGPoint], reach: Double) async -> [Double?] {
+    var result: [Double?] = []
+    for start in stride(from: 0, to: places.count, by: 50) {
+      let part = places[start..<min(places.count, start + 50)]
+      result += await withCheckedContinuation { continuation in
+        queue.async { [self] in
+          continuation.resume(
+            returning: autoreleasepool {
+              part.map { measuredSlope(at: $0, reach: reach)?.steepest }
+            })
+        }
+      }
+    }
+    return result
+  }
+
   // MARK: On the queue
 
   private func tile(_ key: TileKey) -> VectorTile {
@@ -225,7 +243,9 @@ final class VectorMap {
         latitude: latitude, zoom: source.z, tileSize: CGFloat(grid.side)))
   }
 
-  private func measuredSlope(at world: CGPoint) -> TerrainSlope? {
+  private func measuredSlope(
+    at world: CGPoint, reach metresAround: Double = TerrainSlope.reach
+  ) -> TerrainSlope? {
     let place = TileKey(z: 14, x: Int(world.x * 16384), y: Int(world.y * 16384))
     guard let heights = region(of: place)?.heights else { return nil }
     let source = MapPainter.source(of: place, maxZoom: heights.maxZoom)
@@ -236,7 +256,7 @@ final class VectorMap {
       tileSize: CGFloat(middle.side))
     let (x, y) = (world.x * count, world.y * count)
     // The circle can reach into the squares beside
-    let reach = TerrainSlope.reach / metres / Double(middle.side)
+    let reach = metresAround / metres / Double(middle.side)
     var steepest: Double?
     for column in Int(floor(x - reach))...Int(floor(x + reach)) {
       for row in Int(floor(y - reach))...Int(floor(y + reach)) {
@@ -244,7 +264,7 @@ final class VectorMap {
         guard let grid = key == source ? middle : grid(key, from: heights),
           let found = Slope.steepest(
             grid, x: (x - Double(column)) * Double(grid.side),
-            y: (y - Double(row)) * Double(grid.side), metres: metres)
+            y: (y - Double(row)) * Double(grid.side), metres: metres, reach: metresAround)
         else { continue }
         steepest = max(steepest ?? 0, found)
       }

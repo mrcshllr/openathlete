@@ -181,6 +181,11 @@ struct SportSettingsView: View {
           isOn: Binding(
             get: { settings.hasClimbAlerts },
             set: { value in store.update(sport) { $0.climbAlerts = value } }))
+        Toggle(
+          "Steiles Gelände ab 35°",
+          isOn: Binding(
+            get: { settings.hasSteepAlerts },
+            set: { value in store.update(sport) { $0.steepAlerts = value } }))
       }
 
       Section {

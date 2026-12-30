@@ -42,6 +42,7 @@ import {
 
 import { AuthUser, JwtUser } from '../../auth/decorators/user.decorator';
 import { UserTypeGuard } from '../../auth/guards/user-type.guard';
+import { RouteTerrainService } from '../services/map-area/route-terrain.service';
 import { CourseFile, MAX_COURSE_BYTES } from '../services/race-course.service';
 import { RouteService } from '../services/route.service';
 import { RoutingService } from '../services/routing.service';
@@ -54,6 +55,7 @@ export class RouteController {
   constructor(
     private readonly service: RouteService,
     private readonly routing: RoutingService,
+    private readonly terrain: RouteTerrainService,
   ) {}
 
   @Get()
@@ -196,6 +198,26 @@ export class RouteController {
     @Param('routeId', ParseIntPipe) routeId: number,
   ) {
     return this.service.forWatch(user, routeId);
+  }
+
+  @Get(':routeId/terrain')
+  @ApiOperation({
+    summary: 'How steep the ground is along a route',
+    description:
+      'Degrees of the steepest place within 30 m of each sample, from height data with a value about every 13 m; null where there is none. It replaces neither the avalanche bulletin nor the judgement on site.',
+  })
+  @ApiResponse({ status: 200, description: 'The steepness at each sample' })
+  @ApiResponse({ status: 404, description: 'No such route of this athlete' })
+  @ApiResponse({ status: 422, description: 'TERRAIN_TOO_LONG' })
+  @ApiResponse({
+    status: 503,
+    description: 'TERRAIN_UNAVAILABLE: the height data cannot be read',
+  })
+  checkTerrain(
+    @JwtUser() user: AuthUser,
+    @Param('routeId', ParseIntPipe) routeId: number,
+  ) {
+    return this.terrain.forRoute(user, routeId);
   }
 
   @Patch(':routeId')
