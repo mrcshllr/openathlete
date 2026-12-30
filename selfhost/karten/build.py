@@ -9,6 +9,7 @@ already is skipped.
 """
 
 import argparse
+import concurrent.futures
 import datetime
 import hashlib
 import io
@@ -20,7 +21,9 @@ import urllib.request
 
 import numpy as np
 from PIL import Image
-from pmtiles.reader import MmapSource, Reader
+from pmtiles.reader import MmapSource, Reader, all_tiles
+from pmtiles.tile import TileType, zxy_to_tileid
+from pmtiles.writer import Writer
 
 HERE = pathlib.Path(__file__).resolve().parent
 MAPTERHORN = "https://download.mapterhorn.com"
@@ -37,20 +40,34 @@ def run(*command, **kwargs):
 def download(url, path):
     """Under another name first: a file cut short is not taken for a whole one"""
     part = path.with_name(path.name + ".part")
-    run("curl", "-fsSL", "--retry", "5", "-o", part, url)
+    # --retry alone does not try a refused connection again
+    run("curl", "-fsSL", "--retry", "3", "--retry-all-errors", "--retry-delay", "15", "-o", part, url)
     part.rename(path)
 
 
-def cut_osm(urls, given, bbox, work):
+def download_all(urls, work):
+    files = []
+    for url in urls:
+        files.append(work / url.rsplit("/", 1)[1])
+        if not files[-1].exists():
+            download(url, files[-1])
+    return files
+
+
+def cut_osm(area, given, bbox, work):
     result = work / "osm.pbf"
     if result.exists():
         return result
     cuts = []
-    files = [pathlib.Path(file) for file in given or []]
-    for url in [] if given else urls:
-        files.append(work / url.rsplit("/", 1)[1])
-        if not files[-1].exists():
-            download(url, files[-1])
+    if given:
+        files = [pathlib.Path(file) for file in given]
+    else:
+        try:
+            files = download_all(area["osm"], work)
+        except subprocess.CalledProcessError:
+            # Geofabrik refuses the connections of some of GitHub's machines, for as long as they run
+            print("Taking the extracts of the second server", flush=True)
+            files = download_all(area["osm_fallback"], work)
     for index, file in enumerate(files):
         cuts.append(work / f"cut{index}.osm.pbf")
         run("osmium", "extract", "--overwrite", "--set-bounds", "--strategy=smart",
@@ -72,6 +89,23 @@ def tile_of(lon, lat):
     n = 2**ZOOM
     y = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2
     return int((lon + 180) / 360 * n), int(y * n)
+
+
+def as_png(tile):
+    result = io.BytesIO()
+    Image.open(io.BytesIO(tile)).convert("RGB").save(result, "PNG", optimize=True)
+    return result.getvalue()
+
+
+def png_heights(webp, result):
+    """The same heights as PNG: watchOS does not read WebP everywhere"""
+    with open(webp, "rb") as file, open(result, "wb") as out, concurrent.futures.ProcessPoolExecutor() as pool:
+        source = MmapSource(file)
+        reader, writer = Reader(source), Writer(out)
+        places, tiles = zip(*all_tiles(source))
+        for place, tile in zip(places, pool.map(as_png, tiles, chunksize=8)):
+            writer.write_tile(zxy_to_tileid(*place), tile)
+        writer.finalize({**reader.header(), "tile_type": TileType.PNG}, reader.metadata())
 
 
 def contours(height, bbox, work):
@@ -162,10 +196,11 @@ def main():
 
     height = out / f"{options.area}-height.pmtiles"
     if not height.exists():
-        part = work / "part.pmtiles"
-        run("pmtiles", "extract", f"{MAPTERHORN}/planet.pmtiles", part, f"--bbox={box}", f"--maxzoom={ZOOM}")
+        webp, part = work / "webp.pmtiles", work / "part.pmtiles"
+        run("pmtiles", "extract", f"{MAPTERHORN}/planet.pmtiles", webp, f"--bbox={box}", f"--maxzoom={ZOOM}")
+        png_heights(webp, part)
         part.rename(height)
-    osm = cut_osm(area["osm"], options.osm, bbox, work)
+    osm = cut_osm(area, options.osm, bbox, work)
     lines = contours(height, bbox, work)
 
     map_file = out / f"{options.area}-map.pmtiles"

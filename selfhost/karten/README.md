@@ -9,11 +9,12 @@ hier und von Hand), nicht das NAS. Das Ergebnis liegt als Dateien im Release
 | Datei | Inhalt |
 | --- | --- |
 | `<gebiet>-map.pmtiles` | Vektorkacheln (MVT, gzip), Zoom 8 bis 14; die Uhr vergrößert Zoom 14 |
-| `<gebiet>-height.pmtiles` | Höhen (Terrarium, WebP, 512 px) bis Zoom 12, rund 13 m je Pixel, für Hangneigung und Schummerung |
+| `<gebiet>-height.pmtiles` | Höhen (Terrarium, PNG, 512 px) bis Zoom 12, rund 13 m je Pixel, für Hangneigung und Schummerung; Mapterhorn liefert WebP, das nicht jedes watchOS liest |
 | `alpen.json` | alle Pakete mit Ausschnitt, Größe und Prüfsumme, Stand der Daten, Quellen |
 
 `gebiete.json` legt die Gebiete fest: Ausschnitt (West, Süd, Ost, Nord), Dateien
-von Geofabrik, Quellen der Höhen und kleinere Ausschnitte (`cuts`). Ein weiteres
+von Geofabrik (`osm`) und als Ersatz von openstreetmap.fr (`osm_fallback`, falls
+Geofabrik den Rechner von GitHub abweist), Quellen der Höhen und kleinere Ausschnitte (`cuts`). Ein weiteres
 Gebiet kommt dort und unter `matrix` im Workflow dazu.
 
 ## Ebenen der Karte
@@ -31,7 +32,7 @@ Was die Uhr liest, prüft `check.py` vor jeder Veröffentlichung. `name` ist
 | `way` | `kind`: motorway, major, minor, service, track, path, footway (Geh- und Radwege ohne Bergwegskala), via_ferrata, rail, lift, piste; `sac` 1 bis 6; `name`, `ref`, `tunnel`; bei Pisten `type` (downhill, nordic, skitour, sled) und `difficulty` |
 | `trail` | markierte Wanderrouten: `color` (Name oder `#rrggbb`), `ref` |
 | `boundary` | `level`: 2 Staat, 4 Land |
-| `poi` (Punkte) | `kind`: peak, saddle, hut, shelter, water, spring, parking, viewpoint, food, station, bus, lift, camp, toilets, hospital; `name`, `ele`, `rank` |
+| `poi` (Punkte) | `kind`: peak, saddle, hut, shelter, water, spring, parking, viewpoint, food, shop (Lebensmittel), station, tram, bus, lift, camp, toilets, hospital; `name`, `ele`, `rank` |
 | `place` (Punkte) | `kind`: city, town, village, hamlet, locality, lake, glacier; `name`, `rank` |
 
 `rank` geht von 1 (am wichtigsten) bis 5. `water` ist als Trinkwasser
