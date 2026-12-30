@@ -18,6 +18,8 @@ struct RemoteSportSettings: Codable, Equatable {
   var showMap: Bool
   /// Missing from a server older than the turned map
   var mapHeadingUp: Bool?
+  /// Missing from a server older than the map's overlays
+  var mapOverlay: String?
   /// Missing from a server older than the values under the map
   var mapFields: [String]?
   /// Missing from a server older than the values of the interval page
@@ -37,6 +39,8 @@ struct RemoteSportSettings: Codable, Equatable {
     climbAlerts = settings.hasClimbAlerts
     showMap = settings.showMap
     mapHeadingUp = settings.turnsMap
+    // One only a newer watch app knows goes back as it came
+    mapOverlay = settings.mapOverlay ?? MapOverlay.none.rawValue
     mapFields = settings.mapValues.map(\.rawValue)
     intervalFields = settings.intervalValues.map(\.rawValue)
     intervalAlerts = settings.intervalAlerts
@@ -57,6 +61,7 @@ struct RemoteSportSettings: Codable, Equatable {
     try container.encode(climbAlerts, forKey: .climbAlerts)
     try container.encode(showMap, forKey: .showMap)
     try container.encode(mapHeadingUp, forKey: .mapHeadingUp)
+    try container.encode(mapOverlay, forKey: .mapOverlay)
     try container.encode(mapFields, forKey: .mapFields)
     try container.encode(intervalFields, forKey: .intervalFields)
     try container.encode(intervalAlerts, forKey: .intervalAlerts)
@@ -84,6 +89,7 @@ struct RemoteSportSettings: Codable, Equatable {
     if let climbAlerts { value.climbAlerts = climbAlerts }
     value.showMap = showMap
     if let mapHeadingUp { value.mapHeadingUp = mapHeadingUp }
+    if let mapOverlay { value.mapOverlay = mapOverlay }
     if let mapFields, !mapFields.isEmpty { value.mapFields = mapFields }
     if let intervalFields, !intervalFields.isEmpty { value.intervalFields = intervalFields }
     value.intervalAlerts = intervalAlerts

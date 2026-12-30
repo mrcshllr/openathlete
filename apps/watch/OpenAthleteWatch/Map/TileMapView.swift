@@ -34,6 +34,8 @@ struct TileMapView: View {
   var course: Double?
   /// The route to follow, under the track
   var route: MapRoute?
+  /// Over the vector map
+  var overlay = MapOverlay.none
   var store: TileStore = .shared
   /// With the wrist down the track stays, on black: the tiles are the
   /// brightest the app shows, and the dimmed display cannot be read as a map
@@ -143,6 +145,8 @@ struct TileMapView: View {
       .frame(width: size.width, height: size.height)
       .clipped()
     }
+    .onAppear { store.show(overlay) }
+    .onChange(of: overlay) { _, overlay in store.show(overlay) }
   }
 
   /// Into the circle of the position, pointing up at 0 degrees

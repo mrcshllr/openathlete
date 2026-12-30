@@ -85,6 +85,22 @@ final class VectorMapTests: XCTestCase {
     XCTAssertEqual(placed.map(\.label.text), ["Zugspitze", "", "Weit weg"])
   }
 
+  func testKnowsHowSteepThePlaceIs() async throws {
+    let map = try VectorMap(map: fixture("zugspitze-map"), heights: fixture("zugspitze-height"))
+    let count = CGFloat(1 << summit.z)
+    let place = CGPoint(x: (CGFloat(summit.x) + 0.5) / count, y: (CGFloat(summit.y) + 0.5) / count)
+    let found = await map.slope(at: place)
+    let slope = try XCTUnwrap(found)
+    XCTAssertGreaterThan(slope.steepest, 20)
+    XCTAssertLessThan(slope.steepest, 85)
+    XCTAssertGreaterThanOrEqual(slope.steepest, slope.here)
+    XCTAssertTrue(map.hasHeights(summit))
+    let flat = try VectorMap(map: fixture("zugspitze-map"), heights: nil)
+    let nothing = await flat.slope(at: place)
+    XCTAssertNil(nothing)
+    XCTAssertFalse(flat.hasHeights(summit))
+  }
+
   func testShadesTheSideAwayFromTheLight() throws {
     // A ridge from the south-west to the north-east, 10 m a step
     let side = 8
@@ -115,6 +131,17 @@ final class VectorMapTests: XCTestCase {
     shot.name = "Vektorkachel, \(Int(time * 1000)) ms"
     shot.lifetime = .keepAlways
     add(shot)
+
+    // The same with the slope over it
+    let (coloured, slopeTime) = await withCheckedContinuation { done in
+      map.draw(key, overlay: .slope) { done.resume(returning: ($0, $1)) }
+    }
+    let slopes = try XCTUnwrap(coloured)
+    XCTAssertNotEqual(slopes.pngData(), picture.pngData())
+    let slopeShot = XCTAttachment(image: slopes)
+    slopeShot.name = "Hangneigung, \(Int(slopeTime * 1000)) ms"
+    slopeShot.lifetime = .keepAlways
+    add(slopeShot)
 
     let around = (0..<4).flatMap { x in
       (0..<4).map { TileKey(z: 16, x: summit.x << 2 + x, y: summit.y << 2 + $0) }

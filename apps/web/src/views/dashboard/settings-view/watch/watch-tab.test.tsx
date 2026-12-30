@@ -183,6 +183,31 @@ describe('Apple Watch settings', () => {
     expect(element.querySelector('#watch-map-heading')).toBeNull();
   });
 
+  it('shows what lies over the map, also what only the watch knows', async () => {
+    api.getSettings.mockResolvedValue({
+      sports: [entry({ ...running, mapOverlay: 'slope' })],
+    });
+    await render('page=map');
+    const overlay = () =>
+      element.querySelector('#watch-map-overlay')?.textContent;
+    expect(overlay()).toBe('watch_map_overlay_slope');
+    await act(async () => root.unmount());
+
+    const { mapOverlay: _, ...older } = running;
+    api.getSettings.mockResolvedValue({ sports: [entry(older)] });
+    root = createRoot(element);
+    await render('page=map');
+    expect(overlay()).toBe('watch_map_overlay_none');
+    await act(async () => root.unmount());
+
+    api.getSettings.mockResolvedValue({
+      sports: [entry({ ...running, mapOverlay: 'runout' })],
+    });
+    root = createRoot(element);
+    await render('page=map');
+    expect(overlay()).toBe('runout');
+  });
+
   it('shows the radius of a waypoint, and that of a watch app older than it', async () => {
     api.getSettings.mockResolvedValue({
       sports: [entry({ ...running, waypointRadius: 50 })],

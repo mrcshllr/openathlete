@@ -133,6 +133,22 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertFalse(store.settings(for: .hiking).turnsMap)
   }
 
+  func testMapOverlay() {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertEqual(store.settings(for: .skiTouring).overlay, .none)
+    store.update(.skiTouring) { $0.overlay = .slope }
+    // A server older than it answers without
+    var value = remote([["clock"]])
+    value.mapOverlay = nil
+    store.take(value, for: .skiTouring, sent: store.unsent[.skiTouring])
+    XCTAssertEqual(store.settings(for: .skiTouring).overlay, .slope)
+    // One only a newer watch app knows draws nothing, and is not lost
+    value.mapOverlay = "runout"
+    store.take(value, for: .skiTouring, sent: nil)
+    XCTAssertEqual(store.settings(for: .skiTouring).overlay, .none)
+    XCTAssertEqual(RemoteSportSettings(store.settings(for: .skiTouring)).mapOverlay, "runout")
+  }
+
   func testWaypointRadius() throws {
     let store = SettingsStore(defaults: defaults)
     // What the line alone gave before the setting
@@ -209,7 +225,7 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertEqual(
       Set(settings.keys),
       ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "waypointRadius",
-       "routeProfile", "climbAlerts", "showMap", "mapHeadingUp",
+       "routeProfile", "climbAlerts", "showMap", "mapHeadingUp", "mapOverlay",
        "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])

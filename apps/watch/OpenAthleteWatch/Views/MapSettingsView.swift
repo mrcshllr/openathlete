@@ -127,6 +127,9 @@ struct MapRegionView: View {
   @State private var camera = MapCamera()
   @State private var crown = 0.0
   @State private var crownStep = 0
+  @State private var choosesOverlay = false
+  /// To look around with; each sport has its own for the recording
+  @AppStorage("mapRegionOverlay") private var overlay = MapOverlay.none
 
   var body: some View {
     Group {
@@ -145,17 +148,31 @@ struct MapRegionView: View {
 
   private func map(from start: CGPoint) -> some View {
     let center = camera.movedCenter ?? start
-    return TileMapView(center: center, position: nil, track: [], zoom: camera.zoom)
+    return TileMapView(
+      center: center, position: nil, track: [], zoom: camera.zoom, overlay: overlay
+    )
       .contentShape(Rectangle())
       .highPriorityGesture(camera.drag(from: start))
       .overlay(alignment: .bottom) {
         VStack(spacing: 3) {
+          if overlay == .slope { SlopeLegend() }
           ScaleBar(center: center, zoom: camera.zoom)
-          MapSource()
+          MapSource(center: center)
         }
         .padding(.bottom, 12)
       }
       .overlay(alignment: .trailing) { ZoomLevels(camera: camera).padding(.trailing, 5) }
+      .overlay(alignment: .leading) {
+        OverlayButton(isActive: overlay != .none) { choosesOverlay = true }.padding(.leading, 4)
+      }
+      .overlay {
+        if choosesOverlay {
+          OverlayChoice(chosen: overlay) { chosen in
+            if let chosen { overlay = chosen }
+            choosesOverlay = false
+          }
+        }
+      }
       .ignoresSafeArea()
       .focusable()
       .digitalCrownRotation(

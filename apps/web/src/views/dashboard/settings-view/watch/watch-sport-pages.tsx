@@ -8,6 +8,7 @@ import {
   WATCH_DEFAULT_INTERVAL_FIELDS,
   WATCH_DEFAULT_MAP_FIELDS,
   WATCH_DEFAULT_WAYPOINT_RADIUS,
+  WATCH_MAP_OVERLAYS,
   WATCH_MAX_FIELDS,
   WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
@@ -39,6 +40,14 @@ export interface SportPageProps {
 const withCurrent = <T,>(choices: readonly T[], current: T): T[] =>
   choices.includes(current) ? [...choices] : [...choices, current];
 
+/** One only a newer watch app knows keeps its name */
+const overlayLabel = (overlay: string): string =>
+  overlay === 'none'
+    ? m.watch_map_overlay_none()
+    : overlay === 'slope'
+      ? m.watch_map_overlay_slope()
+      : overlay;
+
 export function PagesPage({ settings, update }: SportPageProps) {
   return (
     <div className="space-y-8">
@@ -64,9 +73,11 @@ export function MapPage({ settings, update }: SportPageProps) {
     <MapSection
       shown={settings.showMap}
       turns={settings.mapHeadingUp ?? false}
+      overlay={settings.mapOverlay ?? 'none'}
       fields={settings.mapFields ?? [...WATCH_DEFAULT_MAP_FIELDS]}
       onShow={(showMap) => update({ showMap })}
       onTurn={(mapHeadingUp) => update({ mapHeadingUp })}
+      onOverlay={(mapOverlay) => update({ mapOverlay })}
       onChange={(mapFields) => update({ mapFields })}
     />
   );
@@ -356,16 +367,20 @@ function PagesSection({
 function MapSection({
   shown,
   turns,
+  overlay,
   fields,
   onShow,
   onTurn,
+  onOverlay,
   onChange,
 }: {
   shown: boolean;
   turns: boolean;
+  overlay: string;
   fields: string[];
   onShow: (shown: boolean) => void;
   onTurn: (turns: boolean) => void;
+  onOverlay: (overlay: string) => void;
   onChange: (fields: string[]) => void;
 }) {
   const [slot, setSlot] = useState<number | null>(null);
@@ -387,6 +402,15 @@ function MapSection({
               description={m.watch_map_heading_description()}
               checked={turns}
               onChange={onTurn}
+            />
+            <ChoiceRow
+              id="watch-map-overlay"
+              title={m.watch_map_overlay()}
+              description={m.watch_map_overlay_description()}
+              value={overlay}
+              choices={withCurrent<string>(WATCH_MAP_OVERLAYS, overlay)}
+              label={overlayLabel}
+              onChange={onOverlay}
             />
             <div className="p-4">
               <WatchMapPreview fields={fields} onSelect={setSlot} />

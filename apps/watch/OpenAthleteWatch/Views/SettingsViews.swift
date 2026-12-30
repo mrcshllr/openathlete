@@ -103,6 +103,14 @@ struct SportSettingsView: View {
             isOn: Binding(
               get: { settings.turnsMap },
               set: { value in store.update(sport) { $0.mapHeadingUp = value } }))
+          Picker(
+            "Kartenebene",
+            selection: Binding(
+              get: { settings.overlay },
+              set: { value in store.update(sport) { $0.overlay = value } })
+          ) {
+            ForEach(MapOverlay.allCases) { Text($0.title).tag($0) }
+          }
           Toggle(
             "Karte über Mobilfunk laden",
             isOn: Binding(

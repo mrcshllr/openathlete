@@ -65,6 +65,8 @@ final class TileStore {
 
   /// The vector map in place of the pictures, where it covers the place
   private(set) var vector: VectorMap?
+  /// What lies over it
+  private(set) var overlay = MapOverlay.none
   /// How long its squares took
   private(set) var timing = VectorMap.Timing()
   /// Squares to draw, the one asked for last at the end
@@ -134,6 +136,24 @@ final class TileStore {
   /// Changes between the vector map and the pictures
   func show(_ vector: VectorMap?) {
     self.vector = vector
+    drawAnew()
+  }
+
+  func show(_ overlay: MapOverlay) {
+    guard overlay != self.overlay else { return }
+    self.overlay = overlay
+    if vector != nil { drawAnew() }
+  }
+
+  /// Whether the chosen overlay has nothing to show there: without it said,
+  /// steep ground would look harmless
+  func lacksOverlay(at world: CGPoint) -> Bool {
+    guard overlay != .none else { return false }
+    let key = TileKey(z: 14, x: Int(world.x * 16384), y: Int(world.y * 16384))
+    return !(vector?.hasHeights(key) ?? false)
+  }
+
+  private func drawAnew() {
     toDraw = []
     loading = []
     timing = .init()
@@ -257,11 +277,13 @@ final class TileStore {
         continue
       }
       isDrawing = true
-      vector.draw(key) { [weak self] image, time in
+      let overlay = overlay
+      vector.draw(key, overlay: overlay) { [weak self] image, time in
         guard let self else { return }
         self.isDrawing = false
         guard let now = self.vector else { return }
-        if now === vector {
+        // Changed meanwhile, the square was asked for again
+        if now === vector, overlay == self.overlay {
           self.timing.add(time)
           if let image {
             self.show(key, image, done: true, drawn: true)

@@ -126,6 +126,9 @@ final class WorkoutManager: NSObject {
   @ObservationIgnored private var lastAlarm: Date?
   @ObservationIgnored private var lastRoutePoint: CLLocation?
   @ObservationIgnored private var lastPosition: CLLocation?
+  /// How steep the ground was at the last position, and when
+  @ObservationIgnored private var slope: (value: TerrainSlope, at: Date)?
+  @ObservationIgnored private var isMeasuringSlope = false
 
   override init() {
     super.init()
@@ -223,6 +226,7 @@ final class WorkoutManager: NSObject {
     position = nil
     direction = MapHeading()
     lastPosition = nil
+    slope = nil
     summary = nil
     interval = nil
     currentInterval = nil
@@ -600,6 +604,7 @@ final class WorkoutManager: NSObject {
       position = WebMercator.world(location.coordinate)
     }
     guard location.horizontalAccuracy <= 30 else { return }
+    measureSlope(at: location)
     // Set only when it changes: each change draws the map
     var direction = _direction
     direction.update(course: location.course, speed: location.speed)
@@ -631,6 +636,27 @@ final class WorkoutManager: NSObject {
     routeBuilder?.insertRouteData([stored]) { _, _ in }
     file?.append(TrackPoint(stored))
     draw(location)
+  }
+
+  /// How steep the ground is there, when a page shows it. The map answers
+  /// beside the main thread; until then the next place waits.
+  private func measureSlope(at location: CLLocation) {
+    guard settings.showsTerrainSlope, let map = VectorMapStore.shared.map else {
+      slope = nil
+      return
+    }
+    guard !isMeasuringSlope else { return }
+    isMeasuringSlope = true
+    Task { @MainActor [weak self] in
+      let found = await map.slope(at: WebMercator.world(location.coordinate))
+      self?.slope = found.map { ($0, location.timestamp) }
+      self?.isMeasuringSlope = false
+    }
+  }
+
+  /// Nothing once the position is old: the ground has changed since
+  private var currentSlope: TerrainSlope? {
+    slope.flatMap { Date().timeIntervalSince($0.at) < 60 ? $0.value : nil }
   }
 
   private func draw(_ location: CLLocation) {
@@ -686,6 +712,7 @@ final class WorkoutManager: NSObject {
     }
     var current = metrics.snapshot
     current.route = follower?.status()
+    current.slope = currentSlope
     show(current, runner?.status(activeTime: activeTime, metrics: metrics))
     ticksUntilSave -= 1
     if ticksUntilSave <= 0 { save() }
@@ -721,6 +748,7 @@ final class WorkoutManager: NSObject {
     if !dimmed, isRecording, let metrics {
       var current = metrics.snapshot
       current.route = follower?.status()
+      current.slope = currentSlope
       snapshot = current
       interval = currentInterval
     }
@@ -766,6 +794,12 @@ final class WorkoutManager: NSObject {
   func turnMap(_ turns: Bool) {
     settings.mapHeadingUp = turns
     SettingsStore.shared.update(sport) { $0.mapHeadingUp = turns }
+  }
+
+  /// As `turnMap`
+  func chooseOverlay(_ overlay: MapOverlay) {
+    settings.overlay = overlay
+    SettingsStore.shared.update(sport) { $0.overlay = overlay }
   }
 
   /// The step's figures for 5 s over whatever page is shown
@@ -1357,6 +1391,9 @@ final class WorkoutManager: NSObject {
       let turns = ProcessInfo.processInfo.arguments.contains("-demoHeadingUp")
       direction.update(course: turns ? 130 : 19, speed: 2)
       settings.mapHeadingUp = turns
+      settings.overlay =
+        ProcessInfo.processInfo.arguments.contains("-demoSlope") ? .slope : .none
+      if settings.overlay == .slope { settings.mapValues = [.slopeHere, .slopeAround] }
       if ProcessInfo.processInfo.arguments.contains("-demoRoute") { startDemoRoute() }
       if ProcessInfo.processInfo.arguments.contains("-demoSensorsLost") {
         SensorManager.shared.sensors.first.map {

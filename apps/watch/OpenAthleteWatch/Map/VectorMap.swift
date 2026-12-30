@@ -72,14 +72,19 @@ final class VectorMap {
 
   func covers(_ key: TileKey) -> Bool { region(of: key) != nil }
 
+  /// Whether the steepness of the ground is known there
+  func hasHeights(_ key: TileKey) -> Bool { region(of: key)?.heights?.covers(key) ?? false }
+
   private func region(of key: TileKey) -> Region? { regions.first { $0.package.covers(key) } }
 
   /// The square's picture, on the main queue
-  func draw(_ key: TileKey, then done: @escaping (UIImage?, TimeInterval) -> Void) {
+  func draw(
+    _ key: TileKey, overlay: MapOverlay = .none, then done: @escaping (UIImage?, TimeInterval) -> Void
+  ) {
     queue.async { [self] in
       let start = ProcessInfo.processInfo.systemUptime
       // Each square leaves megabytes of pictures behind
-      let image = autoreleasepool { picture(of: key) }
+      let image = autoreleasepool { picture(of: key, overlay: overlay) }
       let time = ProcessInfo.processInfo.systemUptime - start
       DispatchQueue.main.async { done(image, time) }
     }
@@ -94,6 +99,16 @@ final class VectorMap {
     }
   }
 
+  /// How steep it is at a place, in the projection's units; nil without
+  /// heights there
+  func slope(at world: CGPoint) async -> TerrainSlope? {
+    await withCheckedContinuation { continuation in
+      queue.async { [self] in
+        continuation.resume(returning: autoreleasepool { measuredSlope(at: world) })
+      }
+    }
+  }
+
   // MARK: On the queue
 
   private func tile(_ key: TileKey) -> VectorTile {
@@ -103,7 +118,7 @@ final class VectorMap {
     return tile
   }
 
-  private func picture(of key: TileKey) -> UIImage? {
+  private func picture(of key: TileKey, overlay: MapOverlay) -> UIImage? {
     let side = TileMapView.tileSize
     guard let region = region(of: key) else { return nil }
     let source = MapPainter.source(of: key, maxZoom: region.package.maxZoom)
@@ -118,41 +133,108 @@ final class VectorMap {
     context.setLineJoin(.round)
     for stroke in painter.strokes(MapStyle.areas, tile) { stroke.draw(in: context) }
     shade(key, from: region.heights, side: side)
+    if overlay == .slope { colourSlope(key, from: region.heights, side: side) }
     for stroke in painter.strokes(MapStyle.lines, tile) { stroke.draw(in: context) }
     return UIGraphicsGetImageFromCurrentImageContext()
   }
 
   /// Darkens the slopes away from the light
   private func shade(_ key: TileKey, from heights: PMTiles?, side: CGFloat) {
-    guard let heights else { return }
-    let source = MapPainter.source(of: key, maxZoom: heights.maxZoom)
-    guard let grid = grid(source, from: heights) else { return }
-    let step = key.z - source.z
-    let count = grid.side >> step
-    guard count > 0 else { return }
-    let latitude = WebMercator.latitude(ofWorldY: (Double(key.y) + 0.5) / Double(1 << key.z))
-    let metres = WebMercator.metresPerPoint(
-      latitude: latitude, zoom: source.z, tileSize: CGFloat(grid.side))
+    guard let part = part(of: key, from: heights) else { return }
+    let count = part.count
     // One value more on each side: enlarged, the squares then meet without a
     // seam
     let shade = Hillshade.shade(
-      grid, column: (key.x - source.x << step) * count - 1,
-      row: (key.y - source.y << step) * count - 1, side: count + 2, metres: Float(metres))
+      part.grid, column: part.column - 1, row: part.row - 1, side: count + 2,
+      metres: Float(part.metres))
     var pixels = [UInt8](repeating: 0, count: shade.count * 4)
     // From close, the heights are too coarse for the shade: pale, it no longer
     // looks like smudges
     let strength = key.z < 16 ? 4 : key.z == 16 ? 3 : 2
     for index in shade.indices { pixels[index * 4 + 3] = UInt8(Int(shade[index]) * strength / 4) }
+    let value = side / CGFloat(count)
+    Self.image(pixels, side: count + 2)?.draw(
+      in: CGRect(x: -value, y: -value, width: side + 2 * value, height: side + 2 * value))
+  }
+
+  /// Colours the steep slopes by their class
+  private func colourSlope(_ key: TileKey, from heights: PMTiles?, side: CGFloat) {
+    guard let part = part(of: key, from: heights) else { return }
+    // As many pixels as the square's picture has
+    let pixels = Int(side) * 2
+    let colours = Slope.picture(
+      part.grid, column: part.column, row: part.row, side: part.count,
+      metres: Float(part.metres), pixels: pixels)
+    Self.image(colours, side: pixels)?.draw(in: CGRect(x: 0, y: 0, width: side, height: side))
+  }
+
+  /// Red, green, blue and alpha of each pixel, the colours multiplied by it
+  private static func image(_ pixels: [UInt8], side: Int) -> UIImage? {
     guard let provider = CGDataProvider(data: Data(pixels) as CFData),
       let image = CGImage(
-        width: count + 2, height: count + 2, bitsPerComponent: 8, bitsPerPixel: 32,
-        bytesPerRow: (count + 2) * 4, space: CGColorSpaceCreateDeviceRGB(),
+        width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32,
+        bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
         bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
         provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-    else { return }
-    let value = side / CGFloat(count)
-    UIImage(cgImage: image).draw(
-      in: CGRect(x: -value, y: -value, width: side + 2 * value, height: side + 2 * value))
+    else { return nil }
+    return UIImage(cgImage: image)
+  }
+
+  /// The heights under a square
+  private struct HeightPart {
+    let grid: HeightGrid
+    let column: Int
+    let row: Int
+    /// Values along the square
+    let count: Int
+    /// Between two of them
+    let metres: Double
+  }
+
+  private func part(of key: TileKey, from heights: PMTiles?) -> HeightPart? {
+    guard let heights else { return nil }
+    let source = MapPainter.source(of: key, maxZoom: heights.maxZoom)
+    guard let grid = grid(source, from: heights) else { return nil }
+    let step = key.z - source.z
+    let count = grid.side >> step
+    guard count > 0 else { return nil }
+    let latitude = WebMercator.latitude(ofWorldY: (Double(key.y) + 0.5) / Double(1 << key.z))
+    return HeightPart(
+      grid: grid, column: (key.x - source.x << step) * count,
+      row: (key.y - source.y << step) * count, count: count,
+      metres: WebMercator.metresPerPoint(
+        latitude: latitude, zoom: source.z, tileSize: CGFloat(grid.side)))
+  }
+
+  private func measuredSlope(at world: CGPoint) -> TerrainSlope? {
+    let place = TileKey(z: 14, x: Int(world.x * 16384), y: Int(world.y * 16384))
+    guard let heights = region(of: place)?.heights else { return nil }
+    let source = MapPainter.source(of: place, maxZoom: heights.maxZoom)
+    guard let middle = grid(source, from: heights) else { return nil }
+    let count = Double(1 << source.z)
+    let metres = WebMercator.metresPerPoint(
+      latitude: WebMercator.latitude(ofWorldY: world.y), zoom: source.z,
+      tileSize: CGFloat(middle.side))
+    let (x, y) = (world.x * count, world.y * count)
+    // The circle can reach into the squares beside
+    let reach = TerrainSlope.reach / metres / Double(middle.side)
+    var steepest: Double?
+    for column in Int(floor(x - reach))...Int(floor(x + reach)) {
+      for row in Int(floor(y - reach))...Int(floor(y + reach)) {
+        let key = TileKey(z: source.z, x: column, y: row)
+        guard let grid = key == source ? middle : grid(key, from: heights),
+          let found = Slope.steepest(
+            grid, x: (x - Double(column)) * Double(grid.side),
+            y: (y - Double(row)) * Double(grid.side), metres: metres)
+        else { continue }
+        steepest = max(steepest ?? 0, found)
+      }
+    }
+    let here = Slope.here(
+      middle, x: (x - Double(source.x)) * Double(middle.side),
+      y: (y - Double(source.y)) * Double(middle.side), metres: metres)
+    // Between two values it can be a little steeper than at either
+    return TerrainSlope(here: here, steepest: max(steepest ?? 0, here))
   }
 
   private func grid(_ key: TileKey, from heights: PMTiles) -> HeightGrid? {

@@ -170,6 +170,34 @@ final class MapPageTests: XCTestCase {
     keep("Gehrichtung 3 Norden oben")
   }
 
+  /// Pictures of the slope over the map, its choice and its fields
+  func testShowsTheSlope() throws {
+    let map = try XCTUnwrap(
+      Bundle(for: Self.self).path(forResource: "zugspitze-map", ofType: "pmtiles"))
+    app.launchArguments = ["-demoRecording", "-demoSlope", "-demoVectorMap", map]
+    app.launch()
+    XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+    turn("to the map", by: 1) { self.page(200).exists }
+    sleep(4)
+    keep("Hangneigung 1 Kartenseite")
+    self.map.tap()
+    let layers = app.buttons["Kartenebenen"]
+    XCTAssertTrue(layers.waitForExistence(timeout: 5))
+    for _ in 0..<3 {
+      XCUIDevice.shared.rotateDigitalCrown(delta: -0.3)
+      sleep(1)
+    }
+    sleep(3)
+    keep("Hangneigung 2 Große Karte")
+    layers.tap()
+    XCTAssertTrue(app.buttons["Keine"].waitForExistence(timeout: 5))
+    keep("Hangneigung 3 Ebenen")
+    app.buttons["Keine"].tap()
+    XCTAssertTrue(layers.waitForExistence(timeout: 5))
+    sleep(3)
+    keep("Hangneigung 4 Ohne")
+  }
+
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }
 
   private func dragMap(_ recenter: XCUIElement) {

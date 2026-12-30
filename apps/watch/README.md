@@ -239,6 +239,14 @@ läuft im Hintergrund weiter, auch bei geschlossener App. Name und Zeichen ände
 neues Laden; nach einem neuen Zuschnitt bleibt die alte Karte, bis die neue da ist. Was du in der App
 löschst, verschwindet auch von der Uhr.
 
+Über der Vektorkarte kann die **Hangneigung** liegen: gelb ab 30°, orange ab 35°, rot ab 40°, violett ab
+45°, grau ab 50°, wie auf der Karte von swisstopo. Du wählst sie je Sportart mit dem Ebenen-Knopf auf der
+großen Karte, unter „Anzeige“ → „Kartenebene“ oder in der App unter „Kartenseite“. Die Uhr rechnet sie
+aus den Höhen, die mit dem Gebiet schon geladen sind, auch ohne Netz. Fehlen dort Höhen, steht „hier
+keine Daten“ auf der Karte. Die Felder „Hang hier“ und „Hang Umkreis 50 m“ zeigen die Neigung an deinem
+Standort und die steilste Stelle ringsum. Die Höhen liegen etwa 13 m auseinander: Kleine Stufen und
+Felsbänder fehlen. Die Ebene ersetzt weder den Lawinenlagebericht noch den Blick ins Gelände.
+
 Unter „Karten“ auf der Startseite der Uhr stehen die Gebiete mit ihrem Stand, Antippen zeigt eines
 auch ohne Aufzeichnung. Dort (und in der App) wählst du zwischen Vektorkarte und Bildkarte; die
 letzte Änderung gilt. Außerhalb deiner Gebiete erscheint die Bildkarte. Dieselbe Seite zeigt, wie
@@ -248,6 +256,7 @@ lange die Uhr für eine Kachel braucht.
   Zoom 14, dazu Höhendaten bis Zoom 12). Die Ebenen stehen in `VectorTile.Layer`.
 - `Map/MapStyle.swift`: Farben, Breiten und ab welchem Zoom etwas erscheint.
 - `Map/MapLabels.swift`: welche Namen und Zeichen Platz bekommen.
+- `Map/Slope.swift`: Neigung aus den Höhen, ihre Klassen und Farben.
 - `Map/VectorMap.swift`: zeichnet Kacheln und Beschriftung aller Gebiete, neben dem Hauptthread.
 - `Map/VectorMapStore.swift`: gleicht Gebiete und Kartenart mit dem Server ab (`map-area`) und meldet
   ihm, was auf der Uhr ist. `Map/MapDownloads.swift` lädt die Dateien im Hintergrund.

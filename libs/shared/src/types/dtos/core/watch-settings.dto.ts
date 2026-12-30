@@ -124,6 +124,8 @@ export const WATCH_FIELDS = {
   climbAscent: ['route', 'altitude'],
   climbGrade: ['route', 'altitude'],
   climbTime: ['route', 'time'],
+  slopeHere: ['altitude'],
+  slopeAround: ['altitude'],
 } as const satisfies Record<string, readonly WatchFieldCategory[]>;
 
 export type WatchField = keyof typeof WATCH_FIELDS;
@@ -170,6 +172,10 @@ export const WATCH_WAYPOINT_RADII = [10, 25, 50, 100] as const;
 /** What the route's line alone gives, and what a watch app without the setting does */
 export const WATCH_DEFAULT_WAYPOINT_RADIUS = 10;
 
+/** What can lie over the watch's vector map */
+export const WATCH_MAP_OVERLAYS = ['none', 'slope'] as const;
+export type WatchMapOverlay = (typeof WATCH_MAP_OVERLAYS)[number];
+
 /** Any name passes: a watch newer than the server may know fields it does not */
 const watchFieldNameSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 
@@ -209,6 +215,11 @@ export const watchSportSettingsSchema = z.object({
    * app older than it.
    */
   mapHeadingUp: z.boolean().optional(),
+  /**
+   * What lies over the vector map (WATCH_MAP_OVERLAYS), any name as with the
+   * fields. Left out by a watch app older than it.
+   */
+  mapOverlay: watchFieldNameSchema.optional(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
     .array(watchFieldNameSchema)
@@ -348,6 +359,7 @@ export function defaultWatchSportSettings(
     climbAlerts: true,
     showMap: true,
     mapHeadingUp: false,
+    mapOverlay: 'none',
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],
     intervalAlerts: true,

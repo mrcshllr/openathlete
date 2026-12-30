@@ -104,6 +104,20 @@ struct SportSettings: Codable, Hashable {
   var mapHeadingUp: Bool?
   var turnsMap: Bool { mapHeadingUp ?? false }
 
+  /// What lies over the vector map, by its name: one only a newer version
+  /// knows must not make every setting unreadable
+  var mapOverlay: String?
+  var overlay: MapOverlay {
+    get { mapOverlay.flatMap(MapOverlay.init) ?? .none }
+    set { mapOverlay = newValue.rawValue }
+  }
+
+  /// Whether the recording shows how steep the ground is
+  var showsTerrainSlope: Bool {
+    let shown = pages.flatMap(\.fields) + (showMap ? mapValues : []) + intervalValues
+    return shown.contains { $0 == .slopeHere || $0 == .slopeAround }
+  }
+
   /// Both only on this watch, the server does not keep them:
   /// The position with less effort, for the long days. Less exact.
   var enduranceGps: Bool?
