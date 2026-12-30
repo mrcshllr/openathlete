@@ -128,14 +128,16 @@ struct TileMapView: View {
           }
           guard let position else { return }
           let point = projection.place(position)
-          let radius: CGFloat = course == nil ? 7 : 10
-          let here = CGRect(
-            x: point.x - radius, y: point.y - radius, width: 2 * radius, height: 2 * radius)
-          context.fill(Path(ellipseIn: here.insetBy(dx: -2.5, dy: -2.5)), with: .color(.white))
-          context.fill(Path(ellipseIn: here), with: .color(.blue))
-          if let course {
-            context.fill(Self.arrow(at: point, towards: course - heading), with: .color(.white))
-          }
+          let here = CGRect(x: point.x - 10, y: point.y - 10, width: 20, height: 20)
+          // On the dimmed display the circle would be black on black
+          context.fill(
+            Path(ellipseIn: here.insetBy(dx: -1, dy: -1)),
+            with: .color(.white.opacity(isDimmed ? 0.8 : 0.4)))
+          context.fill(Path(ellipseIn: here), with: .color(.black))
+          let sign =
+            course.map { Self.arrow(at: point, towards: $0 - heading) }
+            ?? Path(ellipseIn: here.insetBy(dx: 6, dy: 6))
+          context.fill(sign, with: .color(.white))
         }
       }
       .frame(width: size.width, height: size.height)
@@ -147,7 +149,7 @@ struct TileMapView: View {
   private static func arrow(at point: CGPoint, towards degrees: Double) -> Path {
     var path = Path()
     path.addLines([
-      CGPoint(x: 0, y: -7), CGPoint(x: 5, y: 5), CGPoint(x: 0, y: 2.5), CGPoint(x: -5, y: 5),
+      CGPoint(x: 0, y: -7), CGPoint(x: 4.8, y: 5.5), CGPoint(x: 0, y: 3), CGPoint(x: -4.8, y: 5.5),
     ])
     path.closeSubpath()
     return path.applying(

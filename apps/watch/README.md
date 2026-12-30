@@ -172,10 +172,10 @@ Karte“ oder in der App); vorgegeben sind Distanz und Aufstieg. Die Karte bleib
 groß, mehr Werte werden kleiner. Links neben der Uhrzeit läuft die Trainingszeit.
 
 Norden ist oben, oder die Karte dreht sich mit dir („Anzeige“ → „Karte in Gehrichtung“, in der App
-unter „Kartenseite“, oder während der Aufzeichnung auf der großen Karte der Kompass links). Der Pfeil
-im blauen Kreis zeigt immer, wohin du gehst. Die Richtung kommt vom GPS: Im Stehen bleibt die
-letzte. Namen der Vektorkarte bleiben beim Drehen aufrecht, die der Bildkarte sind Teil des Bildes
-und drehen sich mit.
+unter „Kartenseite“, oder während der Aufzeichnung auf der großen Karte der Kompass links). Dein
+Standort ist ein schwarzer Kreis mit einem weißen Pfeil, der immer zeigt, wohin du gehst. Die
+Richtung kommt vom GPS: Im Stehen bleibt die letzte. Namen der Vektorkarte bleiben beim Drehen
+aufrecht, die der Bildkarte sind Teil des Bildes und drehen sich mit.
 
 Die Digital Crown zoomt zwischen fünf Stufen (etwa 200 m bis 3,4 km Bildbreite); dabei
 erscheinen kurz Maßstab und Zoomstufe. Mit dem Finger verschiebst du die Karte in alle
