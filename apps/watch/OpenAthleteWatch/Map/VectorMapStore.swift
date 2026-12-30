@@ -44,7 +44,9 @@ final class VectorMapStore {
     #if DEBUG
       // The UI tests' region
       if let path = defaults.string(forKey: "demoVectorMap") {
-        map = try? VectorMap(map: URL(fileURLWithPath: path), heights: nil)
+        map = try? VectorMap(
+          map: URL(fileURLWithPath: path),
+          heights: URL(fileURLWithPath: path.replacingOccurrences(of: "-map", with: "-height")))
         isChosen = true
         return
       }

@@ -28,6 +28,8 @@ enum MapStyle {
     var layer: VectorTile.Layer
     /// The zoom of the display from which it is drawn
     var from: Int
+    /// and until which
+    var until = 99
     var pen: Pen
     /// Lines keep their width on paper, contours at every zoom
     var grows = true
@@ -62,11 +64,16 @@ enum MapStyle {
   /// What lies on the ground, over the hill shading
   static let lines: [Rule] =
     [
-      Rule(layer: .contour, from: 14, pen: .line(Color(0xA9713A, 0.55), width: 0.6), grows: false) {
-        ($0.elevation ?? 0) % 100 != 0
+      // Every 20 m; paler from afar, where a steep face would turn brown
+      Rule(
+        layer: .contour, from: 14, until: 14, pen: .line(Color(0xA9713A, 0.4), width: 0.4),
+        grows: false
+      ) { !isFull($0) },
+      Rule(layer: .contour, from: 15, pen: .line(Color(0xA9713A, 0.55), width: 0.6), grows: false) {
+        !isFull($0)
       },
-      Rule(layer: .contour, from: 12, pen: .line(Color(0x9A6230, 0.8), width: 1), grows: false) {
-        ($0.elevation ?? 1) % 100 == 0
+      Rule(layer: .contour, from: 12, pen: .line(Color(0x9A6230, 0.75), width: 0.9), grows: false) {
+        isFull($0)
       },
       Rule(layer: .waterway, from: 14, pen: .line(Color(0x4A9BD1), width: 1.1)) {
         $0.kind != "river"
@@ -99,11 +106,19 @@ enum MapStyle {
       way(["path"], from: 13, 0x8C1010, 1.9, dash: [1.4, 2.6]) { $0.sac > 3 },
       way(["via_ferrata"], from: 13, 0x1D1D1D, 2.6, dash: [1.4, 3.4]),
       way(["via_ferrata"], from: 13, 0xC8201A, 1),
+      Rule(layer: .way, from: 14, pen: .line(Color(0x4A4A4A, 0.5), width: 1.2, dash: [3, 3])) {
+        $0.kind == "rail" && $0.isTunnel
+      },
       way(["rail"], from: 0, 0x4A4A4A, 2.2),
       way(["rail"], from: 14, 0xFFFFFF, 1, dash: [5, 5]),
       way(["lift"], from: 13, 0x333333, 1.2),
       way(["lift"], from: 13, 0x333333, 4, dash: [1.2, 12]),
     ]
+
+  /// The stronger lines at each full 100 m
+  private static func isFull(_ contour: VectorTile.Feature) -> Bool {
+    contour.elevation.map { $0 % 100 == 0 } ?? false
+  }
 
   private static func way(
     _ kinds: Set<String>, from: Int, _ color: UInt32, _ width: Double, alpha: Double = 1,
@@ -112,7 +127,7 @@ enum MapStyle {
     Rule(
       layer: .way, from: from,
       pen: .line(Color(color, alpha), width: width, dash: dash)
-    ) { kinds.contains($0.kind) && !($0.isTunnel && $0.kind != "rail") && also($0) }
+    ) { kinds.contains($0.kind) && !$0.isTunnel && also($0) }
   }
 
   /// The colours of the signs on the trees
@@ -171,7 +186,7 @@ struct MapPainter {
     let corner = SIMD2(Float(key.x - source.x << step), Float(key.y - source.y << step))
     let factor = MapStyle.widthFactor(key.z)
     return rules.compactMap { rule in
-      guard key.z >= rule.from else { return nil }
+      guard key.z >= rule.from, key.z <= rule.until else { return nil }
       var stroke = MapStroke(pen: rule.pen)
       // The part of the data's tile that shows, with half a broad line
       var margin: Float = 0.001

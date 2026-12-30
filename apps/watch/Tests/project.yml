@@ -29,14 +29,14 @@ targets:
   UnitTests:
     type: bundle.unit-test
     platform: watchOS
-    sources: [Unit]
+    sources: [Unit, Fixtures]
     settings:
       GENERATE_INFOPLIST_FILE: "YES"
     dependencies: [{ target: OpenAthleteWatch }]
   UITests:
     type: bundle.ui-testing
     platform: watchOS
-    sources: [UI]
+    sources: [UI, Fixtures]
     settings:
       GENERATE_INFOPLIST_FILE: "YES"
     dependencies: [{ target: OpenAthleteWatch }]

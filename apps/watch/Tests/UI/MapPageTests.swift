@@ -91,6 +91,34 @@ final class MapPageTests: XCTestCase {
     }
   }
 
+  /// Pictures of the vector map at each zoom, and moved by a finger
+  func testDrawsTheVectorMap() throws {
+    let map = try XCTUnwrap(
+      Bundle(for: Self.self).path(forResource: "zugspitze-map", ofType: "pmtiles"))
+    app.launchArguments = ["-demoRecording", "-demoRoute", "-demoVectorMap", map]
+    app.launch()
+    XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+    turn("to the map", by: 1) { self.page(200).exists }
+    sleep(4)
+    XCTAssertEqual(self.map.value as? String, "Zoomstufe 6 von 7", "Not the vector map")
+    keep("Vektor 17")
+    for level in [5, 4, 3, 2] {
+      turn("to level \(level)", by: -0.5) {
+        self.map.value as? String == "Zoomstufe \(level) von 7"
+      }
+      sleep(3)
+      keep("Vektor \(level + 11)")
+    }
+    turn("closer", by: 0.5) { self.map.value as? String == "Zoomstufe 4 von 7" }
+    dragMap(app.buttons["Zu meiner Position"])
+    sleep(2)
+    keep("Vektor verschoben")
+    self.map.tap()
+    XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
+    sleep(3)
+    keep("Vektor groß")
+  }
+
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }
 
   private func dragMap(_ recenter: XCUIElement) {
