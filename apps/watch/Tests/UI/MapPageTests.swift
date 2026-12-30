@@ -102,12 +102,17 @@ final class MapPageTests: XCTestCase {
     sleep(4)
     XCTAssertEqual(self.map.value as? String, "Zoomstufe 6 von 7", "Not the vector map")
     keep("Vektor 17")
-    // How many levels a turn of the simulator's crown takes is not certain
-    var levels: Set<String> = []
+    // A short turn of the simulator's crown springs back, a long one passes
+    // several levels at once: as far as the first that zooms
+    var levels: Set<String> = ["Zoomstufe 6 von 7"]
+    var delta: CGFloat = -0.12
     for _ in 0..<12 {
-      XCUIDevice.shared.rotateDigitalCrown(delta: -0.08)
+      XCUIDevice.shared.rotateDigitalCrown(delta: delta)
       sleep(2)
-      guard let level = self.map.value as? String, levels.insert(level).inserted else { continue }
+      guard let level = self.map.value as? String, levels.insert(level).inserted else {
+        delta = max(-0.5, delta * 1.3)
+        continue
+      }
       keep("Vektor \(level)")
       if level.hasPrefix("Zoomstufe 1 ") { break }
     }
