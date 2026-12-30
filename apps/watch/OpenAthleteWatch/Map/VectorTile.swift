@@ -107,7 +107,7 @@ struct VectorTile {
 
   subscript(_ layer: Layer) -> [Feature] { layers[layer] ?? [] }
 
-  init() {}
+  init(_ layers: [Layer: [Feature]] = [:]) { self.layers = layers }
 
   /// nil when the data is broken
   init?(_ data: Data) {

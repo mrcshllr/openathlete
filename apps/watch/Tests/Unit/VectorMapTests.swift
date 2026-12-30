@@ -206,6 +206,24 @@ final class VectorMapTests: XCTestCase {
     XCTAssertEqual(MapPlace(kind: "lift"), .other)
   }
 
+  /// Water is looked for from further away than a restaurant
+  func testMarksWaterFromAfar() {
+    func signs(_ zoom: Int) -> [MapLabel] {
+      let places = [("water", 2), ("spring", 4), ("food", 4)].map { kind, rank in
+        VectorTile.Feature(
+          shape: .point, kind: kind, name: "Dorfbrunnen", rank: rank, points: [SIMD2(0.5, 0.5)])
+      }
+      return LabelPlacer.candidates(in: VectorTile([.poi: places]), of: summit, zoom: zoom).map(\.label)
+    }
+    XCTAssertEqual(signs(12), [])
+    XCTAssertEqual(signs(13), [MapLabel(look: .poi(kind: "water"), text: "")])
+    XCTAssertEqual(
+      signs(14), ["water", "spring"].map { MapLabel(look: .poi(kind: $0), text: "") })
+    XCTAssertEqual(
+      signs(16),
+      ["water", "spring", "food"].map { MapLabel(look: .poi(kind: $0), text: "Dorfbrunnen") })
+  }
+
   /// The heights are read from the picture's bytes, whose order is Apple's to
   /// choose
   func testReadsTheHeights() throws {
