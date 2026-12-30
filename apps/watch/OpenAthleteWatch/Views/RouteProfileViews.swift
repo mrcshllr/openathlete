@@ -245,11 +245,12 @@ struct RouteClimbPicture: View {
       // Stretches of one steepness as one area: no seams between them
       let places = chart.places
       var start = places[0]
-      var steepness = Self.steepness(heights, places[0], places[1])
+      let bounds = climb.start...climb.end
+      var steepness = Self.steepness(heights, places[0], places[1], bounds)
       for index in 1..<places.count {
         let next =
           index + 1 < places.count
-          ? Self.steepness(heights, places[index], places[index + 1]) : nil
+          ? Self.steepness(heights, places[index], places[index + 1], bounds) : nil
         if next != steepness {
           context.fill(
             chart.ground(from: start, to: places[index]), with: .color(steepColors[steepness]))
@@ -268,8 +269,10 @@ struct RouteClimbPicture: View {
     .accessibilityLabel("Höhenprofil des Anstiegs")
   }
 
-  private static func steepness(_ heights: RouteHeights, _ from: Double, _ to: Double) -> Int {
-    RouteHeights.steepness(heights.grade(at: (from + to) / 2))
+  private static func steepness(
+    _ heights: RouteHeights, _ from: Double, _ to: Double, _ bounds: ClosedRange<Double>
+  ) -> Int {
+    RouteHeights.steepness(heights.grade(at: (from + to) / 2, within: bounds))
   }
 }
 

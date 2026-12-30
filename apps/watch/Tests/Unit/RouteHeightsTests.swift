@@ -61,6 +61,12 @@ final class RouteHeightsTests: XCTestCase {
     // At the ends over what there is of the route
     XCTAssertEqual(route.grade(at: 0), 20, accuracy: 0.01)
 
+    // The last metres of a climb are as steep as the climb, whatever follows
+    let peak = heights(2000) { 500 + (1000 - abs($0 - 1000)) * 0.2 }
+    XCTAssertEqual(peak.grade(at: 990), 4, accuracy: 0.01)
+    XCTAssertEqual(peak.grade(at: 990, within: 0...1000), 20, accuracy: 0.01)
+    XCTAssertEqual(peak.grade(at: 1010, within: 1000...2000), -20, accuracy: 0.01)
+
     let line = route.line(from: 200, to: 600, points: 5)
     XCTAssertEqual(line.map(\.distance), [200, 300, 400, 500, 600])
     XCTAssertEqual(line.map(\.altitude), [540, 560, 580, 600, 620])
