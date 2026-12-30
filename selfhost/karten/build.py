@@ -9,6 +9,7 @@ already is skipped.
 """
 
 import argparse
+import concurrent.futures
 import datetime
 import hashlib
 import io
@@ -20,7 +21,9 @@ import urllib.request
 
 import numpy as np
 from PIL import Image
-from pmtiles.reader import MmapSource, Reader
+from pmtiles.reader import MmapSource, Reader, all_tiles
+from pmtiles.tile import TileType, zxy_to_tileid
+from pmtiles.writer import Writer
 
 HERE = pathlib.Path(__file__).resolve().parent
 MAPTERHORN = "https://download.mapterhorn.com"
@@ -72,6 +75,23 @@ def tile_of(lon, lat):
     n = 2**ZOOM
     y = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2
     return int((lon + 180) / 360 * n), int(y * n)
+
+
+def as_png(tile):
+    result = io.BytesIO()
+    Image.open(io.BytesIO(tile)).convert("RGB").save(result, "PNG", optimize=True)
+    return result.getvalue()
+
+
+def png_heights(webp, result):
+    """The same heights as PNG: watchOS does not read WebP everywhere"""
+    with open(webp, "rb") as file, open(result, "wb") as out, concurrent.futures.ProcessPoolExecutor() as pool:
+        source = MmapSource(file)
+        reader, writer = Reader(source), Writer(out)
+        places, tiles = zip(*all_tiles(source))
+        for place, tile in zip(places, pool.map(as_png, tiles, chunksize=8)):
+            writer.write_tile(zxy_to_tileid(*place), tile)
+        writer.finalize({**reader.header(), "tile_type": TileType.PNG}, reader.metadata())
 
 
 def contours(height, bbox, work):
@@ -162,8 +182,9 @@ def main():
 
     height = out / f"{options.area}-height.pmtiles"
     if not height.exists():
-        part = work / "part.pmtiles"
-        run("pmtiles", "extract", f"{MAPTERHORN}/planet.pmtiles", part, f"--bbox={box}", f"--maxzoom={ZOOM}")
+        webp, part = work / "webp.pmtiles", work / "part.pmtiles"
+        run("pmtiles", "extract", f"{MAPTERHORN}/planet.pmtiles", webp, f"--bbox={box}", f"--maxzoom={ZOOM}")
+        png_heights(webp, part)
         part.rename(height)
     osm = cut_osm(area["osm"], options.osm, bbox, work)
     lines = contours(height, bbox, work)

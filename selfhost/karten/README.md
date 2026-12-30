@@ -9,7 +9,7 @@ hier und von Hand), nicht das NAS. Das Ergebnis liegt als Dateien im Release
 | Datei | Inhalt |
 | --- | --- |
 | `<gebiet>-map.pmtiles` | Vektorkacheln (MVT, gzip), Zoom 8 bis 14; die Uhr vergrößert Zoom 14 |
-| `<gebiet>-height.pmtiles` | Höhen (Terrarium, WebP, 512 px) bis Zoom 12, rund 13 m je Pixel, für Hangneigung und Schummerung |
+| `<gebiet>-height.pmtiles` | Höhen (Terrarium, PNG, 512 px) bis Zoom 12, rund 13 m je Pixel, für Hangneigung und Schummerung; Mapterhorn liefert WebP, das nicht jedes watchOS liest |
 | `alpen.json` | alle Pakete mit Ausschnitt, Größe und Prüfsumme, Stand der Daten, Quellen |
 
 `gebiete.json` legt die Gebiete fest: Ausschnitt (West, Süd, Ost, Nord), Dateien
