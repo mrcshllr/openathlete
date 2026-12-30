@@ -79,12 +79,13 @@ final class VectorMap {
 
   /// The square's picture, on the main queue
   func draw(
-    _ key: TileKey, overlay: MapOverlay = .none, then done: @escaping (UIImage?, TimeInterval) -> Void
+    _ key: TileKey, overlay: MapOverlay = .none, avalanche: AvalancheLayer? = nil,
+    then done: @escaping (UIImage?, TimeInterval) -> Void
   ) {
     queue.async { [self] in
       let start = ProcessInfo.processInfo.systemUptime
       // Each square leaves megabytes of pictures behind
-      let image = autoreleasepool { picture(of: key, overlay: overlay) }
+      let image = autoreleasepool { picture(of: key, overlay: overlay, avalanche: avalanche) }
       let time = ProcessInfo.processInfo.systemUptime - start
       DispatchQueue.main.async { done(image, time) }
     }
@@ -118,7 +119,9 @@ final class VectorMap {
     return tile
   }
 
-  private func picture(of key: TileKey, overlay: MapOverlay) -> UIImage? {
+  private func picture(
+    of key: TileKey, overlay: MapOverlay, avalanche: AvalancheLayer?
+  ) -> UIImage? {
     let side = TileMapView.tileSize
     guard let region = region(of: key) else { return nil }
     let source = MapPainter.source(of: key, maxZoom: region.package.maxZoom)
@@ -133,7 +136,12 @@ final class VectorMap {
     context.setLineJoin(.round)
     for stroke in painter.strokes(MapStyle.areas, tile) { stroke.draw(in: context) }
     shade(key, from: region.heights, side: side)
-    if overlay == .slope { colourSlope(key, from: region.heights, side: side) }
+    switch overlay {
+    case .none: break
+    case .slope: colourSlope(key, from: region.heights, side: side)
+    case .avalanche:
+      if let avalanche { hatch(avalanche, key, from: region.heights, side: side) }
+    }
     for stroke in painter.strokes(MapStyle.lines, tile) { stroke.draw(in: context) }
     return UIGraphicsGetImageFromCurrentImageContext()
   }
@@ -166,6 +174,20 @@ final class VectorMap {
       part.grid, column: part.column, row: part.row, side: part.count,
       metres: Float(part.metres), pixels: pixels)
     Self.image(colours, side: pixels)?.draw(in: CGRect(x: 0, y: 0, width: side, height: side))
+  }
+
+  /// Hatches the slopes the avalanche bulletins warn of
+  private func hatch(
+    _ layer: AvalancheLayer, _ key: TileKey, from heights: PMTiles?, side: CGFloat
+  ) {
+    guard let part = part(of: key, from: heights) else { return }
+    let pixels = Int(side) * 2
+    let count = Double(1 << key.z)
+    let picture = layer.picture(
+      part.grid, column: part.column, row: part.row, side: part.count,
+      metres: Float(part.metres), pixels: pixels,
+      corner: SIMD2(Double(key.x) / count, Double(key.y) / count), extent: 1 / count)
+    Self.image(picture, side: pixels)?.draw(in: CGRect(x: 0, y: 0, width: side, height: side))
   }
 
   /// Red, green, blue and alpha of each pixel, the colours multiplied by it

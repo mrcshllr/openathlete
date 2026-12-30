@@ -3,7 +3,7 @@ import Foundation
 /// What lies over the vector map. The raw value is stored in the settings:
 /// never rename a case.
 enum MapOverlay: String, CaseIterable, Codable, Identifiable {
-  case none, slope
+  case none, slope, avalanche
 
   var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum MapOverlay: String, CaseIterable, Codable, Identifiable {
     switch self {
     case .none: return "Keine"
     case .slope: return "Hangneigung"
+    case .avalanche: return "Lawinenhänge"
     }
   }
 }
@@ -73,15 +74,8 @@ enum Slope {
   static func picture(
     _ grid: HeightGrid, column: Int, row: Int, side: Int, metres: Float, pixels: Int
   ) -> [UInt8] {
-    // One value more on each side: squares side by side meet without a seam
-    let wide = side + 2
-    var gradients = [Gradient](repeating: .zero, count: wide * wide)
-    for y in 0..<wide {
-      for x in 0..<wide {
-        gradients[y * wide + x] = gradient(
-          grid, column: column + x - 1, row: row + y - 1, metres: metres)
-      }
-    }
+    let ground = Ground(
+      grid, column: column, row: row, side: side, metres: metres, pixels: pixels)
     let steps = classes.map { entry -> (limit: Float, color: (UInt8, UInt8, UInt8, UInt8)) in
       let steepness = Float(tan(Double(entry.from) * .pi / 180))
       func byte(_ value: Double) -> UInt8 { UInt8((value * opacity * 255).rounded()) }
@@ -91,20 +85,9 @@ enum Slope {
       )
     }
     var picture = [UInt8](repeating: 0, count: pixels * pixels * 4)
-    // Where each pixel lies between the values
-    let places = (0..<pixels).map { pixel -> (index: Int, share: Float) in
-      let place = (Float(pixel) + 0.5) * Float(side) / Float(pixels) + 0.5
-      let index = min(wide - 2, Int(place))
-      return (index, place - Float(index))
-    }
     for y in 0..<pixels {
-      let (top, down) = places[y]
       for x in 0..<pixels {
-        let (left, right) = places[x]
-        let index = top * wide + left
-        let upper = gradients[index] * (1 - right) + gradients[index + 1] * right
-        let lower = gradients[index + wide] * (1 - right) + gradients[index + wide + 1] * right
-        let here = upper * (1 - down) + lower * down
+        let here = ground.gradient(x, y)
         let steepness = here.x * here.x + here.y * here.y
         guard steepness >= steps[0].limit, let step = steps.last(where: { steepness >= $0.limit })
         else { continue }
@@ -149,5 +132,57 @@ enum Slope {
     let upper = value(0, 0) * (1 - right) + value(1, 0) * right
     let lower = value(0, 1) * (1 - right) + value(1, 1) * right
     return degrees(upper * (1 - down) + lower * down)
+  }
+}
+
+/// A square part of the heights, read between their values for each pixel of a
+/// picture
+struct Ground {
+  private let wide: Int
+  private let gradients: [Slope.Gradient]
+  private let heights: [Float]
+  /// Where each pixel lies between the values
+  private let places: [(index: Int, share: Float)]
+
+  init(_ grid: HeightGrid, column: Int, row: Int, side: Int, metres: Float, pixels: Int) {
+    // One value more on each side: squares side by side meet without a seam
+    let wide = side + 2
+    var gradients = [Slope.Gradient](repeating: .zero, count: wide * wide)
+    var heights = [Float](repeating: 0, count: wide * wide)
+    let last = grid.side - 1
+    for y in 0..<wide {
+      for x in 0..<wide {
+        let (gridX, gridY) = (column + x - 1, row + y - 1)
+        gradients[y * wide + x] = Slope.gradient(grid, column: gridX, row: gridY, metres: metres)
+        heights[y * wide + x] =
+          grid.heights[min(last, max(0, gridY)) * grid.side + min(last, max(0, gridX))]
+      }
+    }
+    self.wide = wide
+    self.gradients = gradients
+    self.heights = heights
+    places = (0..<pixels).map { pixel in
+      let place = (Float(pixel) + 0.5) * Float(side) / Float(pixels) + 0.5
+      let index = min(wide - 2, Int(place))
+      return (index, place - Float(index))
+    }
+  }
+
+  @inline(__always)
+  func gradient(_ x: Int, _ y: Int) -> Slope.Gradient {
+    let ((left, right), (top, down)) = (places[x], places[y])
+    let index = top * wide + left
+    let upper = gradients[index] * (1 - right) + gradients[index + 1] * right
+    let lower = gradients[index + wide] * (1 - right) + gradients[index + wide + 1] * right
+    return upper * (1 - down) + lower * down
+  }
+
+  @inline(__always)
+  func height(_ x: Int, _ y: Int) -> Float {
+    let ((left, right), (top, down)) = (places[x], places[y])
+    let index = top * wide + left
+    let upper = heights[index] * (1 - right) + heights[index + 1] * right
+    let lower = heights[index + wide] * (1 - right) + heights[index + wide + 1] * right
+    return upper * (1 - down) + lower * down
   }
 }

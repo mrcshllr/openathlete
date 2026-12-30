@@ -1391,8 +1391,10 @@ final class WorkoutManager: NSObject {
       let turns = ProcessInfo.processInfo.arguments.contains("-demoHeadingUp")
       direction.update(course: turns ? 130 : 19, speed: 2)
       settings.mapHeadingUp = turns
+      let arguments = ProcessInfo.processInfo.arguments
       settings.overlay =
-        ProcessInfo.processInfo.arguments.contains("-demoSlope") ? .slope : .none
+        arguments.contains("-demoSlope")
+        ? .slope : arguments.contains("-demoAvalancheMap") ? .avalanche : .none
       if settings.overlay == .slope { settings.mapValues = [.slopeHere, .slopeAround] }
       if ProcessInfo.processInfo.arguments.contains("-demoRoute") { startDemoRoute() }
       if ProcessInfo.processInfo.arguments.contains("-demoSensorsLost") {

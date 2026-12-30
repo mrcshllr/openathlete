@@ -173,7 +173,7 @@ export const WATCH_WAYPOINT_RADII = [10, 25, 50, 100] as const;
 export const WATCH_DEFAULT_WAYPOINT_RADIUS = 10;
 
 /** What can lie over the watch's vector map */
-export const WATCH_MAP_OVERLAYS = ['none', 'slope'] as const;
+export const WATCH_MAP_OVERLAYS = ['none', 'slope', 'avalanche'] as const;
 export type WatchMapOverlay = (typeof WATCH_MAP_OVERLAYS)[number];
 
 /** Any name passes: a watch newer than the server may know fields it does not */

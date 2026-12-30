@@ -41,12 +41,18 @@ const withCurrent = <T,>(choices: readonly T[], current: T): T[] =>
   choices.includes(current) ? [...choices] : [...choices, current];
 
 /** One only a newer watch app knows keeps its name */
-const overlayLabel = (overlay: string): string =>
-  overlay === 'none'
-    ? m.watch_map_overlay_none()
-    : overlay === 'slope'
-      ? m.watch_map_overlay_slope()
-      : overlay;
+const overlayLabel = (overlay: string): string => {
+  switch (overlay) {
+    case 'none':
+      return m.watch_map_overlay_none();
+    case 'slope':
+      return m.watch_map_overlay_slope();
+    case 'avalanche':
+      return m.watch_map_overlay_avalanche();
+    default:
+      return overlay;
+  }
+};
 
 export function PagesPage({ settings, update }: SportPageProps) {
   return (

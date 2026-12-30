@@ -232,9 +232,9 @@ struct LargeMapView: View {
             }
             .overlay(alignment: .bottom) {
               VStack(spacing: 3) {
-                if workout.settings.overlay == .slope { SlopeLegend() }
+                OverlayLegend(overlay: workout.settings.overlay)
                 ScaleBar(center: center, zoom: camera.zoom)
-                MapSource(center: center)
+                MapSource(center: center, showsAllNotes: true)
               }
               .padding(.bottom, 12)
             }
@@ -516,6 +516,8 @@ struct ScaleBar: View {
 struct MapSource: View {
   /// The middle of the map, in the projection's units
   let center: CGPoint
+  /// Not only the warnings: where there is room
+  var showsAllNotes = false
 
   var body: some View {
     VStack(spacing: 1) {
@@ -527,15 +529,13 @@ struct MapSource: View {
           .background(.orange, in: Capsule())
           .foregroundStyle(.black)
       }
-      if TileStore.shared.lacksOverlay(at: center) {
-        Text("\(TileStore.shared.overlay.title): hier keine Daten")
-          .font(.system(size: 11, weight: .semibold))
-          .padding(.horizontal, 6)
-          .background(.orange, in: Capsule())
-          .foregroundStyle(.black)
+      if let note = TileStore.shared.overlayNote(at: center),
+        showsAllNotes || note.urgency != .plain
+      {
+        OverlayNoteView(note: note)
       }
       // Shown at all times, as the tiles' licence asks
-      Text(TileStore.shared.attributions.joined(separator: "\n"))
+      Text((TileStore.shared.attributions + bulletinSource).joined(separator: "\n"))
         .font(.system(size: 8))
         .multilineTextAlignment(.center)
         .foregroundStyle(.black)
@@ -543,5 +543,9 @@ struct MapSource: View {
         .background(.white.opacity(0.7), ignoresSafeAreaEdges: [])
     }
     .allowsHitTesting(false)
+  }
+  private var bulletinSource: [String] {
+    let part = TileStore.shared.avalanche?.part(at: SIMD2(center.x, center.y))
+    return part?.state.bulletin.map { [$0.source.name] } ?? []
   }
 }

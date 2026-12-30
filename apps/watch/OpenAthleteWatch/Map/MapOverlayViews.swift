@@ -46,10 +46,15 @@ struct OverlayChoice: View {
           .buttonStyle(.plain)
           .accessibilityAddTraits(overlay == chosen ? .isSelected : [])
         }
-        Text(
-          "Aus Höhen im Abstand von etwa 13 m: Kleine Stufen fehlen. "
-            + "Ersetzt weder den Lawinenlagebericht noch deinen Blick ins Gelände."
-        )
+        Group {
+          Text(
+            "Rot schraffiert: Höhe und Richtung, die der Lagebericht nennt, ab 30°. Blass: andere Hänge "
+              + "ab 30°. Auch sie sind nicht sicher.")
+          Text("Grau schraffiert: Der Bericht ist abgelaufen, höchstens von vorgestern.")
+          Text(
+            "Aus Höhen im Abstand von etwa 13 m: Kleine Stufen fehlen. "
+              + "Ersetzt weder den Lawinenlagebericht noch deinen Blick ins Gelände.")
+        }
         .font(.caption2)
         .foregroundStyle(.secondary)
       }
@@ -77,5 +82,80 @@ struct SlopeLegend: View {
     .accessibilityElement()
     .accessibilityLabel("Hangneigung ab 30 Grad, in Farben")
     .allowsHitTesting(false)
+  }
+}
+
+/// What the colours over the map mean
+struct OverlayLegend: View {
+  let overlay: MapOverlay
+
+  var body: some View {
+    switch overlay {
+    case .none: EmptyView()
+    case .slope: SlopeLegend()
+    case .avalanche:
+      HStack(spacing: 4) {
+        swatch(.red, "im Bericht")
+        swatch(AvalancheLayer.steep.color, "ab 30°")
+      }
+      .padding(.horizontal, 4)
+      .padding(.vertical, 2)
+      .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 4))
+      .accessibilityElement(children: .combine)
+      .allowsHitTesting(false)
+    }
+  }
+
+  private func swatch(_ color: Color, _ text: String) -> some View {
+    HStack(spacing: 2) {
+      Rectangle().fill(color).frame(width: 7, height: 7)
+      Text(text).font(.system(size: 8, weight: .semibold)).foregroundStyle(.white)
+    }
+  }
+}
+
+/// A line over the map about its overlay
+struct OverlayNote: Equatable {
+  enum Urgency { case plain, missing, outdated }
+
+  var text: String
+  var urgency: Urgency
+}
+
+extension OverlayNote {
+  init(_ state: AvalancheState) {
+    switch state {
+    case .valid(let bulletin):
+      let level = bulletin.level > 0 ? "Stufe \(bulletin.level)" : "Lagebericht"
+      self.init(text: "\(level), bis \(AvalancheText.time(bulletin.validTo))", urgency: .plain)
+    case .old(_, let days):
+      self.init(
+        text: "Lagebericht von \(AvalancheText.ago(days)), abgelaufen", urgency: .outdated)
+    case .none:
+      self.init(text: "Kein aktueller Lagebericht", urgency: .missing)
+    }
+  }
+}
+
+struct OverlayNoteView: View {
+  let note: OverlayNote
+
+  var body: some View {
+    Text(note.text)
+      .font(.system(size: 11, weight: .bold))
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, 6)
+      .padding(.vertical, 1)
+      .background(background, in: RoundedRectangle(cornerRadius: 6))
+      .foregroundStyle(note.urgency == .missing ? .black : .white)
+      .accessibilityIdentifier("overlay-note")
+  }
+
+  private var background: Color {
+    switch note.urgency {
+    case .plain: return .black.opacity(0.7)
+    case .missing: return .orange
+    case .outdated: return Color(red: 0.78, green: 0.05, blue: 0.1)
+    }
   }
 }

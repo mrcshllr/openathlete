@@ -1,0 +1,275 @@
+{
+  "regions": [
+    {
+      "id": "DE-BY-30",
+      "name": "Werdenfelser Alpen",
+      "rings": [
+        [
+          [
+            10.8,
+            47.3
+          ],
+          [
+            11.3,
+            47.3
+          ],
+          [
+            11.3,
+            47.6
+          ],
+          [
+            10.8,
+            47.6
+          ],
+          [
+            10.8,
+            47.3
+          ]
+        ]
+      ]
+    }
+  ],
+  "bulletins": [
+    {
+      "id": "demo1",
+      "regionIds": [
+        "DE-BY-30"
+      ],
+      "publishedAt": "{day0}T16:00:00.000Z",
+      "validFrom": "{day0}T16:00:00.000Z",
+      "validTo": "{day1}T16:00:00.000Z",
+      "source": {
+        "name": "Lawinenwarndienst Bayern",
+        "website": "https://lawinenwarndienst.bayern.de",
+        "license": null
+      },
+      "dangerRatings": [
+        {
+          "level": 2,
+          "lower": null,
+          "upper": "1800",
+          "period": "all_day"
+        },
+        {
+          "level": 3,
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        }
+      ],
+      "problems": [
+        {
+          "kind": "wind_slab",
+          "aspects": [
+            "NW",
+            "N",
+            "NE",
+            "E"
+          ],
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        },
+        {
+          "kind": "persistent_weak_layers",
+          "aspects": [
+            "N",
+            "NE"
+          ],
+          "lower": "treeline",
+          "upper": null,
+          "period": "later"
+        }
+      ],
+      "highlights": "Beispiel für die Tests: Triebschnee in der Höhe.",
+      "activity": "Beispieltext. Gefahrenstellen liegen im kammnahen Steilgelände.\nSie sind für Geübte gut zu erkennen.",
+      "snowpack": "Beispieltext zur Schneedecke.",
+      "tendency": "Beispieltext zur Tendenz."
+    },
+    {
+      "id": "demo0",
+      "regionIds": [
+        "DE-BY-30"
+      ],
+      "publishedAt": "{day-1}T16:00:00.000Z",
+      "validFrom": "{day-1}T16:00:00.000Z",
+      "validTo": "{day0}T16:00:00.000Z",
+      "source": {
+        "name": "Lawinenwarndienst Bayern",
+        "website": "https://lawinenwarndienst.bayern.de",
+        "license": null
+      },
+      "dangerRatings": [
+        {
+          "level": 1,
+          "lower": null,
+          "upper": "1800",
+          "period": "all_day"
+        },
+        {
+          "level": 2,
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        }
+      ],
+      "problems": [
+        {
+          "kind": "wind_slab",
+          "aspects": [
+            "NW",
+            "N",
+            "NE",
+            "E"
+          ],
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        }
+      ],
+      "highlights": "Beispiel für die Tests: Triebschnee in der Höhe.",
+      "activity": "Beispieltext. Gefahrenstellen liegen im kammnahen Steilgelände.\nSie sind für Geübte gut zu erkennen.",
+      "snowpack": "Beispieltext zur Schneedecke.",
+      "tendency": "Beispieltext zur Tendenz."
+    },
+    {
+      "id": "demo-1",
+      "regionIds": [
+        "DE-BY-30"
+      ],
+      "publishedAt": "{day-2}T16:00:00.000Z",
+      "validFrom": "{day-2}T16:00:00.000Z",
+      "validTo": "{day-1}T16:00:00.000Z",
+      "source": {
+        "name": "Lawinenwarndienst Bayern",
+        "website": "https://lawinenwarndienst.bayern.de",
+        "license": null
+      },
+      "dangerRatings": [
+        {
+          "level": 1,
+          "lower": null,
+          "upper": "1800",
+          "period": "all_day"
+        },
+        {
+          "level": 2,
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        }
+      ],
+      "problems": [
+        {
+          "kind": "wind_slab",
+          "aspects": [
+            "NW",
+            "N",
+            "NE",
+            "E"
+          ],
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        }
+      ],
+      "highlights": "Beispiel für die Tests: Triebschnee in der Höhe.",
+      "activity": "Beispieltext. Gefahrenstellen liegen im kammnahen Steilgelände.\nSie sind für Geübte gut zu erkennen.",
+      "snowpack": "Beispieltext zur Schneedecke.",
+      "tendency": "Beispieltext zur Tendenz."
+    },
+    {
+      "id": "demo-2",
+      "regionIds": [
+        "DE-BY-30"
+      ],
+      "publishedAt": "{day-3}T16:00:00.000Z",
+      "validFrom": "{day-3}T16:00:00.000Z",
+      "validTo": "{day-2}T16:00:00.000Z",
+      "source": {
+        "name": "Lawinenwarndienst Bayern",
+        "website": "https://lawinenwarndienst.bayern.de",
+        "license": null
+      },
+      "dangerRatings": [
+        {
+          "level": 2,
+          "lower": null,
+          "upper": "1800",
+          "period": "all_day"
+        },
+        {
+          "level": 3,
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        }
+      ],
+      "problems": [
+        {
+          "kind": "wind_slab",
+          "aspects": [
+            "NW",
+            "N",
+            "NE",
+            "E"
+          ],
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        }
+      ],
+      "highlights": "Beispiel für die Tests: Triebschnee in der Höhe.",
+      "activity": "Beispieltext. Gefahrenstellen liegen im kammnahen Steilgelände.\nSie sind für Geübte gut zu erkennen.",
+      "snowpack": "Beispieltext zur Schneedecke.",
+      "tendency": "Beispieltext zur Tendenz."
+    },
+    {
+      "id": "demo-3",
+      "regionIds": [
+        "DE-BY-30"
+      ],
+      "publishedAt": "{day-4}T16:00:00.000Z",
+      "validFrom": "{day-4}T16:00:00.000Z",
+      "validTo": "{day-3}T16:00:00.000Z",
+      "source": {
+        "name": "Lawinenwarndienst Bayern",
+        "website": "https://lawinenwarndienst.bayern.de",
+        "license": null
+      },
+      "dangerRatings": [
+        {
+          "level": 3,
+          "lower": null,
+          "upper": "1800",
+          "period": "all_day"
+        },
+        {
+          "level": 4,
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        }
+      ],
+      "problems": [
+        {
+          "kind": "wind_slab",
+          "aspects": [
+            "NW",
+            "N",
+            "NE",
+            "E"
+          ],
+          "lower": "1800",
+          "upper": null,
+          "period": "all_day"
+        }
+      ],
+      "highlights": "Beispiel für die Tests: Triebschnee in der Höhe.",
+      "activity": "Beispieltext. Gefahrenstellen liegen im kammnahen Steilgelände.\nSie sind für Geübte gut zu erkennen.",
+      "snowpack": "Beispieltext zur Schneedecke.",
+      "tendency": "Beispieltext zur Tendenz."
+    }
+  ],
+  "incomplete": false
+}

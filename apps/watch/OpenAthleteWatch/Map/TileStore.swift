@@ -67,6 +67,8 @@ final class TileStore {
   private(set) var vector: VectorMap?
   /// What lies over it
   private(set) var overlay = MapOverlay.none
+  /// The bulletins' slopes, while they are the overlay
+  private(set) var avalanche: AvalancheLayer?
   /// How long its squares took
   private(set) var timing = VectorMap.Timing()
   /// Squares to draw, the one asked for last at the end
@@ -139,18 +141,25 @@ final class TileStore {
     drawAnew()
   }
 
-  func show(_ overlay: MapOverlay) {
-    guard overlay != self.overlay else { return }
+  /// - avalanche: what may be drawn of the bulletins now
+  func show(_ overlay: MapOverlay, avalanche: AvalancheLayer? = nil) {
+    let avalanche = overlay == .avalanche ? avalanche : nil
+    guard overlay != self.overlay || avalanche != self.avalanche else { return }
     self.overlay = overlay
+    self.avalanche = avalanche
     if vector != nil { drawAnew() }
   }
 
-  /// Whether the chosen overlay has nothing to show there: without it said,
-  /// steep ground would look harmless
-  func lacksOverlay(at world: CGPoint) -> Bool {
-    guard overlay != .none else { return false }
+  /// What has to be known of the overlay at a place. Where it has nothing to
+  /// show, steep ground would look harmless without a word.
+  func overlayNote(at world: CGPoint) -> OverlayNote? {
+    guard overlay != .none else { return nil }
     let key = TileKey(z: 14, x: Int(world.x * 16384), y: Int(world.y * 16384))
-    return !(vector?.hasHeights(key) ?? false)
+    guard vector?.hasHeights(key) == true else {
+      return OverlayNote(text: "\(overlay.title): hier keine Daten", urgency: .missing)
+    }
+    guard overlay == .avalanche else { return nil }
+    return OverlayNote(avalanche?.part(at: SIMD2(world.x, world.y))?.state ?? .none)
   }
 
   private func drawAnew() {
@@ -277,13 +286,13 @@ final class TileStore {
         continue
       }
       isDrawing = true
-      let overlay = overlay
-      vector.draw(key, overlay: overlay) { [weak self] image, time in
+      let (overlay, avalanche) = (overlay, avalanche)
+      vector.draw(key, overlay: overlay, avalanche: avalanche) { [weak self] image, time in
         guard let self else { return }
         self.isDrawing = false
         guard let now = self.vector else { return }
         // Changed meanwhile, the square was asked for again
-        if now === vector, overlay == self.overlay {
+        if now === vector, overlay == self.overlay, avalanche == self.avalanche {
           self.timing.add(time)
           if let image {
             self.show(key, image, done: true, drawn: true)

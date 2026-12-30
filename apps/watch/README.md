@@ -247,6 +247,19 @@ keine Daten“ auf der Karte. Die Felder „Hang hier“ und „Hang Umkreis 50 
 Standort und die steilste Stelle ringsum. Die Höhen liegen etwa 13 m auseinander: Kleine Stufen und
 Felsbänder fehlen. Die Ebene ersetzt weder den Lawinenlagebericht noch den Blick ins Gelände.
 
+Die Ebene **Lawinenhänge** schraffiert die Hänge ab 30°, deren Höhe und Richtung der Lawinenlagebericht
+nennt; die übrigen Hänge ab 30° sind blass. Eine Waldgrenze zählt vorsichtig ab 1600 m. Dein Server holt
+die Berichte der Warndienste (Bayern, Tirol, Südtirol, Salzburg, Vorarlberg) für die Regionen deiner
+Gebiete, die Uhr behält sie für unterwegs. Ob ein Bericht noch gilt, prüft sie selbst:
+
+- Gültig: rot schraffiert, auf der großen Karte mit Stufe und Ende der Gültigkeit.
+- Abgelaufen, höchstens von vorgestern, und kein gültiger da: grau schraffiert, dazu dauerhaft in Rot
+  „Lagebericht von vorgestern, abgelaufen“.
+- Älter, noch nicht gültig oder keiner: nichts, und „Kein aktueller Lagebericht“ auf der Karte.
+
+„Lawinenlagebericht“ auf der Startseite zeigt je Region die letzten 5 Berichte zum Nachlesen, abgelaufene
+als solche.
+
 Unter „Karten“ auf der Startseite der Uhr stehen die Gebiete mit ihrem Stand, Antippen zeigt eines
 auch ohne Aufzeichnung. Dort (und in der App) wählst du zwischen Vektorkarte und Bildkarte; die
 letzte Änderung gilt. Außerhalb deiner Gebiete erscheint die Bildkarte. Dieselbe Seite zeigt, wie
@@ -257,6 +270,8 @@ lange die Uhr für eine Kachel braucht.
 - `Map/MapStyle.swift`: Farben, Breiten und ab welchem Zoom etwas erscheint.
 - `Map/MapLabels.swift`: welche Namen und Zeichen Platz bekommen.
 - `Map/Slope.swift`: Neigung aus den Höhen, ihre Klassen und Farben.
+- `Map/AvalancheBulletin.swift`: welcher Bericht gezeigt werden darf und welche Hänge er nennt.
+  `Map/AvalancheStore.swift` holt die Berichte vom Server (`avalanche-bulletin`).
 - `Map/VectorMap.swift`: zeichnet Kacheln und Beschriftung aller Gebiete, neben dem Hauptthread.
 - `Map/VectorMapStore.swift`: gleicht Gebiete und Kartenart mit dem Server ab (`map-area`) und meldet
   ihm, was auf der Uhr ist. `Map/MapDownloads.swift` lädt die Dateien im Hintergrund.

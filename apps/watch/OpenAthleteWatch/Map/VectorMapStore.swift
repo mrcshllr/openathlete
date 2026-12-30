@@ -171,6 +171,12 @@ final class VectorMapStore {
       .filter { known.insert($0).inserted }
   }
 
+  /// Where the trial region is; nil without it
+  var trialBounds: PMTiles.Bounds? {
+    guard hasTrial else { return nil }
+    return try? PMTiles(directory.appendingPathComponent(Self.trialFiles[0])).bounds
+  }
+
   func removeTrial() {
     for name in Self.trialFiles {
       try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))

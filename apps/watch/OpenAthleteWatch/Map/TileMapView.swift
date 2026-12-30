@@ -145,8 +145,20 @@ struct TileMapView: View {
       .frame(width: size.width, height: size.height)
       .clipped()
     }
-    .onAppear { store.show(overlay) }
-    .onChange(of: overlay) { _, overlay in store.show(overlay) }
+    .onChange(of: overlay, initial: true) { _, overlay in
+      store.show(overlay, avalanche: AvalancheStore.shared.layer())
+    }
+    // Of the bulletins, only what may be shown at this time: one that ends
+    // leaves the map without anyone's doing, also without a network
+    .task(id: overlay) {
+      guard overlay == .avalanche else { return }
+      while !Task.isCancelled {
+        store.show(overlay, avalanche: AvalancheStore.shared.layer())
+        // Beside it: without a network the answer takes its time
+        Task { await AvalancheStore.shared.refreshIfOld() }
+        do { try await Task.sleep(for: .seconds(15)) } catch { return }
+      }
+    }
   }
 
   /// Into the circle of the position, pointing up at 0 degrees

@@ -198,6 +198,34 @@ final class MapPageTests: XCTestCase {
     keep("Hangneigung 4 Ohne")
   }
 
+  /// Pictures of the avalanche bulletin over the map: a valid one, one of the
+  /// day before yesterday with its warning, and none once they are too old
+  func testShowsTheAvalancheBulletin() throws {
+    let bundle = Bundle(for: Self.self)
+    let map = try XCTUnwrap(bundle.path(forResource: "zugspitze-map", ofType: "pmtiles"))
+    let bulletins = try XCTUnwrap(bundle.path(forResource: "avalanche-demo", ofType: "json"))
+    for (age, words) in [
+      (0, "Stufe 3"), (3, "vorgestern, abgelaufen"), (4, "Kein aktueller Lagebericht"),
+    ] {
+      app.terminate()
+      app.launchArguments = [
+        "-demoRecording", "-demoAvalancheMap", "-demoVectorMap", map, "-demoAvalanche", bulletins,
+        "-demoAvalancheAge", "\(age)",
+      ]
+      app.launch()
+      XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+      turn("to the map", by: 1) { self.page(200).exists }
+      sleep(4)
+      let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+      keep("Lawinen \(age) Kartenseite")
+      self.map.tap()
+      XCTAssertTrue(app.buttons["Kartenebenen"].waitForExistence(timeout: 5))
+      XCTAssertTrue(note.waitForExistence(timeout: 10), "No word that the bulletin is: \(words)")
+      sleep(3)
+      keep("Lawinen \(age) Große Karte")
+    }
+  }
+
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }
 
   private func dragMap(_ recenter: XCUIElement) {
