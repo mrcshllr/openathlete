@@ -24,6 +24,7 @@ import { RoutesTab } from './routes/routes-tab';
 import { SettingsNav } from './settings-nav';
 import { TrainingZonesTab } from './training-zones-tab';
 import { useSettingsTabs } from './use-settings-tabs';
+import { watchPageTitle } from './watch/watch-page-path';
 import { WatchTab } from './watch/watch-tab';
 
 const TAB_PAGES: Record<string, ComponentType> = {
@@ -64,10 +65,11 @@ export function SettingsView() {
   // back to it, and they should not see the connectors for a moment
   const waitingForTab = tabParam === 'subscription' && isLoadingSubscription;
 
-  const appBar = useMemo(
-    () => ({ title: tabLabels[visibleTab], back: true }),
-    [tabLabels[visibleTab]], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // A page below the tab has a title of its own, and nothing to describe
+  const pageTitle =
+    visibleTab === 'watch' ? watchPageTitle(searchParams) : null;
+  const title = pageTitle ?? tabLabels[visibleTab];
+  const appBar = useMemo(() => ({ title, back: true }), [title]);
   useAppBar(appBar);
 
   // On a phone, the Me tab is the list of settings
@@ -76,7 +78,7 @@ export function SettingsView() {
   }
 
   const Page = TAB_PAGES[visibleTab];
-  const description = tabDescriptions[visibleTab];
+  const description = pageTitle ? undefined : tabDescriptions[visibleTab];
 
   return (
     <div className="flex w-full flex-col gap-6 p-4 md:p-8 xl:flex-row xl:items-start xl:gap-14">
@@ -86,19 +88,21 @@ export function SettingsView() {
           <LoadingScreen />
         ) : (
           <>
-            <header
-              className={cn(
-                'mb-6 px-1 md:mb-8',
-                !description && 'max-md:hidden',
-              )}
-            >
-              <PageTitle desktopOnly>{tabLabels[visibleTab]}</PageTitle>
-              {description && (
-                <p className="text-sm text-muted-foreground md:mt-1">
-                  {description}
-                </p>
-              )}
-            </header>
+            {!pageTitle && (
+              <header
+                className={cn(
+                  'mb-6 px-1 md:mb-8',
+                  !description && 'max-md:hidden',
+                )}
+              >
+                <PageTitle desktopOnly>{tabLabels[visibleTab]}</PageTitle>
+                {description && (
+                  <p className="text-sm text-muted-foreground md:mt-1">
+                    {description}
+                  </p>
+                )}
+              </header>
+            )}
             <div className={TOUCH_TARGETS}>
               <Page />
             </div>

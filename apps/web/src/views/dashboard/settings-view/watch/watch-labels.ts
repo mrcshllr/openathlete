@@ -151,3 +151,10 @@ export const watchFieldLabel = (field: string): string =>
 
 export const watchFieldSample = (field: string): string | undefined =>
   isWatchField(field) ? FIELDS[field][1] : '--';
+
+export const lapLabel = (meters: number | null) =>
+  meters === null
+    ? m.push_status_off()
+    : meters >= 1000
+      ? `${meters / 1000} km`
+      : `${meters} m`;
