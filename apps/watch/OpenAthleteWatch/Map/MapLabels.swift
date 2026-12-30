@@ -145,9 +145,11 @@ struct LabelPlacer {
         zoom >= from + max(0, min(2, poi.rank - 1)) || zoom >= 16,
         places.contains(MapPlace(kind: poi.kind))
       else { continue }
+      // From afar the sign of a fountain is enough
+      let named = zoom >= (MapPlace(kind: poi.kind) == .water ? 16 : 14) || priority < 12
       add(
         MapLabel(
-          look: .poi(kind: poi.kind), text: zoom >= 14 || priority < 12 ? poi.name : "",
+          look: .poi(kind: poi.kind), text: named ? poi.name : "",
           detail: priority < 12 ? poi.elevation.map(String.init) ?? "" : ""),
         point, priority + poi.rank)
     }
@@ -179,8 +181,9 @@ struct LabelPlacer {
 
   /// From which zoom for the most important of its kind, and its priority
   private static let poiZooms: [String: (Int, Int)] = [
-    "peak": (12, 5), "hut": (13, 6), "shelter": (15, 12), "saddle": (14, 11), "water": (15, 12),
-    "spring": (15, 14),
+    "peak": (12, 5), "hut": (13, 6), "shelter": (15, 12), "saddle": (14, 11),
+    // From where the data has them: water is looked for far ahead
+    "water": (12, 12), "spring": (12, 14),
     "station": (14, 13), "lift": (15, 15), "viewpoint": (15, 16), "food": (15, 16),
     "camp": (15, 16), "hospital": (14, 13), "parking": (15, 18), "bus": (16, 19),
     "toilets": (16, 19), "shop": (15, 17), "tram": (16, 19),

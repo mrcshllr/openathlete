@@ -228,7 +228,8 @@ es die Offline-Karte einer Route.
 
 Die Vektorkarte zeichnet die Uhr selbst aus Daten von OpenStreetMap: Wege, Höhenlinien,
 Schummerung und Zeichen, scharf auf sieben Zoomstufen (etwa 100 m bis 6,8 km Bildbreite). Namen und
-Zeichen liegen aufrecht über der Karte und überdecken sich nicht.
+Zeichen liegen aufrecht über der Karte und überdecken sich nicht. Trinkwasser erscheint schon ab
+etwa 3,5 km Bildbreite, Quellen ohne Angabe zur Trinkbarkeit ab etwa 1,8 km.
 
 Welche Gebiete auf die Uhr kommen, wählst du in der App unter *Einstellungen → Apple Watch →
 Karten*: ein Rechteck bis 60 × 60 km oder einen Streifen entlang einer Route, mit eigenem Namen und
