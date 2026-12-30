@@ -20,7 +20,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PLANETILER_VERSION: 0.12.0
+  # Not PLANETILER_…: Planetiler takes such variables for its own options
+  JAR_VERSION: 0.12.0
   PMTILES_VERSION: v1.31.2
 
 jobs:
@@ -64,7 +65,7 @@ jobs:
           mv "$(go env GOPATH)/bin/go-pmtiles" "$RUNNER_TEMP/bin/pmtiles"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           curl -fsSL --retry 5 -o "$RUNNER_TEMP/planetiler.jar" \
-            "https://github.com/onthegomap/planetiler/releases/download/v$PLANETILER_VERSION/planetiler.jar"
+            "https://github.com/onthegomap/planetiler/releases/download/v$JAR_VERSION/planetiler.jar"
 
       - name: Build
         env:
