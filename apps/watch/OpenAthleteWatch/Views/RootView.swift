@@ -102,7 +102,12 @@ private struct StartList: View {
           NavigationLink {
             RouteListView()
           } label: {
-            Label("Routen", systemImage: "map")
+            Label("Routen", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+          }
+          NavigationLink {
+            MapSettingsView()
+          } label: {
+            Label("Karte", systemImage: "map")
           }
           NavigationLink {
             SensorListView()

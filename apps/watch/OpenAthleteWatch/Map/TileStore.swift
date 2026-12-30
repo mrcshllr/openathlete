@@ -51,7 +51,7 @@ struct TileSource {
 /// the app, as the servers ask.
 @Observable
 final class TileStore {
-  static let shared = TileStore(source: .openTopoMap)
+  static let shared = TileStore(source: .openTopoMap, vector: VectorMapStore.shared.active)
 
   let source: TileSource
   /// What the map can draw now; reading it in a view redraws on arrival
@@ -62,6 +62,16 @@ final class TileStore {
 
   /// Why tiles are missing, in a few words for the map; nil when they load
   private(set) var problem: String?
+
+  /// The vector map in place of the pictures, where it covers the place
+  private(set) var vector: VectorMap?
+  /// How long its squares took
+  private(set) var timing = VectorMap.Timing()
+  /// Squares to draw, the one asked for last at the end
+  @ObservationIgnored private var toDraw: [TileKey] = []
+  @ObservationIgnored private var isDrawing = false
+  /// The zoom the map shows: squares of another one need no drawing any more
+  @ObservationIgnored private var zoom = 0
 
   @ObservationIgnored private var loading: Set<TileKey> = []
   /// During a recording, when the battery counts: no tile is renewed
@@ -87,8 +97,9 @@ final class TileStore {
   /// A tile that failed is tried again after this
   private static let retryAfter: TimeInterval = 10
 
-  init(source: TileSource, maps: OfflineMaps = .shared) {
+  init(source: TileSource, maps: OfflineMaps = .shared, vector: VectorMap? = nil) {
     self.source = source
+    self.vector = vector
     self.maps = maps
     let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     directory = caches.appendingPathComponent("Tiles/\(source.name)", isDirectory: true)
@@ -120,10 +131,20 @@ final class TileStore {
     failed = [:]
   }
 
+  /// Changes between the vector map and the pictures
+  func show(_ vector: VectorMap?) {
+    self.vector = vector
+    toDraw = []
+    loading = []
+    timing = .init()
+    offlineMapsChanged()
+  }
+
   /// The tile if it is at hand; otherwise it is asked for, and `images`
   /// changes when it arrives
   func image(for key: TileKey) -> UIImage? {
     used[key] = Date()
+    zoom = key.z
     if let image = images[key] { return image }
     load(key)
     return nil
@@ -144,7 +165,9 @@ final class TileStore {
 
   /// The sources of what is in memory, as their licences ask
   var attributions: [String] {
-    (offline.isEmpty ? [] : [Self.offlineAttribution])
+    if let vector, images.keys.allSatisfy(vector.covers) { return [vector.attribution] }
+    return (vector.map { [$0.attribution] } ?? [])
+      + (offline.isEmpty ? [] : [Self.offlineAttribution])
       + (images.count > offline.count || images.isEmpty ? [source.attribution] : [])
   }
 
@@ -165,7 +188,19 @@ final class TileStore {
   private func load(_ key: TileKey) {
     guard !loading.contains(key) else { return }
     if let failedAt = failed[key], Date().timeIntervalSince(failedAt) < Self.retryAfter { return }
+    let isDrawn = vector?.covers(key) ?? false
+    if !isDrawn, key.z > source.maxZoom {
+      // Closer than the pictures go: the closest one, enlarged
+      let parent = TileKey(z: key.z - 1, x: key.x >> 1, y: key.y >> 1)
+      if images[parent] == nil { load(parent) }
+      return
+    }
     loading.insert(key)
+    if let vector, isDrawn {
+      toDraw.append(key)
+      drawNext(of: vector)
+      return
+    }
     let file = file(for: key)
     let url = source.url(for: key)
     let sparing = self.isSparing
@@ -212,6 +247,35 @@ final class TileStore {
     }
   }
 
+  /// One square after the other, so that a turn of the crown can call off
+  /// those still waiting
+  private func drawNext(of vector: VectorMap) {
+    guard !isDrawing else { return }
+    while let key = toDraw.popLast() {
+      guard key.z == zoom else {
+        loading.remove(key)
+        continue
+      }
+      isDrawing = true
+      vector.draw(key) { [weak self] image, time in
+        guard let self else { return }
+        self.isDrawing = false
+        guard let now = self.vector else { return }
+        if now === vector {
+          self.timing.add(time)
+          if let image {
+            self.show(key, image, done: true, drawn: true)
+          } else {
+            self.finish(key, failed: true)
+          }
+          self.report(nil)
+        }
+        self.drawNext(of: now)
+      }
+      return
+    }
+  }
+
   private func fetch(
     _ key: TileKey, from url: URL, to file: URL, hadStored: Bool, mobileData: Bool
   ) {
@@ -245,8 +309,11 @@ final class TileStore {
   }
 
   private func show(
-    _ key: TileKey, _ image: UIImage, done: Bool, offline fromMap: Bool = false
+    _ key: TileKey, _ image: UIImage, done: Bool, offline fromMap: Bool = false,
+    drawn: Bool = false
   ) {
+    // A picture still on its way when the vector map took its place
+    if !drawn, let vector, vector.covers(key) { return }
     if images.count >= Self.memoryLimit {
       // Never one on screen: it would be loaded again at once
       let drop = images.keys.min {

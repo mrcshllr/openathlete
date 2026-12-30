@@ -1,0 +1,221 @@
+import Foundation
+
+/// How the vector map looks: which part of the data is drawn at which zoom,
+/// in which order, colour and width. Made for a small display in the sun:
+/// pale ground, dark thin contour lines, paths in strong red.
+enum MapStyle {
+  struct Color: Hashable {
+    var red: Double
+    var green: Double
+    var blue: Double
+    var alpha: Double = 1
+
+    init(_ hex: UInt32, _ alpha: Double = 1) {
+      red = Double(hex >> 16 & 0xff) / 255
+      green = Double(hex >> 8 & 0xff) / 255
+      blue = Double(hex & 0xff) / 255
+      self.alpha = alpha
+    }
+  }
+
+  /// A step of the drawing, over all of a layer's features it takes
+  struct Rule {
+    enum Pen {
+      case fill(Color)
+      case line(Color, width: Double, dash: [Double] = [])
+    }
+
+    var layer: VectorTile.Layer
+    /// The zoom of the display from which it is drawn
+    var from: Int
+    var pen: Pen
+    /// Lines keep their width on paper, contours at every zoom
+    var grows = true
+    var takes: (VectorTile.Feature) -> Bool = { _ in true }
+  }
+
+  static let ground = Color(0xF5F2E8)
+
+  /// Wider when closer, against the widths below at zoom 16
+  static func widthFactor(_ zoom: Int) -> Double {
+    switch zoom {
+    case ...12: return 0.6
+    case 13: return 0.7
+    case 14: return 0.8
+    case 15: return 0.9
+    case 16: return 1
+    case 17: return 1.25
+    default: return 1.6
+    }
+  }
+
+  /// The ground, under the hill shading
+  static let areas: [Rule] =
+    [
+      ("farmland", 0xF2ECD2), ("grass", 0xE4EFC9), ("residential", 0xE5DDD3),
+      ("scrub", 0xD5E5B5), ("forest", 0xBEDBA5), ("wetland", 0xCFE6DB), ("scree", 0xE4E0D8),
+      ("rock", 0xD6D1C9), ("glacier", 0xE2F2FB),
+    ].map { kind, color in
+      Rule(layer: .land, from: 0, pen: .fill(Color(color))) { $0.kind == kind }
+    }
+
+  /// What lies on the ground, over the hill shading
+  static let lines: [Rule] =
+    [
+      Rule(layer: .contour, from: 14, pen: .line(Color(0xA9713A, 0.55), width: 0.6), grows: false) {
+        ($0.elevation ?? 0) % 100 != 0
+      },
+      Rule(layer: .contour, from: 12, pen: .line(Color(0x9A6230, 0.8), width: 1), grows: false) {
+        ($0.elevation ?? 1) % 100 == 0
+      },
+      Rule(layer: .waterway, from: 14, pen: .line(Color(0x4A9BD1), width: 1.1)) {
+        $0.kind != "river"
+      },
+      Rule(layer: .waterway, from: 0, pen: .line(Color(0x4A9BD1), width: 2.4)) {
+        $0.kind == "river"
+      },
+      Rule(layer: .water, from: 0, pen: .fill(Color(0x8CC6EA))),
+      Rule(layer: .water, from: 14, pen: .line(Color(0x4A9BD1), width: 0.7)),
+      Rule(layer: .building, from: 15, pen: .fill(Color(0xB5A595))),
+      Rule(layer: .boundary, from: 0, pen: .line(Color(0x8E4FA8, 0.7), width: 1.6, dash: [7, 3, 1.5, 3])),
+      // Marked hiking routes: a broad band under the path itself
+    ] + trails + [
+      way(["piste"], from: 13, 0x5BA8E5, 3, alpha: 0.45),
+      // Roads with a dark edge, the great ones on top
+      way(["service"], from: 15, 0x9B958C, 2.4),
+      way(["minor"], from: 13, 0x8F8980, 4),
+      way(["major"], from: 0, 0xA88324, 5),
+      way(["motorway"], from: 0, 0xA85A1E, 6.4),
+      way(["service"], from: 15, 0xFFFFFF, 1.4),
+      way(["minor"], from: 13, 0xFFFFFF, 2.8),
+      way(["major"], from: 0, 0xFFDC73, 3.8),
+      way(["motorway"], from: 0, 0xF7A25B, 5),
+      way(["track"], from: 13, 0xFFFFFF, 3, alpha: 0.7),
+      way(["track"], from: 13, 0x7A4B1E, 1.6, dash: [7, 2.5]),
+      way(["path"], from: 13, 0xFFFFFF, 3, alpha: 0.7),
+      // Harder paths in shorter strokes, from T4 on in dots
+      way(["path"], from: 13, 0xC8201A, 1.7, dash: [5, 2.2]) { $0.sac < 3 },
+      way(["path"], from: 13, 0xC8201A, 1.7, dash: [3, 2.4]) { $0.sac == 3 },
+      way(["path"], from: 13, 0x8C1010, 1.9, dash: [1.4, 2.6]) { $0.sac > 3 },
+      way(["via_ferrata"], from: 13, 0x1D1D1D, 2.6, dash: [1.4, 3.4]),
+      way(["via_ferrata"], from: 13, 0xC8201A, 1),
+      way(["rail"], from: 0, 0x4A4A4A, 2.2),
+      way(["rail"], from: 14, 0xFFFFFF, 1, dash: [5, 5]),
+      way(["lift"], from: 13, 0x333333, 1.2),
+      way(["lift"], from: 13, 0x333333, 4, dash: [1.2, 12]),
+    ]
+
+  private static func way(
+    _ kinds: Set<String>, from: Int, _ color: UInt32, _ width: Double, alpha: Double = 1,
+    dash: [Double] = [], _ also: @escaping (VectorTile.Feature) -> Bool = { _ in true }
+  ) -> Rule {
+    Rule(
+      layer: .way, from: from,
+      pen: .line(Color(color, alpha), width: width, dash: dash)
+    ) { kinds.contains($0.kind) && !($0.isTunnel && $0.kind != "rail") && also($0) }
+  }
+
+  /// The colours of the signs on the trees
+  private static let trailColors: [(String, UInt32)] = [
+    ("white", 0xFFFFFF), ("black", 0x3A3A3A), ("green", 0x2E9E48), ("blue", 0x2B6FD6),
+    ("yellow", 0xF2C200), ("orange", 0xF08A1D), ("red", 0xE0342B),
+  ]
+
+  private static let trails: [Rule] = trailColors.map { name, color in
+    Rule(layer: .trail, from: 13, pen: .line(Color(color, 0.42), width: 6)) {
+      trailName($0.color) == name
+    }
+  }
+
+  /// The colour's name; of a mixed one, the closest that has a name
+  static func trailName(_ color: String) -> String {
+    let name = color.lowercased()
+    guard name.hasPrefix("#"), let hex = UInt32(name.dropFirst(), radix: 16), name.count == 7
+    else { return trailColors.contains { $0.0 == name } ? name : "red" }
+    let wanted = Color(hex)
+    func distance(_ other: UInt32) -> Double {
+      let other = Color(other)
+      return pow(wanted.red - other.red, 2) + pow(wanted.green - other.green, 2)
+        + pow(wanted.blue - other.blue, 2)
+    }
+    return trailColors.min { distance($0.1) < distance($1.1) }!.0
+  }
+}
+
+/// A line or an area ready to draw: all of a rule's features in one stroke,
+/// which costs far less than one for each
+struct MapStroke {
+  var pen: MapStyle.Rule.Pen
+  /// In points from the top left corner of the picture
+  var points: [CGPoint] = []
+  /// Where each part starts
+  var starts: [Int] = []
+}
+
+/// Turns map data into the strokes of one square of the map
+struct MapPainter {
+  let key: TileKey
+  /// The data's tile, of the same zoom or, enlarged, of a coarser one
+  let source: TileKey
+  let side: CGFloat
+
+  /// The data's tile for a square of the map
+  static func source(of key: TileKey, maxZoom: Int) -> TileKey {
+    let step = max(0, key.z - maxZoom)
+    return TileKey(z: key.z - step, x: key.x >> step, y: key.y >> step)
+  }
+
+  func strokes(_ rules: [MapStyle.Rule], _ tile: VectorTile) -> [MapStroke] {
+    let step = key.z - source.z
+    let scale = Float(1 << step)
+    let corner = SIMD2(Float(key.x - source.x << step), Float(key.y - source.y << step))
+    let factor = MapStyle.widthFactor(key.z)
+    return rules.compactMap { rule in
+      guard key.z >= rule.from else { return nil }
+      var stroke = MapStroke(pen: rule.pen)
+      // The part of the data's tile that shows, with half a broad line
+      var margin: Float = 0.001
+      var isArea = true
+      if case .line(let color, let width, let dash) = rule.pen {
+        let grown = rule.grows ? factor : 1
+        stroke.pen = .line(color, width: width * grown, dash: dash.map { $0 * grown })
+        margin = Float(width * grown) / Float(side)
+        isArea = false
+      }
+      let low = (corner - margin) / scale
+      let high = (corner + 1 + margin) / scale
+      for feature in tile[rule.layer] {
+        // An area's line is its edge; a line has no area
+        guard isArea ? feature.shape == .area : feature.shape != .point else { continue }
+        guard feature.high.x >= low.x, feature.high.y >= low.y, feature.low.x <= high.x,
+          feature.low.y <= high.y, rule.takes(feature)
+        else { continue }
+        for part in feature.parts {
+          add(feature.points[part], to: &stroke, scale: scale, corner: corner)
+        }
+      }
+      return stroke.points.isEmpty ? nil : stroke
+    }
+  }
+
+  /// Leaves out points closer than half a screen point to the last
+  private func add(
+    _ points: ArraySlice<SIMD2<Float>>, to stroke: inout MapStroke, scale: Float,
+    corner: SIMD2<Float>
+  ) {
+    guard points.count > 1 else { return }
+    stroke.starts.append(stroke.points.count)
+    let side = Float(side)
+    var last = SIMD2<Float>(repeating: .infinity)
+    for index in points.indices {
+      let point = (points[index] * scale - corner) * side
+      if index < points.endIndex - 1, index > points.startIndex,
+        abs(point.x - last.x) + abs(point.y - last.y) < 0.5
+      {
+        continue
+      }
+      last = point
+      stroke.points.append(CGPoint(x: CGFloat(point.x), y: CGFloat(point.y)))
+    }
+  }
+}

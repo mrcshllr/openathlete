@@ -51,7 +51,7 @@ struct TileMapView: View {
       let keys = isDimmed ? [] : visibleTiles(origin: origin, size: size, count: count)
 
       ZStack(alignment: .topLeading) {
-        isDimmed ? Color.black : Color(white: 0.82)
+        isDimmed ? Color.black : store.vector == nil ? Color(white: 0.82) : MapStyle.ground.color
         // Under the missing tiles, the coarser ones already here, enlarged
         ForEach(coarserTiles(for: keys), id: \.self) { key in
           if let image = store.images[key] {
@@ -75,6 +75,10 @@ struct TileMapView: View {
                 x: CGFloat(key.x) * tile - origin.x + tile / 2,
                 y: CGFloat(key.y) * tile - origin.y + tile / 2)
           }
+        }
+        if let vector = store.vector, !isDimmed {
+          VectorLabelLayer(map: vector, keys: keys, origin: origin, scale: scale)
+            .allowsHitTesting(false)
         }
         if let route {
           RouteLayer(route: route, origin: origin, scale: scale).allowsHitTesting(false)
@@ -131,5 +135,34 @@ struct TileMapView: View {
       for x in firstX...lastX { keys.append(TileKey(z: zoom, x: x, y: y)) }
     }
     return keys
+  }
+}
+
+/// The vector map's names and signs, upright over its squares. Chosen anew
+/// only when other squares show, so a finger moves finished pictures.
+private struct VectorLabelLayer: View {
+  let map: VectorMap
+  let keys: [TileKey]
+  let origin: CGPoint
+  let scale: CGFloat
+  @State private var labels: [VectorMap.Label] = []
+
+  var body: some View {
+    Canvas { context, size in
+      let display = CGRect(origin: .zero, size: size)
+      for label in labels {
+        let box = CGRect(
+          x: label.id.world.x * scale - origin.x + label.offset.x,
+          y: label.id.world.y * scale - origin.y + label.offset.y,
+          width: label.image.size.width, height: label.image.size.height)
+        if box.intersects(display) { context.draw(Image(uiImage: label.image), in: box) }
+      }
+    }
+    .task(id: keys) {
+      let covered = keys.filter(map.covers)
+      let placed = covered.isEmpty ? [] : await map.labels(for: covered)
+      // The finger or the crown was faster: the next ones are on their way
+      if !Task.isCancelled { labels = placed }
+    }
   }
 }

@@ -6,14 +6,18 @@ import SwiftUI
 @Observable
 final class MapCamera {
   /// Close to far, each half the scale of the one before: from about 200 m
-  /// to 3.4 km across the display at 47° north
-  static let zooms = [17, 16, 15, 14, 13]
+  /// to 3.4 km across the display at 47° north, the vector map from 100 m to
+  /// 6.8 km
+  var zooms: [Int] { tiles.vector == nil ? [17, 16, 15, 14, 13] : VectorMap.zooms }
 
-  private(set) var level = 0
+  private(set) var zoom = 17
+  var level: Int { zooms.firstIndex(of: zoom) ?? 0 }
+  private let tiles: TileStore
+
+  init(tiles: TileStore = .shared) { self.tiles = tiles }
+
   /// Counts the crown's steps, also those at either end: each shows the scale
   private(set) var turns = 0
-
-  var zoom: Int { Self.zooms[level] }
 
   /// The middle of a map moved by hand; nil follows the position
   private(set) var movedCenter: CGPoint?
@@ -44,7 +48,7 @@ final class MapCamera {
   }
 
   func zoom(in steps: Int) {
-    level = min(Self.zooms.count - 1, max(0, level - steps))
+    zoom = zooms[min(zooms.count - 1, max(0, level - steps))]
     turns += 1
   }
 }
@@ -128,7 +132,7 @@ struct MapPageView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Karte vergrößern")
-        .accessibilityValue("Zoomstufe \(MapCamera.zooms.count - camera.level) von \(MapCamera.zooms.count)")
+        .accessibilityValue("Zoomstufe \(camera.zooms.count - camera.level) von \(camera.zooms.count)")
         .overlay(alignment: .top) { ClockBand() }
         .overlay(alignment: .topLeading) {
           MapStatus().offset(x: 30, y: clockLine - 9)
@@ -340,7 +344,7 @@ private struct ZoomLevels: View {
 
   var body: some View {
     VStack(spacing: 3) {
-      ForEach(MapCamera.zooms.indices, id: \.self) { index in
+      ForEach(camera.zooms.indices, id: \.self) { index in
         Capsule()
           .fill(index == camera.level ? Color.green : Color.white.opacity(0.5))
           .frame(width: 5, height: index == camera.level ? 13 : 5)
@@ -351,7 +355,7 @@ private struct ZoomLevels: View {
     .background(.black.opacity(0.7), in: Capsule())
     .animation(.easeOut(duration: 0.15), value: camera.level)
     .accessibilityElement()
-    .accessibilityLabel("Zoomstufe \(MapCamera.zooms.count - camera.level) von \(MapCamera.zooms.count)")
+    .accessibilityLabel("Zoomstufe \(camera.zooms.count - camera.level) von \(camera.zooms.count)")
     .allowsHitTesting(false)
   }
 }
