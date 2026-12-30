@@ -129,6 +129,62 @@ final class RouteFollowerTests: XCTestCase {
     XCTAssertEqual(follower.progress, 1400, accuracy: 30)
   }
 
+  func testTurningBeforeTheRouteDoes() {
+    let way: [(Double, Double)] = [(0, 0), (1000, 0), (0, 0)]
+    for short in [5.0, 20, 60, 300] {
+      let follower = RouteFollower(
+        route: route(way, waypoints: [.init(name: "Wende", distance: 1000, lap: true)]), kind: .run)
+      var time = 0.0
+      let out = walk(follower, [(0, 0), (1000 - short, 0)], from: &time)
+      // Within its 10 m the turn was reached, further off it is left out
+      XCTAssertEqual(out, short <= 10 ? [.waypoint(0)] : [], "\(short) m short")
+      let back = walk(follower, [(1000 - short, 0), (400, 0)], from: &time, step: 3, seconds: 1)
+      XCTAssertEqual(back, [], "\(short) m short")
+      XCTAssertEqual(follower.progress, 1600, accuracy: 10, "\(short) m short")
+      XCTAssertEqual(follower.status().end.distance, 400, accuracy: 10, "\(short) m short")
+      XCTAssertEqual(follower.status().waypoint.name, "Ziel")
+      XCTAssertEqual(walk(follower, [(400, 0), (0, 0)], from: &time), [.finished])
+    }
+  }
+
+  func testAFewStepsBackAreNotATurn() {
+    let way: [(Double, Double)] = [(0, 0), (1000, 0), (0, 0)]
+    let follower = RouteFollower(
+      route: route(way, waypoints: [.init(name: "Wende", distance: 1000, lap: true)]), kind: .run)
+    var time = 0.0
+    // 30 m back for a glove on the way out
+    walk(follower, [(0, 0), (600, 0), (570, 0)], from: &time)
+    XCTAssertEqual(follower.progress, 570, accuracy: 10)
+    XCTAssertEqual(walk(follower, [(570, 0), (1000, 0)], from: &time), [.waypoint(0)])
+  }
+
+  func testGoingBackOnAWayOutAndBackFindsItsLegAgain() {
+    let way: [(Double, Double)] = [(0, 0), (1000, 0), (0, 0)]
+    let follower = RouteFollower(
+      route: route(way, waypoints: [.init(name: "Wende", distance: 1000, lap: true)]), kind: .run)
+    var time = 0.0
+    // 80 m back on the way out reads as a turn, until the way leads on
+    walk(follower, [(0, 0), (600, 0), (520, 0)], from: &time)
+    XCTAssertEqual(follower.progress, 1480, accuracy: 10)
+    XCTAssertEqual(walk(follower, [(520, 0), (700, 0)], from: &time), [])
+    XCTAssertEqual(follower.progress, 700, accuracy: 10)
+    XCTAssertEqual(follower.status().waypoint.name, "Wende")
+    XCTAssertEqual(walk(follower, [(700, 0), (1000, 0), (500, 0)], from: &time), [.waypoint(0)])
+    // And 80 m back up on the way home, then down for good
+    XCTAssertEqual(walk(follower, [(500, 0), (580, 0), (0, 0)], from: &time), [.finished])
+    XCTAssertEqual(follower.progress, 2000, accuracy: 10)
+  }
+
+  func testGoingBackWhereTheRouteDoesNotIsGoingBack() {
+    // One way, and switchbacks whose next leg lies 30 m beside
+    let legs: [(Double, Double)] = [(0, 0), (500, 0), (500, 30), (0, 30)]
+    let follower = RouteFollower(route: route(legs), kind: .run)
+    var time = 0.0
+    walk(follower, [(0, 0), (400, 0), (200, 0)], from: &time)
+    XCTAssertEqual(follower.progress, 200, accuracy: 10)
+    XCTAssertEqual(follower.status().end.distance, 830, accuracy: 10)
+  }
+
   func testLeavingAndComingBack() throws {
     let follower = RouteFollower(
       route: route(
