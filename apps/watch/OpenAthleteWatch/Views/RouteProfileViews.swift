@@ -138,11 +138,13 @@ private struct ProfileChart {
     self.to = to
     self.size = size
     // A point every 1.5 pt is as fine as the display shows
-    line = heights.line(from: from, to: to, points: max(2, Int(size.width / 1.5)))
-    let altitudes = line.map(\.altitude)
-    low = altitudes.min() ?? 0
+    let line = heights.line(from: from, to: to, points: max(2, Int(size.width / 1.5)))
+    let altitudes = line.map { $0.altitude }
+    let low: Double = altitudes.min() ?? 0
     // Flat ground stays flat: at least 30 m from bottom to top
-    let range = max(30, (altitudes.max() ?? 0) - low)
+    let range: Double = max(30, (altitudes.max() ?? 0) - low)
+    self.line = line
+    self.low = low
     scale = max(0, size.height - top - Self.floor) / CGFloat(range)
   }
 
@@ -174,7 +176,7 @@ private struct ProfileChart {
   }
 
   /// Where the line's points lie, for what is drawn stretch by stretch
-  var places: [Double] { line.map(\.distance) }
+  var places: [Double] { line.map { $0.distance } }
 }
 
 private func positionDot(_ context: GraphicsContext, at point: CGPoint) {
