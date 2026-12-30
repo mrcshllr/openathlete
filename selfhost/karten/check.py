@@ -95,6 +95,12 @@ def check(out, package):
             if not sizes[name]:
                 problems.append(f"nothing in {name}")
         problems += heights(vector, height, wanted)
+        # 6 km without a single path mean that the extracts of OpenStreetMap end there
+        empty = [(x, y) for x, y in tiles(bbox, 12) if "way" not in mapbox_vector_tile.decode(
+            gzip.decompress(vector.get(12, x, y) or gzip.compress(b"")))]
+        if empty:
+            problems.append(f"no ways in {len(empty)} tiles of zoom 12, such as {empty[:5]}: "
+                            "does gebiete.json name extracts for the whole area?")
         print(f"{package['id']}: {len(wanted)} tiles looked at, the largest {largest // 1024} kB")
         for name in LAYERS:
             print(f"  {name:9} {sizes[name]:7}  {dict(kinds[name].most_common())}")

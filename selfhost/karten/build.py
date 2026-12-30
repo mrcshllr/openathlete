@@ -56,7 +56,14 @@ def cut_osm(urls, given, bbox, work):
         run("osmium", "extract", "--overwrite", "--set-bounds", "--strategy=smart",
             "-b", ",".join(map(str, bbox)), "-o", cuts[-1], file)
     part = work / "part.osm.pbf"
-    run("osmium", "merge", "--overwrite", "-o", part, *cuts)
+    if len(cuts) == 1:
+        cuts[0].rename(part)
+    else:
+        # The extracts overlap and may be a day apart: of two versions, only the newer one counts
+        both = work / "both.osm.pbf"
+        run("osmium", "merge", "--overwrite", "-o", both, *cuts)
+        run("osmium", "time-filter", "--overwrite", "-o", part, both)
+        both.unlink()
     part.rename(result)
     return result
 
