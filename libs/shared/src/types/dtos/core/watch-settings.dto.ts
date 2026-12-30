@@ -161,6 +161,11 @@ export const WATCH_AUTO_LAPS = [
   10000,
 ] as const;
 
+/** Meters around a waypoint within which it counts as reached */
+export const WATCH_WAYPOINT_RADII = [10, 25, 50, 100] as const;
+/** What the route's line alone gives, and what a watch app without the setting does */
+export const WATCH_DEFAULT_WAYPOINT_RADIUS = 10;
+
 /** Any name passes: a watch newer than the server may know fields it does not */
 const watchFieldNameSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 
@@ -182,6 +187,11 @@ export const watchSportSettingsSchema = z.object({
   waypointLaps: z.boolean().optional(),
   /** Vibrate when leaving the route, and back on it */
   offRouteAlerts: z.boolean().optional(),
+  /**
+   * Meters around a waypoint within which it counts as reached, for its lap
+   * and its notice. Left out by a watch app older than the setting.
+   */
+  waypointRadius: z.number().min(10).max(500).optional(),
   showMap: z.boolean(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
@@ -317,6 +327,7 @@ export function defaultWatchSportSettings(
     autoLapMeters: kind === 'bike' ? 5000 : sport === 'running' ? 1000 : null,
     waypointLaps: true,
     offRouteAlerts: true,
+    waypointRadius: WATCH_DEFAULT_WAYPOINT_RADIUS,
     showMap: true,
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],

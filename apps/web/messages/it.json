@@ -5258,6 +5258,8 @@
   "watch_field_end": "Fine percorso: {field}",
   "watch_waypoint_laps": "Giro a ogni waypoint",
   "watch_waypoint_laps_description": "Su un percorso con waypoint, sono questi a creare i giri al posto della distanza.",
+  "watch_waypoint_radius": "Waypoint raggiunto entro",
+  "watch_waypoint_radius_description": "Un waypoint vale come raggiunto entro questa distanza, anche se gli passi accanto fuori dal percorso. Un valore più grande fa partire il giro prima.",
   "watch_off_route": "Avviso fuori percorso",
   "watch_off_route_description": "Vibra quando lasci il percorso e quando vi ritorni.",
   "routes_tab": "Percorsi",

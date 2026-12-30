@@ -49,6 +49,20 @@ describe('watch settings', () => {
     expect(watchSportSettingsSchema.safeParse(seven).success).toBe(false);
   });
 
+  it('takes settings of a watch older than the radius of a waypoint', () => {
+    const { waypointRadius, ...older } = defaultWatchSportSettings('hiking');
+    expect(waypointRadius).toBe(10);
+    expect(watchSportSettingsSchema.parse(older)).toEqual(older);
+    expect(
+      watchSportSettingsSchema.parse({ ...older, waypointRadius: 50 })
+        .waypointRadius,
+    ).toBe(50);
+    expect(
+      watchSportSettingsSchema.safeParse({ ...older, waypointRadius: 0 })
+        .success,
+    ).toBe(false);
+  });
+
   it('lays the values under the map and of the interval page out in one row or two', () => {
     const rows = [1, 2, 3, 4, 5, 6].map((count) =>
       watchMapRows(Array<string>(count).fill('time')).map((row) => row.length),

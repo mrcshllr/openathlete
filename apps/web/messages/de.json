@@ -5258,6 +5258,8 @@
   "watch_field_end": "Ende: {field}",
   "watch_waypoint_laps": "Auto-Runde am Wegpunkt",
   "watch_waypoint_laps_description": "Auf einer Route mit Wegpunkten machen diese die Runden, nicht die Distanz.",
+  "watch_waypoint_radius": "Wegpunkt erreicht ab",
+  "watch_waypoint_radius_description": "In diesem Umkreis gilt ein Wegpunkt als erreicht, auch wenn du neben der Route an ihm vorbeigehst. Ein größerer Wert setzt die Runde früher.",
   "watch_off_route": "Abseits-Alarm",
   "watch_off_route_description": "Vibriert, wenn du die Route verlässt und wenn du wieder auf ihr bist.",
   "routes_tab": "Routen",

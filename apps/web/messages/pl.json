@@ -5258,6 +5258,8 @@
   "watch_field_end": "Koniec trasy: {field}",
   "watch_waypoint_laps": "Okrążenie w każdym punkcie trasy",
   "watch_waypoint_laps_description": "Na trasie z punktami to one wyznaczają okrążenia zamiast dystansu.",
+  "watch_waypoint_radius": "Punkt osiągnięty w promieniu",
+  "watch_waypoint_radius_description": "W tym promieniu punkt liczy się jako osiągnięty, także gdy mijasz go obok trasy. Większa wartość zaczyna okrążenie wcześniej.",
   "watch_off_route": "Alarm zejścia z trasy",
   "watch_off_route_description": "Wibruje, gdy zejdziesz z trasy i gdy na nią wrócisz.",
   "routes_tab": "Trasy",

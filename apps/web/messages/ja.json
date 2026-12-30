@@ -5258,6 +5258,8 @@
   "watch_field_end": "ルート終点：{field}",
   "watch_waypoint_laps": "ウェイポイントごとにラップ",
   "watch_waypoint_laps_description": "ウェイポイントのあるルートでは、距離の代わりにウェイポイントでラップを区切ります。",
+  "watch_waypoint_radius": "ウェイポイント到達の範囲",
+  "watch_waypoint_radius_description": "この距離以内でウェイポイントに到達したとみなします。ルートの脇を通過した場合も同じです。値を大きくするとラップが早く区切られます。",
   "watch_off_route": "ルート逸脱アラート",
   "watch_off_route_description": "ルートから外れたときと戻ったときに振動します。",
   "routes_tab": "ルート",

@@ -154,6 +154,12 @@ beim Öffnen und behält sie für unterwegs. Vor dem Start wählst du die Route 
 - **Auto-Runde am Wegpunkt:** ersetzt auf einer Route die Auto-Runde nach Distanz; 5 Sekunden
   lang erscheinen die Werte der Runde und der nächste Wegpunkt. Während einer geplanten
   Einheit machen deren Schritte die Runden, der Wegpunkt meldet sich dann nur.
+- **Wegpunkt erreicht ab:** je Sportart 10, 25, 50 oder 100 m (Einstellungen > Sportart >
+  Runden, oder in der App unter Apple Watch). Mit 10 m entscheidet die Linie der Route: 10 m
+  vor dem Wegpunkt gilt er als erreicht. Ein größerer Wert ist ein Umkreis um den Wegpunkt
+  und zählt auch, wenn du neben der Route an ihm vorbeigehst. Er gilt nur für den nächsten
+  Wegpunkt und erst, wenn auf der Route höchstens noch der doppelte Radius bis zu ihm fehlt,
+  damit Serpentinen und Rückwege nicht zu früh auslösen. Das Ende der Route zählt genauso.
 - **Abseits der Route:** nach 10 Sekunden mit mehr als 40 m Abstand vibriert die Uhr und zeigt
   Entfernung und Richtung zurück. Beides ist je Sportart abschaltbar.
 

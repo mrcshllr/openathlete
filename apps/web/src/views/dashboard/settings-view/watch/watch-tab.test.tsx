@@ -141,6 +141,23 @@ describe('Apple Watch settings', () => {
     expect(element.querySelectorAll('[data-watch-slot]')).toHaveLength(1);
   });
 
+  it('shows the radius of a waypoint, and that of a watch app older than it', async () => {
+    api.getSettings.mockResolvedValue({
+      sports: [entry({ ...running, waypointRadius: 50 })],
+    });
+    await render();
+    const radius = () =>
+      element.querySelector('#watch-waypoint-radius')?.textContent;
+    expect(radius()).toBe('50 m');
+    await act(async () => root.unmount());
+
+    const { waypointRadius: _, ...older } = running;
+    api.getSettings.mockResolvedValue({ sports: [entry(older)] });
+    root = createRoot(element);
+    await render();
+    expect(radius()).toBe('10 m');
+  });
+
   it('goes back to what is saved when saving fails', async () => {
     api.saveSettings.mockRejectedValue(new Error('synthetic failure'));
     await render();

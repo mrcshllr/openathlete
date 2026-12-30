@@ -193,6 +193,33 @@ struct WaypointLapsToggle: View {
   }
 }
 
+/// How near a waypoint counts as reached: for its lap, its notice and the
+/// values to the next one
+struct WaypointRadiusPicker: View {
+  let sport: Sport
+  @Environment(SettingsStore.self) private var store
+
+  var body: some View {
+    Picker(
+      "Wegpunkt erreicht ab",
+      selection: Binding(
+        get: { store.settings(for: sport).waypointReach },
+        set: { value in store.update(sport) { $0.waypointRadius = value } })
+    ) {
+      ForEach(choices, id: \.self) { metres in
+        Text("\(Int(metres)) m").tag(metres)
+      }
+    }
+  }
+
+  /// With a value set in the app that is not among the watch's
+  private var choices: [Double] {
+    let current = store.settings(for: sport).waypointReach
+    let radii = SportSettings.waypointRadii
+    return radii.contains(current) ? radii : (radii + [current]).sorted()
+  }
+}
+
 // MARK: - During the recording
 
 /// What the route has to say, for 5 s over whatever page is shown

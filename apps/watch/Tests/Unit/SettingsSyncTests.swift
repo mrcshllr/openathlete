@@ -98,6 +98,22 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertTrue(store.settings(for: .hiking).hasOffRouteAlerts)
   }
 
+  func testWaypointRadius() throws {
+    let store = SettingsStore(defaults: defaults)
+    // What the line alone gave before the setting
+    XCTAssertEqual(store.settings(for: .hiking).waypointReach, 10)
+    var value = RemoteSportSettings(.defaults(for: .hiking))
+    XCTAssertEqual(value.waypointRadius, 10)
+    value.waypointRadius = 50
+    store.take(value, for: .hiking, sent: nil)
+    XCTAssertEqual(store.settings(for: .hiking).waypointReach, 50)
+    XCTAssertEqual(RemoteSportSettings(store.settings(for: .hiking)).waypointRadius, 50)
+    // A server older than it answers without
+    value.waypointRadius = nil
+    store.take(value, for: .hiking, sent: nil)
+    XCTAssertEqual(store.settings(for: .hiking).waypointReach, 50)
+  }
+
   func testMapValues() throws {
     let store = SettingsStore(defaults: defaults)
     XCTAssertEqual(store.settings(for: .running).mapValues, [.distance, .ascent])
@@ -157,8 +173,8 @@ final class SettingsSyncTests: XCTestCase {
     let settings = try XCTUnwrap(json["settings"] as? [String: Any])
     XCTAssertEqual(
       Set(settings.keys),
-      ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "showMap", "mapFields",
-       "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
+      ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "waypointRadius", "showMap",
+       "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
     XCTAssertEqual((settings["alarms"] as? [String: Any])?.count, 6)

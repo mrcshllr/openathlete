@@ -5258,6 +5258,8 @@
   "watch_field_end": "Fin de la ruta: {field}",
   "watch_waypoint_laps": "Vuelta en cada punto de paso",
   "watch_waypoint_laps_description": "En una ruta con puntos de paso, estos marcan las vueltas en lugar de la distancia.",
+  "watch_waypoint_radius": "Punto de paso alcanzado a",
+  "watch_waypoint_radius_description": "Un punto de paso cuenta como alcanzado dentro de este radio, también si pasas junto a él fuera de la ruta. Un valor mayor marca la vuelta antes.",
   "watch_off_route": "Aviso de salida de ruta",
   "watch_off_route_description": "Vibra cuando sales de la ruta y cuando vuelves a ella.",
   "routes_tab": "Rutas",

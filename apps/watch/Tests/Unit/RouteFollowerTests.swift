@@ -151,6 +151,72 @@ final class RouteFollowerTests: XCTestCase {
     XCTAssertEqual(follower.progress, 900, accuracy: 10)
   }
 
+  func testAWiderRadiusReachesAWaypointEarlier() {
+    let waypoints: [RouteWaypoint] = [.init(name: "Hütte", distance: 400, lap: true)]
+    let line: [(Double, Double)] = [(0, 0), (1000, 0)]
+    let narrow = RouteFollower(route: route(line, waypoints: waypoints), kind: .run)
+    let wide = RouteFollower(route: route(line, waypoints: waypoints), kind: .run)
+    wide.radius = 50
+    var time = 0.0
+    XCTAssertEqual(walk(narrow, [(0, 0), (345, 0)], from: &time), [])
+    XCTAssertEqual(walk(narrow, [(345, 0), (355, 0)], from: &time), [])
+    XCTAssertEqual(walk(narrow, [(355, 0), (395, 0)], from: &time), [.waypoint(0)])
+    time = 0
+    XCTAssertEqual(walk(wide, [(0, 0), (345, 0)], from: &time), [])
+    XCTAssertEqual(walk(wide, [(345, 0), (355, 0)], from: &time), [.waypoint(0)])
+    XCTAssertEqual(wide.status().waypoint.name, "Ziel")
+    // Not a second time at its place
+    XCTAssertEqual(walk(wide, [(355, 0), (500, 0)], from: &time), [])
+  }
+
+  func testAWaypointPassedBesideTheRouteCountsWithinItsRadius() {
+    let waypoints: [RouteWaypoint] = [
+      .init(name: "Hütte", distance: 500, lap: true),
+      .init(name: "Danach", distance: 1500, lap: true),
+    ]
+    let line: [(Double, Double)] = [(0, 0), (2000, 0)]
+    // Off the route 80 m before the hut, past it 45 m to the side
+    let around: [(Double, Double)] = [(420, 0), (420, 45), (560, 45)]
+    let wide = RouteFollower(route: route(line, waypoints: waypoints), kind: .run)
+    wide.radius = 50
+    var time = 0.0
+    walk(wide, [(0, 0), (420, 0)], from: &time)
+    XCTAssertEqual(walk(wide, around, from: &time), [.left, .waypoint(0)])
+    XCTAssertEqual(wide.status().waypoint.name, "Danach")
+    XCTAssertEqual(walk(wide, [(560, 45), (600, 0), (700, 0)], from: &time), [.back])
+
+    // Without a radius the line alone decides, and the hut is left out
+    let narrow = RouteFollower(route: route(line, waypoints: waypoints), kind: .run)
+    time = 0
+    walk(narrow, [(0, 0), (420, 0)], from: &time)
+    XCTAssertEqual(walk(narrow, around, from: &time), [.left])
+    XCTAssertEqual(walk(narrow, [(560, 45), (600, 0), (700, 0)], from: &time), [.back])
+    XCTAssertEqual(narrow.status().waypoint.name, "Danach")
+  }
+
+  func testARadiusDoesNotReachAcrossSwitchbacks() {
+    // The waypoint lies 30 m above the first leg, 970 m of route further on
+    let legs: [(Double, Double)] = [(0, 0), (500, 0), (500, 30), (0, 30)]
+    let follower = RouteFollower(
+      route: route(legs, waypoints: [.init(name: "Oben", distance: 1000, lap: true)]), kind: .run)
+    follower.radius = 50
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(0, 0), (500, 0), (500, 30), (100, 30)], from: &time), [])
+    XCTAssertEqual(walk(follower, [(100, 30), (70, 30)], from: &time), [.waypoint(0)])
+  }
+
+  func testTheEndCountsWithinTheRadiusToo() {
+    let follower = RouteFollower(
+      route: route([(0, 0), (1000, 0)], waypoints: [.init(name: "Gipfel", distance: 1000, lap: true)]),
+      kind: .run)
+    follower.radius = 100
+    var time = 0.0
+    XCTAssertEqual(walk(follower, [(0, 0), (890, 0)], from: &time), [])
+    // Together, so that the end does not close a second lap
+    XCTAssertEqual(walk(follower, [(890, 0), (910, 0)], from: &time), [.waypoint(0), .finished])
+    XCTAssertEqual(walk(follower, [(910, 0), (1000, 0)], from: &time), [])
+  }
+
   func testTheWayToTheStartIsNotOffRoute() {
     let follower = RouteFollower(route: route([(0, 0), (1000, 0)]), kind: .run)
     var time = 0.0

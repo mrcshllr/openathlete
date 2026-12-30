@@ -82,6 +82,12 @@ struct SportSettings: Codable, Hashable {
   var waypointLaps: Bool?
   var hasWaypointLaps: Bool { waypointLaps ?? true }
 
+  /// Metres around a waypoint within which it counts as reached. The
+  /// smallest is what the route's line alone gives.
+  static let waypointRadii: [Double] = [10, 25, 50, 100]
+  var waypointRadius: Double?
+  var waypointReach: Double { waypointRadius ?? Self.waypointRadii[0] }
+
   /// Vibrate when leaving the route, and back on it
   var offRouteAlerts: Bool?
   var hasOffRouteAlerts: Bool { offRouteAlerts ?? true }

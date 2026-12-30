@@ -5258,6 +5258,8 @@
   "watch_field_end": "End of route: {field}",
   "watch_waypoint_laps": "Lap at each waypoint",
   "watch_waypoint_laps_description": "On a route with waypoints, these make the laps instead of the distance.",
+  "watch_waypoint_radius": "Waypoint reached within",
+  "watch_waypoint_radius_description": "A waypoint counts as reached within this distance, also when you pass it beside the route. A larger value starts the lap earlier.",
   "watch_off_route": "Off-route alert",
   "watch_off_route_description": "Vibrates when you leave the route, and when you are back on it.",
   "routes_tab": "Routes",
