@@ -87,7 +87,7 @@ struct MapSetupView: View {
       case .bike:
         Text(
           "Radrouten und Radwege pink, MTB-Routen orange, unbefestigte Wege gestrichelt, schwere "
-            + "Trails ab S3 gepunktet. Fehlen die Routen, erstelle das Gebiet in der App neu.")
+            + "Trails ab S3 gepunktet. Fehlen die Routen, tippe beim Gebiet in der App auf „Karte aktualisieren“.")
       }
     }
   }

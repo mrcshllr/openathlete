@@ -269,7 +269,7 @@ Schutzgebiete und Sperrungen sind in den Kartenpaketen noch nicht enthalten.
 
 Die Bikekarte zeigt markierte Radrouten und Radwege (pink) und MTB-Routen (orange) mit ihrer Nummer,
 unbefestigte Wege gestrichelt, schwere Trails ab S3 gepunktet und Wege mit Radverbot blass. Gebiete, die
-vor dem 31.12.2026 erstellt wurden, enthalten die Routen nicht: Erstelle sie in der App neu.
+vor dem 31.12.2026 erstellt wurden, enthalten die Routen nicht: Tippe beim Gebiet in der App auf „Karte aktualisieren“.
 
 **Während der Aktivität** stellst du die Karte über „Karte“ auf der Steuerungsseite (ganz links) oder mit
 dem Ebenen-Knopf auf der großen Karte ein: Kartenart, Kartenbild, was darauf zu sehen ist (Höhenlinien,
