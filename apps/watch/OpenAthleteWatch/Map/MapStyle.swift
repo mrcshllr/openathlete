@@ -3,11 +3,65 @@ import Foundation
 /// How the vector map looks. The raw value is stored in the settings: never
 /// rename a case.
 enum MapSeason: String, CaseIterable, Codable, Identifiable {
-  case summer, winter
+  case summer, winter, bike
 
   var id: String { rawValue }
 
-  var title: String { self == .winter ? "Winter" : "Sommer" }
+  var title: String {
+    switch self {
+    case .summer: return "Sommer"
+    case .winter: return "Winter"
+    case .bike: return "Bike"
+    }
+  }
+
+  /// What can be left out of it, WATCH_MAP_LAYERS of the server
+  var layers: [MapLayer] {
+    switch self {
+    case .summer: return [.contours, .hikingRoutes, .pois]
+    case .winter: return [.contours, .skiTours, .pistes, .nordic, .pois]
+    case .bike: return [.contours, .cycleRoutes, .mtbRoutes, .pois]
+    }
+  }
+}
+
+/// What the vector map shows unless it is hidden. The raw value is stored in
+/// the settings: never rename a case.
+enum MapLayer: String, CaseIterable, Codable, Identifiable {
+  case contours, hikingRoutes, cycleRoutes, mtbRoutes, skiTours, pistes, nordic, pois
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .contours: return "Höhenlinien"
+    case .hikingRoutes: return "Wanderrouten"
+    case .cycleRoutes: return "Radrouten"
+    case .mtbRoutes: return "MTB-Routen"
+    case .skiTours: return "Skitouren"
+    case .pistes: return "Pisten"
+    case .nordic: return "Loipen"
+    case .pois: return "Gipfel, Hütten, Wasser"
+    }
+  }
+}
+
+/// How the map is set up for a sport
+struct MapSetup: Equatable {
+  var season = MapSeason.summer
+  var overlay = MapOverlay.none
+  /// Layers of the other seasons stay as they are
+  var hidden: Set<MapLayer> = []
+
+  func shows(_ layer: MapLayer) -> Bool {
+    season.layers.contains(layer) && !hidden.contains(layer)
+  }
+
+  func showing(_ layer: MapLayer, _ isShown: Bool) -> MapSetup {
+    var new = self
+    new.hidden = isShown ? hidden.subtracting([layer]) : hidden.union([layer])
+    return new
+  }
 }
 
 /// How the vector map looks: which part of the data is drawn at which zoom,
@@ -41,6 +95,8 @@ enum MapStyle {
     /// and until which
     var until = 99
     var pen: Pen
+    /// The layer it goes with, if that can be hidden
+    var part: MapLayer?
     /// Lines keep their width on paper, contours at every zoom
     var grows = true
     var takes: (VectorTile.Feature) -> Bool = { _ in true }
@@ -54,8 +110,14 @@ enum MapStyle {
     season == .winter ? winterAreas : areas
   }
 
-  static func lines(_ season: MapSeason) -> [Rule] {
-    season == .winter ? winterLines : lines
+  static func lines(_ season: MapSeason, hiding hidden: Set<MapLayer> = []) -> [Rule] {
+    let rules: [Rule]
+    switch season {
+    case .summer: rules = lines
+    case .winter: rules = winterLines
+    case .bike: rules = bikeLines
+    }
+    return rules.filter { rule in !(rule.part.map(hidden.contains) ?? false) }
   }
 
   /// Wider when closer, against the widths below at zoom 16
@@ -132,17 +194,17 @@ enum MapStyle {
       way(["via_ferrata"], from: 14, 0x3A3A3A, 1.4, dash: [1.4, 3.4]),
     ] + rails + [
       // Downhill in the colours of its signs
-      piste("downhill", 0x55606C, 3.6) { !pisteColors.keys.contains($0.difficulty) },
+      piste("downhill", 0x55606C, 3.6, .pistes) { !pisteColors.keys.contains($0.difficulty) },
     ] + pisteColors.sorted { $0.key < $1.key }.map { difficulty, color in
-      piste("downhill", color, 3.6) { $0.difficulty == difficulty }
+      piste("downhill", color, 3.6, .pistes) { $0.difficulty == difficulty }
     } + [
-      piste("nordic", 0x0B8F8A, 2.2, dash: [6, 2]),
-      piste("sled", 0xE07B12, 2.6, dash: [2.5, 2.5]),
+      piste("nordic", 0x0B8F8A, 2.2, .nordic, dash: [6, 2]),
+      piste("sled", 0xE07B12, 2.6, .pistes, dash: [2.5, 2.5]),
       way(["lift"], from: 12, 0x222222, 1.6),
       way(["lift"], from: 13, 0x222222, 5, dash: [1.4, 12]),
       // On a white edge, to be seen on forest and over the slopes' colours
-      piste("skitour", 0xFFFFFF, 5, alpha: 0.85),
-      piste("skitour", 0x6A1FB0, 2.6, dash: [8, 2.5]),
+      piste("skitour", 0xFFFFFF, 5, .skiTours, alpha: 0.85),
+      piste("skitour", 0x6A1FB0, 2.6, .skiTours, dash: [8, 2.5]),
     ]
 
   /// Blue, red and black, as the signs beside the pistes in the Alps
@@ -152,27 +214,80 @@ enum MapStyle {
   ]
 
   private static func piste(
-    _ use: String, _ color: UInt32, _ width: Double, alpha: Double = 1, dash: [Double] = [],
-    _ also: @escaping (VectorTile.Feature) -> Bool = { _ in true }
+    _ use: String, _ color: UInt32, _ width: Double, _ part: MapLayer, alpha: Double = 1,
+    dash: [Double] = [], _ also: @escaping (VectorTile.Feature) -> Bool = { _ in true }
   ) -> Rule {
-    way(["piste"], from: 12, color, width, alpha: alpha, dash: dash) { $0.use == use && also($0) }
+    var rule = way(["piste"], from: 12, color, width, alpha: alpha, dash: dash) {
+      $0.use == use && also($0)
+    }
+    rule.part = part
+    return rule
   }
 
-  // MARK: In both
+  // MARK: Bike
+
+  /// For looking ahead on wheels: pale roads and quiet paths, so that the
+  /// routes stand out. What thin tyres do not like is dashed.
+  private static let bikeLines: [Rule] =
+    contours(0xA9713A, full: 0x9A6230) + water + [
+      Rule(layer: .building, from: 15, pen: .fill(Color(0xB5A595))),
+      Rule(layer: .boundary, from: 0, pen: .line(Color(0x8E4FA8, 0.7), width: 1.6, dash: [7, 3, 1.5, 3])),
+      // Broad bands under the ways, the mountain bike's inside the others'
+      ride("cycle", 0xC2188B, 8, .cycleRoutes, alpha: 0.5),
+      ride("mtb", 0xE8590C, 5, .mtbRoutes, alpha: 0.65),
+    ] + roads + [
+      way(["minor", "service"], from: 13, 0x8F8980, 1.2, dash: [4, 3]) { $0.surface == "unpaved" },
+      way(["track"], from: 13, 0xFFFFFF, 3.2, alpha: 0.8),
+      way(["track"], from: 13, 0x6B4A2B, 1.8, dash: [7, 2.5]) { $0.surface != "paved" },
+      way(["track"], from: 13, 0x6B4A2B, 1.8) { $0.surface == "paved" },
+      way(["footway"], from: 15, 0x9B8F88, 0.9, dash: [3, 2]) { $0.bike != "yes" },
+      // Where one pushes or is not allowed to ride at all, hardly there
+      way(["path"], from: 14, 0x8C8078, 1, dash: [2, 3]) { $0.bike == "no" && $0.mtb == nil },
+      way(["path"], from: 13, 0xFFFFFF, 2.6, alpha: 0.7) { $0.bike != "no" || $0.mtb != nil },
+      way(["path"], from: 13, 0x9A3B12, 1.5, dash: [4, 2.4]) {
+        ($0.bike != "no" || $0.mtb != nil) && $0.bike != "yes" && ($0.mtb ?? 0) < 3
+      },
+      // Harder single trails in dots
+      way(["path"], from: 13, 0x7A1010, 1.8, dash: [1.4, 2.6]) { ($0.mtb ?? 0) >= 3 },
+      // Cycleways
+      way(["path", "footway"], from: 13, 0xFFFFFF, 3.4) { $0.bike == "yes" && ($0.mtb ?? 0) < 3 },
+      way(["path", "footway"], from: 13, 0xC2188B, 1.9) {
+        $0.bike == "yes" && ($0.mtb ?? 0) < 3 && $0.surface != "unpaved"
+      },
+      way(["path", "footway"], from: 13, 0xC2188B, 1.9, dash: [5, 2.4]) {
+        $0.bike == "yes" && ($0.mtb ?? 0) < 3 && $0.surface == "unpaved"
+      },
+    ] + rails + [
+      way(["lift"], from: 13, 0x333333, 1.2),
+      way(["lift"], from: 13, 0x333333, 4, dash: [1.2, 12]),
+    ]
+
+  /// Marked routes; a package from before them has none
+  private static func ride(
+    _ kind: String, _ color: UInt32, _ width: Double, _ part: MapLayer, alpha: Double
+  ) -> Rule {
+    Rule(
+      layer: .cycle, from: 12, pen: .line(Color(color, alpha), width: width), part: part
+    ) { $0.kind == kind }
+  }
+
+  // MARK: In all
 
   private static func contours(_ color: UInt32, full: UInt32) -> [Rule] {
     [
       // Every 20 m; paler from afar, where a steep face would turn brown
       Rule(
         layer: .contour, from: 14, until: 14, pen: .line(Color(color, 0.4), width: 0.4),
+        part: .contours, grows: false
+      ) { !isFull($0) },
+      Rule(
+        layer: .contour, from: 15, pen: .line(Color(color, 0.55), width: 0.6), part: .contours,
         grows: false
       ) { !isFull($0) },
-      Rule(layer: .contour, from: 15, pen: .line(Color(color, 0.55), width: 0.6), grows: false) {
-        !isFull($0)
-      },
-      Rule(layer: .contour, from: 12, pen: .line(Color(full, 0.75), width: 0.9), grows: false) {
-        isFull($0)
-      },
+      Rule(
+        layer: .contour, from: 12, pen: .line(Color(full, 0.75), width: 0.9), part: .contours,
+        grows: false
+      ) { isFull($0) },
     ]
   }
 
@@ -230,7 +345,9 @@ enum MapStyle {
   ]
 
   private static let trails: [Rule] = trailColors.map { name, color in
-    Rule(layer: .trail, from: 13, pen: .line(Color(color, 0.42), width: 6)) {
+    Rule(
+      layer: .trail, from: 13, pen: .line(Color(color, 0.42), width: 6), part: .hikingRoutes
+    ) {
       trailName($0.color) == name
     }
   }

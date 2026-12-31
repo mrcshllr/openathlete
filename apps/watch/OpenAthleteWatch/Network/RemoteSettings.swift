@@ -24,6 +24,8 @@ struct RemoteSportSettings: Codable, Equatable {
   var mapOverlay: String?
   /// Missing from a server older than the winter map
   var mapSeason: String?
+  /// Missing from a server older than the layers one can hide
+  var mapHiddenLayers: [String]?
   /// Missing from a server older than the values under the map
   var mapFields: [String]?
   /// Missing from a server older than the values of the interval page
@@ -47,6 +49,7 @@ struct RemoteSportSettings: Codable, Equatable {
     // One only a newer watch app knows goes back as it came
     mapOverlay = settings.mapOverlay ?? MapOverlay.none.rawValue
     mapSeason = settings.mapSeason ?? MapSeason.summer.rawValue
+    mapHiddenLayers = settings.mapHiddenLayers ?? []
     mapFields = settings.mapValues.map(\.rawValue)
     intervalFields = settings.intervalValues.map(\.rawValue)
     intervalAlerts = settings.intervalAlerts
@@ -70,6 +73,7 @@ struct RemoteSportSettings: Codable, Equatable {
     try container.encode(mapHeadingUp, forKey: .mapHeadingUp)
     try container.encode(mapOverlay, forKey: .mapOverlay)
     try container.encode(mapSeason, forKey: .mapSeason)
+    try container.encode(mapHiddenLayers, forKey: .mapHiddenLayers)
     try container.encode(mapFields, forKey: .mapFields)
     try container.encode(intervalFields, forKey: .intervalFields)
     try container.encode(intervalAlerts, forKey: .intervalAlerts)
@@ -100,6 +104,7 @@ struct RemoteSportSettings: Codable, Equatable {
     if let mapHeadingUp { value.mapHeadingUp = mapHeadingUp }
     if let mapOverlay { value.mapOverlay = mapOverlay }
     if let mapSeason { value.mapSeason = mapSeason }
+    if let mapHiddenLayers { value.mapHiddenLayers = mapHiddenLayers }
     if let mapFields, !mapFields.isEmpty { value.mapFields = mapFields }
     if let intervalFields, !intervalFields.isEmpty { value.intervalFields = intervalFields }
     value.intervalAlerts = intervalAlerts

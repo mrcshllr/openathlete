@@ -91,10 +91,13 @@ final class VectorMap {
   }
 
   /// The labels of the squares, on a map with that direction up
-  func labels(for keys: [TileKey], heading: Double = 0) async -> [Label] {
+  func labels(
+    for keys: [TileKey], heading: Double = 0, setup: MapSetup = MapSetup()
+  ) async -> [Label] {
     await withCheckedContinuation { continuation in
       queue.async { [self] in
-        continuation.resume(returning: autoreleasepool { placedLabels(for: keys, heading: heading) })
+        continuation.resume(
+          returning: autoreleasepool { placedLabels(for: keys, heading: heading, setup: setup) })
       }
     }
   }
@@ -157,7 +160,9 @@ final class VectorMap {
     case .avalanche:
       if let avalanche = look.avalanche { hatch(avalanche, key, from: region.heights, side: side) }
     }
-    for stroke in painter.strokes(MapStyle.lines(look.season), tile) { stroke.draw(in: context) }
+    for stroke in painter.strokes(MapStyle.lines(look.season, hiding: look.hidden), tile) {
+      stroke.draw(in: context)
+    }
     return UIGraphicsGetImageFromCurrentImageContext()
   }
 
@@ -283,7 +288,7 @@ final class VectorMap {
     return grid
   }
 
-  private func placedLabels(for keys: [TileKey], heading: Double) -> [Label] {
+  private func placedLabels(for keys: [TileKey], heading: Double, setup: MapSetup) -> [Label] {
     guard let zoom = keys.first?.z else { return [] }
     // One square more all around: a label just outside takes its room, and
     // those inside stay when the map moves on
@@ -305,7 +310,8 @@ final class VectorMap {
       // Where areas overlap, what is marked on either of them
       let places = regions.filter { $0.package.covers(source) }
         .reduce(into: Set<MapPlace>()) { $0.formUnion($1.places) }
-      return LabelPlacer.candidates(in: tile(source), of: source, zoom: zoom, places: places)
+      return LabelPlacer.candidates(
+        in: tile(source), of: source, zoom: zoom, places: places, setup: setup)
     }.filter { area.contains($0.world) }
     let placer = LabelPlacer(
       zoom: zoom, scale: count * TileMapView.tileSize, heading: heading
@@ -418,7 +424,7 @@ extension MapLabel {
     case .water: return .italicSystemFont(ofSize: 11)
     case .poi: return .systemFont(ofSize: 11, weight: .semibold)
     case .road: return .systemFont(ofSize: 10, weight: .medium)
-    case .trail: return .systemFont(ofSize: 9, weight: .bold)
+    case .trail, .ride: return .systemFont(ofSize: 9, weight: .bold)
     case .contour: return .systemFont(ofSize: 9, weight: .medium)
     }
   }
@@ -429,11 +435,15 @@ extension MapLabel {
     case .contour: return MapStyle.Color(0x7A4B1E).uiColor
     case .water: return MapStyle.Color(0x14588F).uiColor
     case .trail(let color): return ["white", "yellow"].contains(color) ? .black : .white
+    case .ride: return .white
     default: return MapStyle.Color(0x1A1A1A).uiColor
     }
   }
 
   private var badge: UIColor? {
+    if case .ride(let kind) = look {
+      return MapStyle.Color(kind == "mtb" ? 0xC24A08 : 0xC2188B).uiColor
+    }
     guard case .trail(let color) = look else { return nil }
     let colors: [String: UInt32] = [
       "white": 0xFFFFFF, "black": 0x222222, "green": 0x1F7D37, "blue": 0x2159B5,

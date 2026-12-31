@@ -824,13 +824,9 @@ final class WorkoutManager: NSObject {
   }
 
   /// As `turnMap`
-  func choose(_ overlay: MapOverlay, _ season: MapSeason) {
-    settings.overlay = overlay
-    settings.season = season
-    SettingsStore.shared.update(sport) {
-      $0.overlay = overlay
-      $0.season = season
-    }
+  func setUpMap(_ setup: MapSetup) {
+    settings.mapSetup = setup
+    SettingsStore.shared.update(sport) { $0.mapSetup = setup }
   }
 
   /// The step's figures for 5 s over whatever page is shown
@@ -1431,7 +1427,10 @@ final class WorkoutManager: NSObject {
       settings.overlay =
         arguments.contains("-demoSlope")
         ? .slope : arguments.contains("-demoAvalancheMap") ? .avalanche : .none
-      settings.season = arguments.contains("-demoWinter") ? .winter : .summer
+      settings.season =
+        arguments.contains("-demoWinter")
+        ? .winter : arguments.contains("-demoBike") ? .bike : .summer
+      settings.mapHiddenLayers = nil
       if settings.overlay == .slope { settings.mapValues = [.slopeHere, .slopeAround] }
       if ProcessInfo.processInfo.arguments.contains("-demoRoute") { startDemoRoute() }
       if ProcessInfo.processInfo.arguments.contains("-demoSensorsLost") {

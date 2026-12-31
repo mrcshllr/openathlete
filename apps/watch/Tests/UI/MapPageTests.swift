@@ -188,7 +188,7 @@ final class MapPageTests: XCTestCase {
     sleep(4)
     keep("Hangneigung 1 Kartenseite")
     self.map.tap()
-    let layers = app.buttons["Kartenebenen"]
+    let layers = app.buttons["Karte einstellen"]
     XCTAssertTrue(layers.waitForExistence(timeout: 5))
     for _ in 0..<3 {
       XCUIDevice.shared.rotateDigitalCrown(delta: -0.3)
@@ -197,10 +197,11 @@ final class MapPageTests: XCTestCase {
     sleep(3)
     keep("Hangneigung 2 Große Karte")
     layers.tap()
-    XCTAssertTrue(app.buttons["Keine"].waitForExistence(timeout: 5))
-    keep("Hangneigung 3 Ebenen")
-    XCTAssertTrue(app.buttons["Winter"].exists)
+    XCTAssertTrue(app.buttons["Winter"].waitForExistence(timeout: 5))
+    keep("Hangneigung 3 Einstellungen")
+    scroll(to: app.buttons["Keine"])
     app.buttons["Keine"].tap()
+    app.buttons["Karte übernehmen"].tap()
     XCTAssertTrue(layers.waitForExistence(timeout: 5))
     sleep(3)
     keep("Hangneigung 4 Ohne")
@@ -227,11 +228,64 @@ final class MapPageTests: XCTestCase {
       let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
       keep("Lawinen \(age) Kartenseite")
       self.map.tap()
-      XCTAssertTrue(app.buttons["Kartenebenen"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["Karte einstellen"].waitForExistence(timeout: 5))
       XCTAssertTrue(note.waitForExistence(timeout: 10), "No word that the bulletin is: \(words)")
       sleep(3)
       keep("Lawinen \(age) Große Karte")
     }
+  }
+
+  /// During a recording: the map set up and the bulletin read, from the
+  /// controls and from the large map, and the crown back at the map after both
+  func testSetsUpTheMapAndReadsTheBulletin() throws {
+    let bundle = Bundle(for: Self.self)
+    let map = try XCTUnwrap(bundle.path(forResource: "zugspitze-map", ofType: "pmtiles"))
+    let bulletins = try XCTUnwrap(bundle.path(forResource: "avalanche-demo", ofType: "json"))
+    app.launchArguments = [
+      "-demoRecording", "-demoAvalancheMap", "-demoVectorMap", map, "-demoAvalanche", bulletins,
+    ]
+    app.launch()
+    XCTAssertTrue(page(1).waitForExistence(timeout: 60))
+    app.swipeRight()
+    XCTAssertTrue(page(0).waitForExistence(timeout: 5))
+    keep("Einstellen 1 Steuerung")
+    app.buttons["Lawinen"].tap()
+    XCTAssertTrue(app.navigationBars["Lagebericht"].waitForExistence(timeout: 5))
+    keep("Einstellen 2 Lagebericht")
+    app.navigationBars.buttons.firstMatch.tap()
+
+    XCTAssertTrue(app.buttons["Karte"].waitForExistence(timeout: 5))
+    app.buttons["Karte"].tap()
+    let bike = app.buttons["Bike"]
+    XCTAssertTrue(app.buttons["Vektorkarte"].waitForExistence(timeout: 5))
+    keep("Einstellen 3 Karte")
+    scroll(to: bike)
+    bike.tap()
+    let contours = app.switches["Höhenlinien"]
+    scroll(to: contours)
+    contours.tap()
+    keep("Einstellen 4 Ebenen")
+    app.buttons["Karte übernehmen"].tap()
+    XCTAssertTrue(page(0).waitForExistence(timeout: 5))
+
+    turn("to the map", by: 1) { self.page(200).exists }
+    sleep(4)
+    keep("Einstellen 5 Bikekarte ohne Höhenlinien")
+    self.map.tap()
+    let setUp = app.buttons["Karte einstellen"]
+    XCTAssertTrue(setUp.waitForExistence(timeout: 5))
+    setUp.tap()
+    XCTAssertTrue(app.buttons["Vektorkarte"].waitForExistence(timeout: 5))
+    app.buttons["Karte übernehmen"].tap()
+    XCTAssertTrue(setUp.waitForExistence(timeout: 5))
+    let zoom = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH 'Zoomstufe'")).firstMatch
+    let before = zoom.label
+    turn("the large map after its settings", by: -0.3) { zoom.label != before }
+  }
+
+  private func scroll(to element: XCUIElement) {
+    for _ in 0..<12 where !element.isHittable { app.swipeUp(velocity: .slow) }
   }
 
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }

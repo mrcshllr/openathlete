@@ -119,6 +119,9 @@ struct SportSettingsView: View {
           ) {
             ForEach(MapSeason.allCases) { Text($0.title).tag($0) }
           }
+          MapLayerToggles(
+            setup: settings.mapSetup,
+            change: { setup in store.update(sport) { $0.mapSetup = setup } })
           Toggle(
             "Karte über Mobilfunk laden",
             isOn: Binding(

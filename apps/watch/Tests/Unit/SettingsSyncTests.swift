@@ -165,6 +165,40 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertEqual(RemoteSportSettings(store.settings(for: .skiTouring)).mapOverlay, "runout")
   }
 
+  func testEachSportStartsWithItsMap() throws {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertEqual(store.settings(for: .roadBike).season, .bike)
+    XCTAssertEqual(store.settings(for: .skiTouring).season, .winter)
+    XCTAssertEqual(store.settings(for: .hiking).season, .summer)
+
+    // Settings of a watch app from before the choice of a map
+    store.update(.mountainBike) { $0.mapSeason = nil }
+    XCTAssertEqual(SettingsStore(defaults: defaults).settings(for: .mountainBike).season, .bike)
+    // One that was made stays
+    store.update(.mountainBike) { $0.season = .summer }
+    XCTAssertEqual(SettingsStore(defaults: defaults).settings(for: .mountainBike).season, .summer)
+  }
+
+  func testHiddenMapLayers() {
+    let store = SettingsStore(defaults: defaults)
+    XCTAssertEqual(store.settings(for: .roadBike).mapSetup, MapSetup(season: .bike))
+    var value = RemoteSportSettings(.defaults(for: .roadBike))
+    value.mapHiddenLayers = ["contours", "someNewLayer"]
+    store.take(value, for: .roadBike, sent: nil)
+    XCTAssertEqual(store.settings(for: .roadBike).mapSetup.hidden, [.contours])
+
+    // Changed during a recording; what only a newer version knows is not lost
+    store.update(.roadBike) { $0.mapSetup = $0.mapSetup.showing(.mtbRoutes, false) }
+    XCTAssertEqual(
+      RemoteSportSettings(store.settings(for: .roadBike)).mapHiddenLayers,
+      ["contours", "mtbRoutes", "someNewLayer"])
+
+    // A server older than it answers without
+    value.mapHiddenLayers = nil
+    store.take(value, for: .roadBike, sent: store.unsent[.roadBike])
+    XCTAssertEqual(store.settings(for: .roadBike).mapSetup.hidden, [.contours, .mtbRoutes])
+  }
+
   func testWaypointRadius() throws {
     let store = SettingsStore(defaults: defaults)
     // What the line alone gave before the setting
@@ -242,7 +276,7 @@ final class SettingsSyncTests: XCTestCase {
       Set(settings.keys),
       ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "waypointRadius",
        "routeProfile", "climbAlerts", "steepAlerts", "showMap", "mapHeadingUp", "mapOverlay",
-       "mapSeason",
+       "mapSeason", "mapHiddenLayers",
        "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
