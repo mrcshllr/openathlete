@@ -173,6 +173,7 @@ function Sports({
       >
         <Page
           key={sport}
+          sport={sport}
           settings={settings}
           update={(change) =>
             mutate({ sport, settings: { ...settings, ...change } })

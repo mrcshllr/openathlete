@@ -58,3 +58,23 @@ model WatchSportSettings {
   @@id([athleteId, sport])
   @@map("watch_sport_settings")
 }
+
+/// Data pages of the watch app saved under a name, to use in any sport.
+model WatchPreset {
+  // fields
+  watchPresetId Int    @id @default(autoincrement()) @map("watch_preset_id")
+  name          String
+  /// The pages of watchSportSettingsSchema
+  pages         Json
+
+  // relationships
+  athlete   Athlete @relation(fields: [athleteId], references: [athleteId], onDelete: Cascade)
+  athleteId Int     @map("athlete_id")
+
+  // timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([athleteId])
+  @@map("watch_preset")
+}

@@ -1,107 +1,240 @@
 import { m } from '@/paraglide/messages';
 import { cn } from '@/utils/shadcn';
+import { ReactNode } from 'react';
 
+import { FaceCell } from './watch-face-cell';
 import {
-  isGraphicWatchField,
-  watchMapRows,
-  watchPageRows,
-} from '@openathlete/shared';
+  DISPLAY,
+  FaceStyle,
+  PAGE,
+  Slot,
+  pageSlots,
+  valueSlots,
+} from './watch-face-layout';
+import { watchFieldLabel } from './watch-labels';
 
-import { WatchGraphic } from './watch-graphic';
-import { watchFieldLabel, watchFieldSample } from './watch-labels';
-
-/**
- * The page laid out as on the watch, on its black display in either theme,
- * with sample values. Each field is a button that changes it.
- */
-export function WatchPagePreview({
+function Cells({
   fields,
-  onSelect,
+  slots,
+  style,
 }: {
   fields: string[];
-  onSelect: (slot: number) => void;
+  slots: Slot[];
+  style: FaceStyle;
 }) {
-  const rows = watchPageRows(fields);
+  return slots.map(({ slot, x, y, size, rowFigure }) => (
+    <g key={slot} transform={`translate(${x} ${y})`}>
+      <FaceCell
+        field={fields[slot]}
+        size={size}
+        rowFigure={rowFigure}
+        style={style}
+      />
+    </g>
+  ));
+}
+
+/** The line of the clock, and the page dots */
+function Surroundings({ page = 0 }: { page?: number }) {
+  const text = {
+    fontWeight: 600,
+    fontFamily: '-apple-system, system-ui, sans-serif',
+  };
   return (
-    <div className="mx-auto w-full max-w-72 rounded-[2.5rem] border-4 border-border bg-black p-3 text-white">
-      <div className="flex min-h-80 flex-col divide-y divide-white/15">
-        {rows.map((slots) => {
-          const large = slots.length === 1 && rows[0].length > 1;
-          return (
-            <div
-              key={slots[0]}
-              className={cn(
-                'flex min-h-16 divide-x divide-white/15',
-                large ? 'flex-[1.3]' : 'flex-1',
-              )}
-            >
-              {slots.map((slot) => {
-                const field = fields[slot];
-                return (
-                  // role: the settings page gives plain buttons a fixed height
-                  <div key={slot} className="flex min-w-0 flex-1">
-                    <button
-                      type="button"
-                      role="button"
-                      data-watch-slot={slot}
-                      aria-label={`${m.watch_field_choose()}: ${watchFieldLabel(field)}`}
-                      onClick={() => onSelect(slot)}
-                      className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-hidden"
-                    >
-                      <span className="line-clamp-2 w-full text-center text-[11px] leading-tight text-white/70">
-                        {watchFieldLabel(field)}
-                      </span>
-                      {isGraphicWatchField(field) ? (
-                        <WatchGraphic
-                          field={field}
-                          halfRow={slots.length > 1}
-                          className={
-                            slots.length > 1 ? 'h-11 w-full' : 'h-16 w-full'
-                          }
-                        />
-                      ) : (
-                        <span
-                          className={cn(
-                            'font-semibold tabular-nums',
-                            slots.length === 1 ? 'text-3xl' : 'text-2xl',
-                            field === 'stepTarget' &&
-                              slots.length > 1 &&
-                              'text-lg',
-                          )}
-                        >
-                          {watchFieldSample(field)}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
+    <>
+      <circle cx={36} cy={27.5} r={5} fill="none" stroke="#ff3b30" />
+      <circle cx={36} cy={27.5} r={2.8} fill="#ff3b30" />
+      <text x={48} y={31.5} fontSize={11} fill="#98989f" {...text}>
+        R9
+      </text>
+      <text
+        x={189}
+        y={33}
+        fontSize={16}
+        fill="#fff"
+        textAnchor="end"
+        {...text}
+        fontWeight={500}
+      >
+        10:09
+      </text>
+      {[0, 1, 2, 3, 4].map((dot) => (
+        <circle
+          key={dot}
+          cx={84.5 + dot * 9}
+          cy={244.5}
+          r={2.5}
+          fill="#fff"
+          opacity={dot === page ? 1 : 0.4}
+        />
+      ))}
+    </>
+  );
+}
+
+/** The whole page in small, to recognise it by */
+export function WatchPagePicture({
+  fields,
+  style,
+  className,
+}: {
+  fields: string[];
+  style: FaceStyle;
+  className?: string;
+}) {
+  const { slots, lines } = pageSlots(fields, style);
+  return (
+    <svg
+      aria-hidden
+      viewBox={`0 0 ${DISPLAY.width} ${DISPLAY.height}`}
+      className={cn('block', className)}
+    >
+      <rect {...DISPLAY} rx={44} fill="#000" />
+      <Cells fields={fields} slots={slots} style={style} />
+      <Lines at={lines} />
+    </svg>
+  );
+}
+
+const Lines = ({ at }: { at: number[] }) =>
+  at.map((y) => (
+    <rect
+      key={y}
+      x={PAGE.x}
+      y={y - 0.5}
+      width={PAGE.width}
+      height={0.5}
+      fill="#fff"
+      opacity={0.3}
+    />
+  ));
+
+/**
+ * A graphic field at the size it gets in a slot of the page, which decides
+ * how the watch draws it
+ */
+export function WatchFieldPicture({
+  field,
+  fields,
+  slot,
+  style,
+  className,
+}: {
+  field: string;
+  /** The page as it is; the field takes the slot, which can change the rows */
+  fields: string[];
+  slot: number;
+  style: FaceStyle;
+  className?: string;
+}) {
+  const next = fields.map((current, i) => (i === slot ? field : current));
+  const place = pageSlots(next, style).slots.find((it) => it.slot === slot);
+  if (!place) return null;
+  const { width, height } = place.size;
+  return (
+    <svg
+      aria-hidden
+      viewBox={`0 0 ${width} ${height}`}
+      className={cn('block', className)}
+    >
+      <FaceCell field={field} size={place.size} style={style} />
+    </svg>
+  );
+}
+
+/** The display with a button over each field, which changes it */
+function Display({
+  fields,
+  slots,
+  slotName,
+  onSelect,
+  children,
+}: {
+  fields: string[];
+  slots: Slot[];
+  slotName: string;
+  onSelect: (slot: number) => void;
+  children: ReactNode;
+}) {
+  const share = (value: number, of: number) => `${(100 * value) / of}%`;
+  return (
+    <div className="mx-auto w-full max-w-72 rounded-[4.25rem] border-[6px] border-border bg-black">
+      <div className="relative overflow-hidden rounded-[3.75rem]">
+        <svg
+          aria-hidden
+          viewBox={`0 0 ${DISPLAY.width} ${DISPLAY.height}`}
+          className="block w-full"
+        >
+          {children}
+        </svg>
+        {slots.map(({ slot, x, y, size }) => (
+          <button
+            key={slot}
+            type="button"
+            // The settings page gives plain buttons a fixed height
+            role="button"
+            {...{ [slotName]: slot }}
+            aria-label={`${m.watch_field_choose()}: ${watchFieldLabel(fields[slot])}`}
+            onClick={() => onSelect(slot)}
+            className="absolute rounded-lg transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-hidden focus-visible:ring-inset"
+            style={{
+              left: share(x, DISPLAY.width),
+              top: share(y, DISPLAY.height),
+              width: share(size.width, DISPLAY.width),
+              height: share(size.height, DISPLAY.height),
+            }}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
-/**
- * The map page as on the watch: the map always keeps its size, and the values
- * under it share the rest. Each value is a button that changes it.
- */
-export function WatchMapPreview({
-  fields,
-  onSelect,
-}: {
+interface PreviewProps {
   fields: string[];
+  style: FaceStyle;
   onSelect: (slot: number) => void;
-}) {
+}
+
+/** A data page as on the recording, with sample values */
+export function WatchPagePreview({
+  fields,
+  style,
+  page,
+  onSelect,
+}: PreviewProps & { page: number }) {
+  const { slots, lines } = pageSlots(fields, style);
   return (
-    <div className="mx-auto flex h-88 w-full max-w-72 flex-col overflow-hidden rounded-[2.5rem] border-4 border-border bg-black text-white">
+    <Display
+      fields={fields}
+      slots={slots}
+      slotName="data-watch-slot"
+      onSelect={onSelect}
+    >
+      <Surroundings page={page} />
+      <Cells fields={fields} slots={slots} style={style} />
+      <Lines at={lines} />
+    </Display>
+  );
+}
+
+/** The map page: the map keeps its size, the values under it share the rest */
+export function WatchMapPreview({ fields, style, onSelect }: PreviewProps) {
+  const slots = valueSlots(fields, { x: 0, y: 163, width: 205, height: 78 })(
+    style,
+  );
+  return (
+    <Display
+      fields={fields}
+      slots={slots}
+      slotName="data-watch-map-slot"
+      onSelect={onSelect}
+    >
       <svg
-        aria-hidden="true"
+        width={205}
+        height={161}
         viewBox="0 0 280 218"
         preserveAspectRatio="xMidYMid slice"
-        className="min-h-0 w-full flex-[1.7]"
       >
         <rect width="280" height="218" fill="#cfe3a4" />
         <g fill="none" stroke="#b98a4e" strokeWidth="1" opacity="0.7">
@@ -138,89 +271,57 @@ export function WatchMapPreview({
           strokeWidth="3"
         />
       </svg>
-      <div className="flex min-h-0 flex-1 flex-col px-3 pt-1 pb-3">
-        <ValueRows fields={fields} slotName="map" onSelect={onSelect} />
-      </div>
-    </div>
+      <Cells fields={fields} slots={slots} style={style} />
+    </Display>
   );
 }
 
 /**
  * The page of a planned session's step: what it asks for on top, a sample
- * here, then the values, and the step to come.
+ * here, then the values, and the step to come
  */
 export function WatchIntervalPreview({
   fields,
+  style,
   onSelect,
-}: {
-  fields: string[];
-  onSelect: (slot: number) => void;
-}) {
-  return (
-    <div className="mx-auto flex h-80 w-full max-w-72 flex-col gap-2 overflow-hidden rounded-[2.5rem] border-4 border-border bg-black px-4 pt-6 pb-5 text-white">
-      <div className="flex items-baseline justify-between px-2 text-sm font-semibold">
-        <span className="text-orange-400">{m.ui_interval()} 2/6</span>
-        <span>309–315 W</span>
-      </div>
-      <div aria-hidden="true" className="flex h-3 gap-1 px-2">
-        <span className="flex-3 rounded bg-blue-500/30" />
-        <span className="flex flex-4 justify-center rounded bg-green-500">
-          <span className="-my-1 w-1.5 rounded bg-white" />
-        </span>
-        <span className="flex-3 rounded bg-red-500/30" />
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <ValueRows fields={fields} slotName="interval" onSelect={onSelect} />
-      </div>
-    </div>
+}: PreviewProps) {
+  const slots = valueSlots(fields, { x: 2, y: 94, width: 201, height: 134 })(
+    style,
   );
-}
-
-/** Values without graphics, in one row or two; each is a button */
-function ValueRows({
-  fields,
-  slotName,
-  onSelect,
-}: {
-  fields: string[];
-  slotName: 'map' | 'interval';
-  onSelect: (slot: number) => void;
-}) {
-  const rows = watchMapRows(fields);
+  const text = {
+    fontWeight: 600,
+    fontFamily: '-apple-system, system-ui, sans-serif',
+  };
   return (
-    <>
-      {rows.map((slots) => (
-        <div key={slots[0]} className="flex min-h-0 flex-1">
-          {slots.map((slot) => {
-            const label = watchFieldLabel(fields[slot]);
-            return (
-              // role: the settings page gives plain buttons a fixed height
-              <div key={slot} className="flex min-w-0 flex-1">
-                <button
-                  type="button"
-                  role="button"
-                  {...{ [`data-watch-${slotName}-slot`]: slot }}
-                  aria-label={`${m.watch_field_choose()}: ${label}`}
-                  onClick={() => onSelect(slot)}
-                  className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-1 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-hidden"
-                >
-                  <span className="w-full truncate text-center text-[11px] leading-tight text-white/70">
-                    {label}
-                  </span>
-                  <span
-                    className={cn(
-                      'font-semibold tabular-nums',
-                      rows.length === 1 ? 'text-4xl' : 'text-xl leading-tight',
-                    )}
-                  >
-                    {watchFieldSample(fields[slot])}
-                  </span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </>
+    <Display
+      fields={fields}
+      slots={slots}
+      slotName="data-watch-interval-slot"
+      onSelect={onSelect}
+    >
+      <Surroundings />
+      <text x={10} y={69} fontSize={14} fill="#ff9500" {...text}>
+        Belastung 2/6
+      </text>
+      <text x={195} y={69} fontSize={14} fill="#fff" textAnchor="end" {...text}>
+        309–315 W
+      </text>
+      <rect x={10} y={79} width={53} height={10} rx={3} fill="#0a2a4d" />
+      <rect x={66} y={79} width={72} height={10} rx={3} fill="#0fe070" />
+      <rect x={141} y={79} width={54} height={10} rx={3} fill="#4f1512" />
+      <rect x={99.5} y={76} width={6} height={16} rx={2.5} fill="#000" />
+      <rect x={100.5} y={76} width={4} height={16} rx={2} fill="#fff" />
+      <Cells fields={fields} slots={slots} style={style} />
+      <text
+        x={102.5}
+        y={237}
+        fontSize={12}
+        fill="#b8bfcc"
+        textAnchor="middle"
+        {...text}
+      >
+        Danach Erholung 1:30
+      </text>
+    </Display>
   );
 }

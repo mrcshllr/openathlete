@@ -22,6 +22,7 @@ export const accountFixtureSql = [
   `INSERT INTO athlete (athlete_id, user_id, updated_at) VALUES (2001, 1001, ${now}), (2002, 1002, ${now})`,
   `INSERT INTO athlete_settings (athlete_id, updated_at) VALUES (2001, ${now})`,
   `INSERT INTO watch_sport_settings (athlete_id, sport, settings, changed_at, updated_at) VALUES (2001, 'running', '{}', ${now}, ${now})`,
+  `INSERT INTO watch_preset (athlete_id, name, pages, updated_at) VALUES (2001, 'Race', '[{"fields":["pace"]}]', ${now})`,
   `INSERT INTO route (route_id, athlete_id, name, distance, climb, descent, profile, updated_at) VALUES (2901, 2001, 'Home loop', 1000, 50, 50, '{"distance":[0,1000],"altitude":[500,500],"latlng":[[47.5,11.1],[47.509,11.1]]}', ${now})`,
   `INSERT INTO route_map (route_id, width, detail, total, tiles, version, updated_at) VALUES (2901, 1000, 'normal', 0, '{}', 'v1', ${now})`,
   `INSERT INTO map_area (map_area_id, athlete_id, route_id, name, pois, bbox, version, updated_at) VALUES (2951, 2001, 2901, 'Home', '{WATER}', '{11,47.4,11.2,47.6}', 'v1', ${now})`,

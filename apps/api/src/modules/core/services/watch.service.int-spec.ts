@@ -1,9 +1,10 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 
 import { defaultWatchSportSettings } from '@openathlete/shared';
 
 import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
 import {
+  COACH_ATHLETE_ID,
   DELETED_ATHLETE_ID,
   DELETED_USER_ID,
   accountFixtureSql,
@@ -250,6 +251,52 @@ describe('watch sessions (PostgreSQL)', () => {
 
     it('are refused to a user who is not an athlete', async () => {
       await expect(service.settings(coachOnly)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+  });
+
+  describe('presets', () => {
+    const pages = [{ fields: ['pace', 'heartRateTrend'] }];
+    const other = {
+      ...athlete,
+      athlete: { athleteId: COACH_ATHLETE_ID },
+    } as unknown as AuthUser;
+
+    beforeEach(() => prisma.watchPreset.deleteMany());
+
+    it('are saved, renamed and deleted', async () => {
+      const saved = await service.createPreset(athlete, {
+        name: 'Race',
+        pages,
+      });
+      expect(saved).toEqual({
+        watchPresetId: saved.watchPresetId,
+        name: 'Race',
+        pages,
+      });
+      const renamed = await service.renamePreset(athlete, saved.watchPresetId, {
+        name: 'Marathon',
+      });
+      expect(renamed).toEqual({ ...saved, name: 'Marathon' });
+      expect(await service.presets(athlete)).toEqual({ presets: [renamed] });
+      await service.deletePreset(athlete, saved.watchPresetId);
+      expect(await service.presets(athlete)).toEqual({ presets: [] });
+    });
+
+    it("are out of another athlete's reach", async () => {
+      const { watchPresetId } = await service.createPreset(athlete, {
+        name: 'Race',
+        pages,
+      });
+      expect(await service.presets(other)).toEqual({ presets: [] });
+      await expect(
+        service.renamePreset(other, watchPresetId, { name: 'Mine' }),
+      ).rejects.toThrow(NotFoundException);
+      await expect(service.deletePreset(other, watchPresetId)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(service.presets(coachOnly)).rejects.toThrow(
         ForbiddenException,
       );
     });

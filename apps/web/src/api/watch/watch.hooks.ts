@@ -67,3 +67,32 @@ export const useSaveWatchSettingsMutation = (opt?: {
     },
   });
 };
+
+export const useWatchPresetsQuery = () =>
+  useQuery({
+    queryKey: [watchKeys.getPresets],
+    queryFn: WatchAPI.getPresets,
+  });
+
+const usePresetMutation = <Input, Output>(
+  mutationFn: (input: Input) => Promise<Output>,
+  opt?: { onError?: () => void },
+) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    // Awaited, so that a dialog closes on the list as it is now
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: [watchKeys.getPresets] }),
+    onError: opt?.onError,
+  });
+};
+
+export const useCreateWatchPresetMutation = (opt?: { onError?: () => void }) =>
+  usePresetMutation(WatchAPI.createPreset, opt);
+
+export const useRenameWatchPresetMutation = (opt?: { onError?: () => void }) =>
+  usePresetMutation(WatchAPI.renamePreset, opt);
+
+export const useDeleteWatchPresetMutation = (opt?: { onError?: () => void }) =>
+  usePresetMutation(WatchAPI.deletePreset, opt);

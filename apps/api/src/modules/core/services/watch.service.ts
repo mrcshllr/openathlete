@@ -1,8 +1,18 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { MetricType, SportType } from '@openathlete/database';
 import {
+  RenameWatchPresetDto,
+  SaveWatchPresetDto,
   SaveWatchSportSettingsDto,
+  WATCH_MAX_PRESETS,
+  WatchPreset,
+  WatchPresetsResponse,
   WatchSession,
   WatchSettingsResponse,
   WatchSport,
@@ -10,6 +20,7 @@ import {
   WatchTodayResponse,
   WatchWorkoutStep,
   mapPrismaWorkoutToDto,
+  watchPresetSchema,
   watchSportSchema,
   watchSportSettingsSchema,
 } from '@openathlete/shared';
@@ -106,6 +117,56 @@ export class WatchService {
         changedAt: changed.toISOString(),
       }
     );
+  }
+
+  async presets(user: AuthUser): Promise<WatchPresetsResponse> {
+    const rows = await this.prisma.watchPreset.findMany({
+      where: { athleteId: this.athleteId(user) },
+      orderBy: { watchPresetId: 'asc' },
+    });
+    return {
+      presets: rows.flatMap((row) => {
+        const preset = watchPresetSchema.safeParse(row);
+        return preset.success ? [preset.data] : [];
+      }),
+    };
+  }
+
+  async createPreset(
+    user: AuthUser,
+    { name, pages }: SaveWatchPresetDto,
+  ): Promise<WatchPreset> {
+    const athleteId = this.athleteId(user);
+    const count = await this.prisma.watchPreset.count({ where: { athleteId } });
+    if (count >= WATCH_MAX_PRESETS)
+      throw new BadRequestException(`At most ${WATCH_MAX_PRESETS} presets`);
+    const row = await this.prisma.watchPreset.create({
+      data: { athleteId, name, pages },
+    });
+    return watchPresetSchema.parse(row);
+  }
+
+  async renamePreset(
+    user: AuthUser,
+    watchPresetId: number,
+    { name }: RenameWatchPresetDto,
+  ): Promise<WatchPreset> {
+    const where = { watchPresetId, athleteId: this.athleteId(user) };
+    const { count } = await this.prisma.watchPreset.updateMany({
+      where,
+      data: { name },
+    });
+    if (count === 0) throw new NotFoundException('No such preset');
+    return watchPresetSchema.parse(
+      await this.prisma.watchPreset.findFirstOrThrow({ where }),
+    );
+  }
+
+  async deletePreset(user: AuthUser, watchPresetId: number): Promise<void> {
+    const { count } = await this.prisma.watchPreset.deleteMany({
+      where: { watchPresetId, athleteId: this.athleteId(user) },
+    });
+    if (count === 0) throw new NotFoundException('No such preset');
   }
 
   async today(user: AuthUser, date: string): Promise<WatchTodayResponse> {

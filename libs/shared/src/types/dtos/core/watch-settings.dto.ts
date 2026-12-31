@@ -183,16 +183,18 @@ export type WatchMapSeason = (typeof WATCH_MAP_SEASONS)[number];
 /** Any name passes: a watch newer than the server may know fields it does not */
 const watchFieldNameSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 
+const watchPagesSchema = z
+  .array(
+    z.object({
+      /** As many as the page shows, in reading order */
+      fields: z.array(watchFieldNameSchema).min(1).max(WATCH_MAX_FIELDS),
+    }),
+  )
+  .min(1)
+  .max(WATCH_MAX_PAGES);
+
 export const watchSportSettingsSchema = z.object({
-  pages: z
-    .array(
-      z.object({
-        /** As many as the page shows, in reading order */
-        fields: z.array(watchFieldNameSchema).min(1).max(WATCH_MAX_FIELDS),
-      }),
-    )
-    .min(1)
-    .max(WATCH_MAX_PAGES),
+  pages: watchPagesSchema,
   autoLapMeters: z.number().min(50).max(100_000).nullable(),
   /**
    * On a route, a lap at each of its waypoints in place of the automatic one.
@@ -288,6 +290,34 @@ export const watchSettingsResponseSchema = z.object({
 });
 
 export type WatchSettingsResponse = z.infer<typeof watchSettingsResponseSchema>;
+
+export const WATCH_MAX_PRESETS = 30;
+
+/** Data pages saved under a name, for any sport: one page, or a whole set */
+export const saveWatchPresetSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  pages: watchPagesSchema,
+});
+
+export type SaveWatchPresetDto = z.infer<typeof saveWatchPresetSchema>;
+
+export const renameWatchPresetSchema = saveWatchPresetSchema.pick({
+  name: true,
+});
+
+export type RenameWatchPresetDto = z.infer<typeof renameWatchPresetSchema>;
+
+export const watchPresetSchema = saveWatchPresetSchema.extend({
+  watchPresetId: z.number().int(),
+});
+
+export type WatchPreset = z.infer<typeof watchPresetSchema>;
+
+export const watchPresetsResponseSchema = z.object({
+  presets: z.array(watchPresetSchema),
+});
+
+export type WatchPresetsResponse = z.infer<typeof watchPresetsResponseSchema>;
 
 type SportKind = 'run' | 'bike' | 'ski' | 'walk';
 

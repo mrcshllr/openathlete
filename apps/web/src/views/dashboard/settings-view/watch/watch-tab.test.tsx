@@ -17,7 +17,14 @@ import {
 import { formatPace, parsePace } from './watch-limits';
 import { WatchTab } from './watch-tab';
 
-const api = vi.hoisted(() => ({ getSettings: vi.fn(), saveSettings: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getSettings: vi.fn(),
+  saveSettings: vi.fn(),
+  getPresets: vi.fn(),
+  createPreset: vi.fn(),
+  renamePreset: vi.fn(),
+  deletePreset: vi.fn(),
+}));
 vi.mock('@/api/watch/watch.api', () => ({ WatchAPI: api }));
 const maps = vi.hoisted(() => ({
   list: vi.fn(),
@@ -44,7 +51,7 @@ vi.mock('@/paraglide/messages', () => ({
     },
   ),
 }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -86,6 +93,8 @@ describe('Apple Watch settings', () => {
       );
     });
     await settled();
+    // What the page asks for once the settings are there
+    await settled();
   };
   const click = async (target: Element | null | undefined) => {
     expect(target).toBeTruthy();
@@ -101,6 +110,7 @@ describe('Apple Watch settings', () => {
     element = document.body.appendChild(document.createElement('div'));
     root = createRoot(element);
     api.getSettings.mockResolvedValue({ sports: [entry(running)] });
+    api.getPresets.mockResolvedValue({ presets: [] });
     maps.list.mockResolvedValue({
       areas: [],
       settings: { kind: 'VECTOR', changedAt: null },
@@ -143,6 +153,89 @@ describe('Apple Watch settings', () => {
     expect(new Set(pictured)).toEqual(
       new Set(Object.keys(WATCH_FIELDS).filter(isGraphicWatchField)),
     );
+  });
+
+  it('draws a field as it will be in the slot it is chosen for', async () => {
+    api.getSettings.mockResolvedValue({
+      sports: [
+        entry({
+          ...running,
+          pages: [{ fields: ['pace', 'time', 'heartRateTrend'] }],
+        }),
+      ],
+    });
+    await render('page=pages');
+    const ratio = () => {
+      const [, , width, height] = document
+        .querySelector('[role=dialog] [data-watch-graphic=lapBars]')!
+        .closest('svg')!
+        .getAttribute('viewBox')!
+        .split(' ')
+        .map(Number);
+      return width / height;
+    };
+    // The page's last field, across it; and one of the two above
+    await click(element.querySelector('[data-watch-slot="2"]'));
+    const across = ratio();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    await settled();
+    await click(element.querySelector('[data-watch-slot="0"]'));
+    expect(ratio()).not.toBeCloseTo(across);
+  });
+
+  describe('presets', () => {
+    const preset = {
+      watchPresetId: 3,
+      name: 'Race',
+      pages: [{ fields: ['pace', 'lapBars'] }],
+    };
+    beforeEach(() => api.getPresets.mockResolvedValue({ presets: [preset] }));
+
+    it('saves the page that is edited', async () => {
+      api.createPreset.mockResolvedValue(preset);
+      await render('page=pages');
+      await click(button('watch_page_number 2'));
+      await click(button('watch_preset_save_page'));
+      await click(button('save'));
+      expect(api.createPreset.mock.calls[0][0]).toEqual({
+        name: 'sport_running watch_page_number 2',
+        pages: [running.pages[1]],
+      });
+      expect(document.querySelector('#watch-preset-name')).toBeNull();
+    });
+
+    it('replaces the page, and takes it back', async () => {
+      await render('page=pages');
+      await click(element.querySelector('[data-watch-preset="3"]'));
+      await click(button('watch_preset_replace_page 1'));
+      expect(api.saveSettings.mock.lastCall![0].settings.pages).toEqual([
+        preset.pages[0],
+        ...running.pages.slice(1),
+      ]);
+      const undo = vi.mocked(toast.success).mock.lastCall![1]
+        ?.action as unknown as { onClick: () => void };
+      await act(async () => undo.onClick());
+      await settled();
+      expect(api.saveSettings.mock.lastCall![0].settings.pages).toEqual(
+        running.pages,
+      );
+    });
+
+    it('adds only the pages the watch has room for', async () => {
+      api.getPresets.mockResolvedValue({
+        presets: [{ ...preset, pages: running.pages.slice(0, 2) }],
+      });
+      await render('page=pages');
+      await click(element.querySelector('[data-watch-preset="3"]'));
+      // Four pages and two more are over five
+      expect(button('watch_preset_add 2')?.disabled).toBe(true);
+      await click(button('watch_preset_replace_all'));
+      expect(api.saveSettings.mock.lastCall![0].settings.pages).toEqual(
+        running.pages.slice(0, 2),
+      );
+    });
   });
 
   it('builds quick changes on one another', async () => {

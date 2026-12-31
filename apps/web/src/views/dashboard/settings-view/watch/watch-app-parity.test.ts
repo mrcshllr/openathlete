@@ -16,6 +16,8 @@ import {
   defaultWatchSportSettings,
 } from '@openathlete/shared';
 
+import { FACE_VALUES, LABEL_NAMES_UNIT } from './watch-face-values';
+
 const swift = (file: string, folder = 'Model') =>
   readFileSync(
     resolve(
@@ -58,6 +60,30 @@ describe('watch app sources', () => {
       }
     }
     expect(groups).toEqual(WATCH_FIELDS);
+  });
+
+  it('labels the fields of the previews as the watch does', () => {
+    const source = swift('DataField.swift');
+    const body = source
+      .split('var label: String {')[1]
+      .split('/// What the field shows')[0];
+    const labels: Record<string, string> = {};
+    for (const [, names, label] of body.matchAll(
+      /case ([^:]+):\s*return "([^"]+)"/g,
+    )) {
+      for (const [, name] of names.matchAll(/\.(\w+)/g)) labels[name] = label;
+    }
+    expect(labels).toEqual(
+      Object.fromEntries(
+        Object.entries(FACE_VALUES).map(([field, [label]]) => [field, label]),
+      ),
+    );
+    const units = source
+      .split('var labelNamesUnit: Bool {')[1]
+      .split('return true')[0];
+    expect([...units.matchAll(/\.(\w+)/g)].map((m) => m[1])).toEqual([
+      ...LABEL_NAMES_UNIT,
+    ]);
   });
 
   it('has the values under the map of the watch', () => {

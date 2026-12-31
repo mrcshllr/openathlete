@@ -361,6 +361,10 @@ export class AccountExportService {
           select: { sport: true, settings: true, changedAt: true },
           orderBy: { sport: 'asc' },
         },
+        watchPresets: {
+          select: { name: true, pages: true },
+          orderBy: { watchPresetId: 'asc' },
+        },
         routes: {
           omit: { athleteId: true },
           orderBy: { createdAt: 'asc' },

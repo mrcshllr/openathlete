@@ -16,13 +16,16 @@ import {
   WATCH_MAX_PAGES,
   WATCH_NGP_WINDOWS,
   WATCH_WAYPOINT_RADII,
+  WatchSport,
   WatchSportSettings,
   resizeWatchPage,
 } from '@openathlete/shared';
 
 import { SettingsPanel, SettingsSection } from '../settings-section';
+import { FaceStyle } from './watch-face-layout';
+import { showsPace } from './watch-face-values';
 import { WatchFieldDialog } from './watch-field-dialog';
-import { lapLabel } from './watch-labels';
+import { WATCH_SPORT_LABELS, lapLabel } from './watch-labels';
 import { WatchLimitInput } from './watch-limit-input';
 import { formatPace, parsePace, parseWhole } from './watch-limits';
 import {
@@ -30,12 +33,24 @@ import {
   WatchMapPreview,
   WatchPagePreview,
 } from './watch-page-preview';
+import { WatchPresets } from './watch-presets';
 import { ChoiceRow, LimitRow, SwitchRow } from './watch-rows';
 
 export interface SportPageProps {
+  sport: WatchSport;
   settings: WatchSportSettings;
   update: (change: Partial<WatchSportSettings>) => void;
 }
+
+/** How the watch draws the fields with these settings */
+const faceStyle = (
+  sport: WatchSport,
+  { colouredValues, ngpWindow }: WatchSportSettings,
+): FaceStyle => ({
+  coloured: colouredValues,
+  pace: showsPace(sport),
+  ngpMinutes: ngpWindow,
+});
 
 /** A value set on the watch that is not among the app's choices stays one */
 const withCurrent = <T,>(choices: readonly T[], current: T): T[] =>
@@ -66,10 +81,12 @@ const seasonLabel = (season: string): string => {
   }
 };
 
-export function PagesPage({ settings, update }: SportPageProps) {
+export function PagesPage({ sport, settings, update }: SportPageProps) {
   return (
     <div className="space-y-8">
       <PagesSection
+        sport={sport}
+        style={faceStyle(sport, settings)}
         pages={settings.pages}
         onChange={(pages) => update({ pages })}
       />
@@ -86,9 +103,10 @@ export function PagesPage({ settings, update }: SportPageProps) {
   );
 }
 
-export function MapPage({ settings, update }: SportPageProps) {
+export function MapPage({ sport, settings, update }: SportPageProps) {
   return (
     <MapSection
+      style={faceStyle(sport, settings)}
       shown={settings.showMap}
       turns={settings.mapHeadingUp ?? false}
       season={settings.mapSeason ?? 'summer'}
@@ -103,9 +121,10 @@ export function MapPage({ settings, update }: SportPageProps) {
   );
 }
 
-export function IntervalPage({ settings, update }: SportPageProps) {
+export function IntervalPage({ sport, settings, update }: SportPageProps) {
   return (
     <IntervalSection
+      style={faceStyle(sport, settings)}
       fields={settings.intervalFields ?? [...WATCH_DEFAULT_INTERVAL_FIELDS]}
       onChange={(intervalFields) => update({ intervalFields })}
     />
@@ -301,9 +320,13 @@ function PageHint({ text, children }: { text: string; children: ReactNode }) {
 }
 
 function PagesSection({
+  sport,
+  style,
   pages,
   onChange,
 }: {
+  sport: WatchSport;
+  style: FaceStyle;
   pages: WatchSportSettings['pages'];
   onChange: (pages: WatchSportSettings['pages']) => void;
 }) {
@@ -351,7 +374,12 @@ function PagesSection({
               </Button>
             )}
           </div>
-          <WatchPagePreview fields={fields} onSelect={setSlot} />
+          <WatchPagePreview
+            fields={fields}
+            style={style}
+            page={index}
+            onSelect={setSlot}
+          />
         </div>
         <ChoiceRow
           id="watch-field-count"
@@ -378,8 +406,17 @@ function PagesSection({
           </div>
         )}
       </SettingsPanel>
+      <WatchPresets
+        sportName={WATCH_SPORT_LABELS[sport]()}
+        pages={pages}
+        index={index}
+        style={style}
+        onChange={onChange}
+      />
       <WatchFieldDialog
-        selected={slot === null ? null : (fields[slot] ?? null)}
+        fields={fields}
+        slot={slot}
+        style={style}
         onPick={(field) => {
           setFields(fields.map((current, i) => (i === slot ? field : current)));
           setSlot(null);
@@ -392,6 +429,7 @@ function PagesSection({
 
 /** The map page and the values under it */
 function MapSection({
+  style,
   shown,
   turns,
   season,
@@ -403,6 +441,7 @@ function MapSection({
   onOverlay,
   onChange,
 }: {
+  style: FaceStyle;
   shown: boolean;
   turns: boolean;
   season: string;
@@ -453,7 +492,11 @@ function MapSection({
               onChange={onOverlay}
             />
             <div className="p-4">
-              <WatchMapPreview fields={fields} onSelect={setSlot} />
+              <WatchMapPreview
+                style={style}
+                fields={fields}
+                onSelect={setSlot}
+              />
             </div>
             <ChoiceRow
               id="watch-map-field-count"
@@ -470,7 +513,9 @@ function MapSection({
         )}
       </SettingsPanel>
       <WatchFieldDialog
-        selected={slot === null ? null : (fields[slot] ?? null)}
+        fields={fields}
+        slot={slot}
+        style={style}
         withGraphics={false}
         onPick={(field) => {
           onChange(fields.map((current, i) => (i === slot ? field : current)));
@@ -484,9 +529,11 @@ function MapSection({
 
 /** The page of a planned session's step, and the values on it */
 function IntervalSection({
+  style,
   fields,
   onChange,
 }: {
+  style: FaceStyle;
   fields: string[];
   onChange: (fields: string[]) => void;
 }) {
@@ -495,7 +542,11 @@ function IntervalSection({
     <PageHint text={m.watch_interval_page_hint()}>
       <SettingsPanel>
         <div className="p-4">
-          <WatchIntervalPreview fields={fields} onSelect={setSlot} />
+          <WatchIntervalPreview
+            style={style}
+            fields={fields}
+            onSelect={setSlot}
+          />
         </div>
         <ChoiceRow
           id="watch-interval-field-count"
@@ -510,7 +561,9 @@ function IntervalSection({
         />
       </SettingsPanel>
       <WatchFieldDialog
-        selected={slot === null ? null : (fields[slot] ?? null)}
+        fields={fields}
+        slot={slot}
+        style={style}
         withGraphics={false}
         onPick={(field) => {
           onChange(fields.map((current, i) => (i === slot ? field : current)));

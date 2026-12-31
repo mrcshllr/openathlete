@@ -171,6 +171,8 @@ export const routes = {
   watch: {
     getSettings: '/watch/settings',
     saveSettings: (sport: string) => `/watch/settings/${sport}`,
+    presets: '/watch/presets',
+    preset: (id: number) => `/watch/presets/${id}`,
   },
   equipment: {
     getMyEquipment: '/equipment',

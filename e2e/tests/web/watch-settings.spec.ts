@@ -31,9 +31,17 @@ test('sets up the data fields of the watch, which reads them back', async ({
     .click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-watch-slot]')).toHaveCount(5);
-  await expect(page.locator('[data-watch-slot="4"]')).toContainText(
-    'Altitude profile',
+  await expect(page.locator('[data-watch-slot="4"]')).toHaveAccessibleName(
+    /Altitude profile/,
   );
+
+  // Saved under a name, and put in again as a new page
+  await page.getByRole('button', { name: 'Save this page' }).click();
+  await dialog.getByLabel('Name').fill('Climbing');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await page.locator('[data-watch-preset]').click();
+  await dialog.getByRole('button', { name: /^Insert as new pages/ }).click();
+  await expect(dialog).toBeHidden();
 
   // What the watch app asks for when it opens
   await expect(async () => {
@@ -43,7 +51,9 @@ test('sets up the data fields of the watch, which reads them back', async ({
     const { sports } = await res.json();
     expect(sports).toHaveLength(1);
     expect(sports[0].sport).toBe('trailRunning');
-    expect(sports[0].settings.pages[0].fields).toEqual([
+    const { pages } = sports[0].settings;
+    expect(pages.at(-1)).toEqual(pages[0]);
+    expect(pages[0].fields).toEqual([
       'heartRate',
       'pace',
       'distance',

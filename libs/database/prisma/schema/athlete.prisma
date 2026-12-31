@@ -49,6 +49,7 @@ model Athlete {
   metricBatchEntries       MetricBatchEntry[]
   clubSessionTargetNotices ClubSessionTargetNotice[]
   watchSportSettings       WatchSportSettings[]
+  watchPresets             WatchPreset[]
   routes                   Route[]
   mapAreas                 MapArea[]
   watchMapSettings         WatchMapSettings?

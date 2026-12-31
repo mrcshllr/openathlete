@@ -3,8 +3,13 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
+  ParseIntPipe,
+  Patch,
+  Post,
   Put,
   Query,
   UseGuards,
@@ -20,12 +25,18 @@ import {
 } from '@nestjs/swagger';
 
 import {
+  RenameWatchPresetDto,
+  SaveWatchPresetDto,
   SaveWatchSportSettingsDto,
+  WatchPreset,
+  WatchPresetsResponse,
   WatchSettingsResponse,
   WatchSport,
   WatchSportSettingsEntry,
   WatchTodayQuery,
   WatchTodayResponse,
+  renameWatchPresetSchema,
+  saveWatchPresetSchema,
   saveWatchSportSettingsSchema,
   watchSportSchema,
   watchTodayQuerySchema,
@@ -87,5 +98,56 @@ export class WatchController {
     body: SaveWatchSportSettingsDto,
   ): Promise<WatchSportSettingsEntry> {
     return this.service.saveSettings(user, sport, body);
+  }
+
+  @Get('presets')
+  @ApiOperation({
+    summary: 'The data pages saved under a name',
+    description: 'For any sport, the latest last.',
+  })
+  @ApiResponse({ status: 200, description: 'The presets' })
+  @ApiResponse({ status: 403, description: 'The user is not an athlete' })
+  presets(@JwtUser() user: AuthUser): Promise<WatchPresetsResponse> {
+    return this.service.presets(user);
+  }
+
+  @Post('presets')
+  @ApiOperation({ summary: 'Saves data pages under a name' })
+  @ApiResponse({ status: 201, description: 'The preset' })
+  @ApiResponse({ status: 400, description: 'Bad pages, or too many presets' })
+  @ApiResponse({ status: 403, description: 'The user is not an athlete' })
+  createPreset(
+    @JwtUser() user: AuthUser,
+    @Body(new ZodValidationPipe(saveWatchPresetSchema))
+    body: SaveWatchPresetDto,
+  ): Promise<WatchPreset> {
+    return this.service.createPreset(user, body);
+  }
+
+  @Patch('presets/:id')
+  @ApiOperation({ summary: 'Renames a preset' })
+  @ApiParam({ name: 'id', example: 12 })
+  @ApiResponse({ status: 200, description: 'The preset' })
+  @ApiResponse({ status: 404, description: 'No such preset of the athlete' })
+  renamePreset(
+    @JwtUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(renameWatchPresetSchema))
+    body: RenameWatchPresetDto,
+  ): Promise<WatchPreset> {
+    return this.service.renamePreset(user, id, body);
+  }
+
+  @Delete('presets/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Deletes a preset; pages made of it stay' })
+  @ApiParam({ name: 'id', example: 12 })
+  @ApiResponse({ status: 204, description: 'Deleted' })
+  @ApiResponse({ status: 404, description: 'No such preset of the athlete' })
+  deletePreset(
+    @JwtUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<void> {
+    return this.service.deletePreset(user, id);
   }
 }
