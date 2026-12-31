@@ -48,6 +48,12 @@ function otherWords(field: WatchField): string[] {
     [named(/^slope/), m.watch_search_terrain],
     [named(/target|goal/i), m.watch_search_target],
     [field === 'paceHeartRate', m.watch_search_drift],
+    [groups.includes('weather'), m.watch_search_weather],
+    [named(/^precipitation|weatherProfile/), m.watch_search_precipitation],
+    [named(/gusts|wind/i), m.watch_search_wind],
+    [field === 'windCompass', m.watch_search_wind_direction],
+    [named(/temperature|feelsLike/), m.watch_search_temperature],
+    [field === 'feelsLike', m.watch_search_feels_like],
   ];
   return words.filter(([applies]) => applies).map(([, text]) => text());
 }

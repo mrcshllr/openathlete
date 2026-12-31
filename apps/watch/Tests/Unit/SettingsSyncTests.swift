@@ -277,7 +277,8 @@ final class SettingsSyncTests: XCTestCase {
       ["pages", "autoLapMeters", "waypointLaps", "offRouteAlerts", "waypointRadius",
        "routeProfile", "climbAlerts", "steepAlerts", "showMap", "mapHeadingUp", "mapOverlay",
        "mapSeason", "mapHiddenLayers",
-       "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms"])
+       "mapFields", "intervalFields", "intervalAlerts", "ngpWindow", "colouredValues", "alarms",
+       "weatherPage", "weatherAlerts"])
     XCTAssertTrue(settings["autoLapMeters"] is NSNull)
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
     XCTAssertEqual((settings["alarms"] as? [String: Any])?.count, 6)

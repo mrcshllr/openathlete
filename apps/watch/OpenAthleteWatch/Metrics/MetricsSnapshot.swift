@@ -66,6 +66,11 @@ struct MetricsSnapshot: Codable {
   /// How steep the ground is; nil without heights there or without a position
   var slope: TerrainSlope?
 
+  /// Nil without a forecast for here
+  var weather: WeatherStatus?
+  /// From the watch's own barometer
+  var pressure: PressureTrend?
+
   // Graphic fields
   /// Pace (min/km) rather than speed (km/h), as the sport reads it
   var showsPace = true
@@ -246,7 +251,41 @@ extension MetricsSnapshot {
     m.goals = RecordingGoals(distance: 12_000, time: 4500, ascent: 800)
     m.powerRecords = [498, 352, 296, 276]
     m.history = .preview
+    m.weather = .preview(at: m.clock)
     return m
+  }
+}
+
+extension WeatherStatus {
+  /// Snow in an hour, and on the last third of the route
+  static func preview(at date: Date) -> WeatherStatus {
+    let quarter = (date.timeIntervalSince1970 / 900).rounded(.up) * 900
+    func day(_ seconds: Double) -> Date { Date(timeIntervalSince1970: quarter + seconds) }
+    func hour(_ temperature: Double, gusts: Double) -> WeatherHour {
+      WeatherHour(
+        time: quarter, precipitation: 1.4, snowfall: 1, code: 73, temperature: temperature,
+        feelsLike: temperature - 7, wind: 28, windDirection: 64, gusts: gusts, freezingLevel: 860)
+    }
+    var weather = WeatherStatus(asOf: date, age: .current)
+    weather.now = hour(-3, gusts: 45)
+    weather.hours = [hour(-3, gusts: 45)]
+    weather.quarters = [0, 0, 0, 0, 0.2, 0.4, 0.6, 0.7].enumerated().map { index, amount in
+      WeatherStep(
+        time: quarter + Double(index) * 900, precipitation: amount, snowfall: amount * 0.7,
+        code: amount > 0 ? 73 : 3)
+    }
+    weather.falling = Falling(kind: .snow, from: day(3600), until: nil, isNow: false)
+    weather.stops = [
+      Stop(
+        name: "Hütte", distance: 6650, altitude: 930, arrival: day(720),
+        weather: hour(-4, gusts: 45)),
+      Stop(
+        name: "Gipfel", distance: 10_200, altitude: 1010, arrival: day(3900),
+        weather: hour(-8, gusts: 65)),
+    ]
+    weather.zones = [Zone(start: 8800, end: 14_000, kind: .snow)]
+    weather.course = 19
+    return weather
   }
 }
 

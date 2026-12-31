@@ -35,6 +35,7 @@ import { TrainingLoadController } from './controllers/training-load.controller';
 import { TrainingPlanController } from './controllers/training-plan.controller';
 import { TrainingZoneController } from './controllers/training-zone.controller';
 import { WatchController } from './controllers/watch.controller';
+import { WeatherForecastController } from './controllers/weather-forecast.controller';
 import { WorkoutBlockController } from './controllers/workout-block.controller';
 import { YearReviewController } from './controllers/year-review.controller';
 import { ActivityFileParserService } from './helpers/activity-file-parser.service';
@@ -107,6 +108,7 @@ import { TrainingPlanLibraryService } from './services/training-plan-library.ser
 import { TrainingZoneService } from './services/training-zone.service';
 import { WatchService } from './services/watch.service';
 import { OpenMeteoWeatherProvider } from './services/weather/providers/openmeteo.provider';
+import { WeatherForecastService } from './services/weather/weather-forecast.service';
 import { WeatherService } from './services/weather/weather.service';
 import { WorkoutBlockService } from './services/workout-block.service';
 import { YearReviewService } from './services/year-review.service';
@@ -149,6 +151,7 @@ import { YearReviewService } from './services/year-review.service';
     RaceCourseController,
     RouteController,
     AvalancheBulletinController,
+    WeatherForecastController,
     MapAreaController,
     WatchController,
   ],
@@ -169,6 +172,7 @@ import { YearReviewService } from './services/year-review.service';
     MapPackageService,
     RouteTerrainService,
     AvalancheBulletinService,
+    WeatherForecastService,
     MapPlaceService,
     WatchService,
     {

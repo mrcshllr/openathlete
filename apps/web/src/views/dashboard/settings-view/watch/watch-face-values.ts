@@ -120,6 +120,13 @@ export const FACE_VALUES: Record<WatchField, FaceValue> = {
   lapRace: ['GEGEN LR', '+23', 'm'],
   goalRings: ['ZIELE', '70', '%'],
   paceHeartRate: ['ENTKOPPLUNG', '12.2', '%'],
+  temperature: ['TEMPERATUR', '−3°'],
+  feelsLike: ['GEFÜHLT', '−10°'],
+  gusts: ['BÖEN', '45', KMH],
+  precipitationStart: ['NIEDERSCHLAG', '11:15'],
+  precipitationBars: ['NIEDERSCHL.', '11:15'],
+  weatherProfile: ['NULL GRAD', '860', 'm'],
+  windCompass: ['BÖEN', '45', KMH],
 };
 
 /** Whose label says the unit already (labelNamesUnit on the watch) */

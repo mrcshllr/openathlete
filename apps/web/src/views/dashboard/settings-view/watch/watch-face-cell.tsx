@@ -26,7 +26,12 @@ import {
 } from './watch-face-layout';
 import { FaceValue } from './watch-face-values';
 import { GraphicPicture } from './watch-graphic-pictures';
-import { COLOURS, graphicHeader, history } from './watch-graphic-samples';
+import {
+  COLOURS,
+  WEATHER,
+  graphicHeader,
+  history,
+} from './watch-graphic-samples';
 
 /*
  * The cells of a data page as the watch draws them: FieldCell in
@@ -402,7 +407,10 @@ function LargeGraphic({ field, size, style, look }: GraphicProps) {
     );
   if (field === 'timeInZones' && size.height >= 110)
     return <ZoneRows size={size} name={label} />;
-  if (field === 'goalRings' && size.height >= 88)
+  if (
+    (field === 'goalRings' && size.height >= 88) ||
+    (field === 'windCompass' && size.height >= 100)
+  )
     return (
       <g transform="translate(4 4)">
         <GraphicPicture
@@ -497,6 +505,8 @@ function note(
       return `m von ${LAP_GOAL}`;
     case 'cadenceBand':
       return 'Ø 168';
+    case 'windCompass':
+      return WEATHER.windWords;
     default:
       return undefined;
   }

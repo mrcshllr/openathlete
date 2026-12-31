@@ -566,6 +566,45 @@ final class RouteFollower {
       time: max(0, value(expected, at: metres) - value(expected, at: progress)) * dayFactor)
   }
 
+  /// Active seconds until the athlete is at a place of the route; nil for one
+  /// that is behind
+  func time(to metres: Double) -> TimeInterval? {
+    guard metres > progress, !isFinished else { return nil }
+    return max(0, value(expected, at: min(total, metres)) - value(expected, at: progress))
+      * dayFactor
+  }
+
+  /// The places whose weather matters: the waypoints, the end and the highest
+  /// point. Of more than `count`, those spread best over the way.
+  func weatherStops(_ count: Int) -> [WeatherStop] {
+    var places = route.waypoints.filter { $0.distance > Self.arrival && $0.distance < total - Self.named }
+      .map { (name: $0.name, metres: $0.distance) }
+    if let top = route.profile.altitude.indices.max(by: {
+      route.profile.altitude[$0] < route.profile.altitude[$1]
+    }) {
+      let metres = distance[top]
+      if metres > Self.named, metres < total - Self.named,
+        !places.contains(where: { abs($0.metres - metres) <= 2 * Self.named })
+      {
+        places.append((name: "Höchster Punkt", metres: metres))
+      }
+    }
+    places.sort { $0.metres < $1.metres }
+    while places.count > count - 1 {
+      // The one nearest to the one before it
+      let gaps = places.indices.map { places[$0].metres - ($0 > 0 ? places[$0 - 1].metres : 0) }
+      places.remove(at: gaps.indices.min { gaps[$0] < gaps[$1] } ?? 0)
+    }
+    let last = route.waypoints.last { $0.distance >= total - Self.named }
+    places.append((name: last?.name ?? "Ziel", metres: total))
+    return places.map { place in
+      let coordinate = self.place(at: place.metres)
+      return WeatherStop(
+        name: place.name, distance: place.metres, altitude: heights.altitude(at: place.metres),
+        latitude: coordinate.latitude, longitude: coordinate.longitude)
+    }
+  }
+
   /// The last sample at or before a distance
   func index(before metres: Double) -> Int {
     var low = 0

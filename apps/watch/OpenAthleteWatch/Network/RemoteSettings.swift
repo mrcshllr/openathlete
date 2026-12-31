@@ -38,6 +38,9 @@ struct RemoteSportSettings: Codable, Equatable {
   var climbAlerts: Bool?
   /// Missing from a server older than the word before steep ground
   var steepAlerts: Bool?
+  /// Both missing from a server older than the weather
+  var weatherPage: Bool?
+  var weatherAlerts: Bool?
   var showMap: Bool
   /// Missing from a server older than the turned map
   var mapHeadingUp: Bool?
@@ -68,6 +71,8 @@ struct RemoteSportSettings: Codable, Equatable {
     routeProfile = settings.showsRouteProfile
     climbAlerts = settings.hasClimbAlerts
     steepAlerts = settings.hasSteepAlerts
+    weatherPage = settings.showsWeather
+    weatherAlerts = settings.hasWeatherAlerts
     showMap = settings.showMap
     mapHeadingUp = settings.turnsMap
     // One only a newer watch app knows goes back as it came
@@ -95,6 +100,8 @@ struct RemoteSportSettings: Codable, Equatable {
     try container.encode(routeProfile, forKey: .routeProfile)
     try container.encode(climbAlerts, forKey: .climbAlerts)
     try container.encode(steepAlerts, forKey: .steepAlerts)
+    try container.encode(weatherPage, forKey: .weatherPage)
+    try container.encode(weatherAlerts, forKey: .weatherAlerts)
     try container.encode(showMap, forKey: .showMap)
     try container.encode(mapHeadingUp, forKey: .mapHeadingUp)
     try container.encode(mapOverlay, forKey: .mapOverlay)
@@ -128,6 +135,8 @@ struct RemoteSportSettings: Codable, Equatable {
     if let routeProfile { value.routeProfile = routeProfile }
     if let climbAlerts { value.climbAlerts = climbAlerts }
     if let steepAlerts { value.steepAlerts = steepAlerts }
+    if let weatherPage { value.weatherPage = weatherPage }
+    if let weatherAlerts { value.weatherAlerts = weatherAlerts }
     value.showMap = showMap
     if let mapHeadingUp { value.mapHeadingUp = mapHeadingUp }
     if let mapOverlay { value.mapOverlay = mapOverlay }

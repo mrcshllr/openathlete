@@ -18,6 +18,7 @@ import {
   LAP_HEART_RATES,
   LAP_LENGTH,
   ROUTE,
+  WEATHER,
   history,
 } from './watch-graphic-samples';
 
@@ -562,6 +563,210 @@ function PaceAndHeartRate({ size, compact }: PictureProps) {
   });
 }
 
+function Precipitation({ size: { width, height }, compact }: PictureProps) {
+  const timed = !compact && height >= 40;
+  const room = height - (timed ? 15 : 0);
+  const slot = width / WEATHER.quarters.length;
+  const most = Math.max(0.5, ...WEATHER.quarters);
+  const begins = WEATHER.quarters.findIndex((amount) => amount > 0);
+  const y = height - 6;
+  return (
+    <>
+      {WEATHER.quarters.map((amount, i) => {
+        const bar = amount > 0 ? Math.max(4, (room * amount) / most) : 2;
+        return (
+          <rect
+            key={i}
+            x={slot * (i + 0.08)}
+            y={room - bar}
+            width={slot * 0.84}
+            height={bar}
+            rx={Math.min(2, bar / 2)}
+            fill={amount > 0 ? COLOURS.snow : '#595959'}
+          />
+        );
+      })}
+      {timed && (
+        <>
+          <Words at={{ x: 0, y }} fill={COLOURS.caption} anchor="start">
+            {WEATHER.first}
+          </Words>
+          <Words at={{ x: slot * (begins + 0.5), y }}>{WEATHER.begins}</Words>
+          <Words at={{ x: width, y }} fill={COLOURS.caption} anchor="end">
+            {WEATHER.last}
+          </Words>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Where on the route it snows, and how high it freezes */
+function WeatherProfile({ size: { width, height }, compact }: PictureProps) {
+  const worded = !compact && height >= 70;
+  const room = height - (worded ? 16 : 0);
+  const top = worded ? 15 : compact ? 0 : 4;
+  const low = Math.min(...ROUTE.line);
+  const range = Math.max(30, Math.max(...ROUTE.line) - low) * 1.08;
+  const y = (altitude: number) =>
+    room - (room - top) * ((altitude - low) / range + 0.05);
+  const step = width / (ROUTE.line.length - 1);
+  const points = ROUTE.line.map((altitude, i) => ({
+    x: step * i,
+    y: y(altitude),
+  }));
+  const [from, to] = WEATHER.zone.map(
+    (metres) => (width * metres) / ROUTE.total,
+  );
+  const x = (width * ROUTE.done) / ROUTE.total;
+  const place = Math.floor(x / step);
+  const [before, after] = [points[place], points[place + 1]];
+  const zero = y(WEATHER.freezing);
+  return (
+    <>
+      <polygon
+        points={`0,${room} ${line(points)} ${width},${room}`}
+        fill="#4d4d4d"
+      />
+      <rect
+        x={from}
+        width={to - from}
+        height={room}
+        fill={COLOURS.snow}
+        opacity={0.32}
+      />
+      <line
+        x2={width}
+        y1={zero}
+        y2={zero}
+        stroke={COLOURS.snow}
+        strokeWidth={compact ? 1 : 1.5}
+        strokeDasharray="4 3"
+      />
+      <Line points={points} colour="#fff" compact={compact} />
+      <Dot
+        at={{ x, y: before.y + (after.y - before.y) * (x / step - place) }}
+        radius={compact ? 2 : 4.5}
+        fill={COLOURS.climb}
+      />
+      {worded && (
+        <>
+          <Words at={{ x: from + 4, y: 7 }} fill={COLOURS.snow} anchor="start">
+            Schnee
+          </Words>
+          <Words at={{ x: 2, y: zero - 8 }} fill={COLOURS.snow} anchor="start">
+            0°
+          </Words>
+          <Words
+            at={{ x: width / 2, y: height - 6 }}
+            size={11.5}
+            fill={COLOURS.snow}
+          >
+            {`Nullgradgrenze ${WEATHER.freezing} m`}
+          </Words>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Its tip points where the wind blows to */
+function WindArrow({
+  at,
+  length,
+  fill,
+}: {
+  at: Point;
+  length: number;
+  fill: string;
+}) {
+  return (
+    <polygon
+      points={line([
+        { x: 0, y: -length / 2 },
+        { x: length * 0.36, y: length / 2 },
+        { x: 0, y: length * 0.26 },
+        { x: -length * 0.36, y: length / 2 },
+      ])}
+      fill={fill}
+      transform={`translate(${at.x} ${at.y}) rotate(${WEATHER.windFrom + 180})`}
+    />
+  );
+}
+
+/** Up is where the athlete goes */
+function Wind({ size: { width, height }, compact }: PictureProps) {
+  if (compact || height < 92)
+    return (
+      <WindArrow
+        at={{ x: width / 2, y: height / 2 }}
+        length={Math.min(height, 26)}
+        fill={COLOURS.snow}
+      />
+    );
+  const radius = Math.min(width / 2 - 8, (height - 18) / 2 - 8);
+  const center = { x: width / 2, y: radius + 8 };
+  const at = (degrees: number, distance: number) => ({
+    x: center.x + distance * Math.sin((degrees * Math.PI) / 180),
+    y: center.y - distance * Math.cos((degrees * Math.PI) / 180),
+  });
+  const start = at(WEATHER.windFrom - 24, radius);
+  const end = at(WEATHER.windFrom + 24, radius);
+  const figure = Math.min(44, radius * 0.8);
+  const { x } = center;
+  return (
+    <>
+      <circle
+        cx={x}
+        cy={center.y}
+        r={radius}
+        fill="none"
+        stroke="#404040"
+        strokeWidth={8}
+      />
+      <path
+        d={`M${start.x},${start.y} A${radius},${radius} 0 0 1 ${end.x},${end.y}`}
+        fill="none"
+        stroke={COLOURS.snow}
+        strokeWidth={8}
+        strokeLinecap="round"
+      />
+      <polygon
+        points={line([
+          { x, y: center.y - radius - 6 },
+          { x: x - 6, y: center.y - radius + 6 },
+          { x: x + 6, y: center.y - radius + 6 },
+        ])}
+        fill="#fff"
+      />
+      <WindArrow
+        at={at(WEATHER.windFrom, radius - 8)}
+        length={22}
+        fill="#fff"
+      />
+      {radius >= 48 && (
+        <Words at={{ x, y: center.y - figure * 0.72 }} fill={COLOURS.caption}>
+          BÖEN
+        </Words>
+      )}
+      <Words at={center} size={figure}>
+        {String(WEATHER.gusts)}
+      </Words>
+      <Words at={{ x, y: center.y + figure * 0.62 }} fill={COLOURS.caption}>
+        km/h
+      </Words>
+      {radius >= 48 && (
+        <Words at={{ x, y: center.y + figure * 0.62 + 14 }}>
+          {`Wind ${WEATHER.wind}`}
+        </Words>
+      )}
+      <Words at={{ x, y: height - 7 }} size={13.5} fill={COLOURS.snow}>
+        {WEATHER.windWords}
+      </Words>
+    </>
+  );
+}
+
 const pace = (speed: number) => {
   const seconds = Math.round(1000 / speed);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -608,6 +813,12 @@ export function GraphicPicture({
       return <Goals {...props} />;
     case 'paceHeartRate':
       return <PaceAndHeartRate {...props} />;
+    case 'precipitationBars':
+      return <Precipitation {...props} />;
+    case 'weatherProfile':
+      return <WeatherProfile {...props} />;
+    case 'windCompass':
+      return <Wind {...props} />;
     default:
       return null;
   }

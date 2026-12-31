@@ -161,6 +161,20 @@ struct SportSettings: Codable, Hashable {
   var steepAlerts: Bool?
   var hasSteepAlerts: Bool { steepAlerts ?? false }
 
+  /// The page with the weather, and its line beside the controls
+  var weatherPage: Bool?
+  var showsWeather: Bool { weatherPage ?? true }
+
+  /// A word and a vibration before rain, snow, strong gusts and thunderstorms
+  var weatherAlerts: Bool?
+  var hasWeatherAlerts: Bool { weatherAlerts ?? true }
+
+  /// Whether the recording needs a forecast at all
+  var usesWeather: Bool {
+    let shown = pages.flatMap(\.fields) + (showMap ? mapValues : []) + intervalValues
+    return showsWeather || hasWeatherAlerts || shown.contains { $0.categories.contains(.weather) }
+  }
+
   /// The map turns with the athlete; else north stays up
   var mapHeadingUp: Bool?
   var turnsMap: Bool { mapHeadingUp ?? false }

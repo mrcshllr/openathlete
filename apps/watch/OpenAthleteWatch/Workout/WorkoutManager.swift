@@ -130,6 +130,14 @@ final class WorkoutManager: NSObject {
   @ObservationIgnored private var slope: (value: TerrainSlope, at: Date)?
   @ObservationIgnored private var isMeasuringSlope = false
 
+  // Weather
+  @ObservationIgnored private var weather: WeatherStatus?
+  @ObservationIgnored private var weatherStops: [WeatherStop] = []
+  @ObservationIgnored private var weatherWatch = WeatherWatch()
+  @ObservationIgnored private var pressure = PressureTrend()
+  @ObservationIgnored private var ticksUntilWeather = 0
+  private static let weatherSeconds = 10
+
   override init() {
     super.init()
     locationManager.delegate = self
@@ -138,6 +146,10 @@ final class WorkoutManager: NSObject {
   // MARK: - Permissions
 
   func requestAuthorization() async {
+    #if DEBUG
+      // The dialogs outlive the app and would cover the next test's pictures
+      if Self.isUnderTest { return }
+    #endif
     guard HKHealthStore.isHealthDataAvailable() else { return }
     var identifiers: [HKQuantityTypeIdentifier] = [
       .heartRate, .activeEnergyBurned, .distanceWalkingRunning, .distanceCycling, .stepCount,
@@ -252,6 +264,10 @@ final class WorkoutManager: NSObject {
     relativeAltitude = nil
     altitudeLevel = AltitudeLevel()
     currentAltitude = nil
+    weather = nil
+    weatherWatch = WeatherWatch()
+    pressure = PressureTrend()
+    ticksUntilWeather = 0
   }
 
   private func openSession(_ sport: Sport) throws -> HKLiveWorkoutBuilder {
@@ -305,7 +321,7 @@ final class WorkoutManager: NSObject {
       RecordingState(
         savedAt: Date(), clock: clock, lapStart: lapStartDate, laps: laps, metrics: metrics,
         runner: runner?.state, follower: follower?.state, barometer: barometer,
-        altitudeLevel: altitudeLevel))
+        altitudeLevel: altitudeLevel, pressure: pressure, weatherWatch: weatherWatch))
   }
 
   func pause() { session?.pause() }
@@ -383,6 +399,7 @@ final class WorkoutManager: NSObject {
     follower?.radius = settings.waypointReach
     mapRoute = valid.map(MapRoute.init)
     routeProfile = valid.map(RouteProfile.init)
+    weatherStops = follower?.weatherStops(WeatherStore.maxStops) ?? []
     lookForSteepGround()
   }
 
@@ -485,10 +502,10 @@ final class WorkoutManager: NSObject {
     }
   }
 
-  private func show(_ kind: RouteNotice.Kind) {
+  private func show(_ kind: RouteNotice.Kind, for seconds: TimeInterval = 5) {
     let notice = RouteNotice(kind: kind)
     routeNotice = notice
-    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
       if self?.routeNotice?.id == notice.id { self?.routeNotice = nil }
     }
   }
@@ -529,6 +546,9 @@ final class WorkoutManager: NSObject {
         self.metrics?.setBarometer(relative)
         if let altitude = self.altitudeLevel.altitude(barometer: relative) {
           self.altitudeChanged(altitude)
+          self.pressure.add(
+            pressure: data.pressure.doubleValue * 10, altitude: altitude,
+            temperature: self.weather?.now?.temperature ?? 10, at: Date())
         }
       }
     }
@@ -639,6 +659,7 @@ final class WorkoutManager: NSObject {
       lastPosition = location
       position = WebMercator.world(location.coordinate)
     }
+    askForWeather(at: location)
     guard location.horizontalAccuracy <= 30 else { return }
     measureSlope(at: location)
     // Set only when it changes: each change draws the map
@@ -695,6 +716,48 @@ final class WorkoutManager: NSObject {
     slope.flatMap { Date().timeIntervalSince($0.at) < 60 ? $0.value : nil }
   }
 
+  // MARK: - Weather
+
+  /// Already at the start screen, where there still is a network. A coarse
+  /// position will do.
+  private func askForWeather(at location: CLLocation) {
+    guard !isRecording || settings.usesWeather, location.horizontalAccuracy <= 3000 else { return }
+    let ahead = follower.map { follower in
+      weatherStops.filter { $0.distance > follower.progress }
+    }
+    WeatherStore.shared.refreshIfNeeded(
+      at: .init(coordinate: location.coordinate, altitude: currentAltitude ?? location.altitude),
+      stops: isRecording ? ahead ?? [] : [])
+  }
+
+  /// Anew every 10 s: the figures change by the minute at most
+  private func followWeather(at now: Date) {
+    ticksUntilWeather -= 1
+    guard ticksUntilWeather <= 0 else { return }
+    ticksUntilWeather = Self.weatherSeconds
+    guard settings.usesWeather else {
+      weather = nil
+      return
+    }
+    let place = lastPosition.map {
+      WeatherStore.Place(coordinate: $0.coordinate, altitude: $0.altitude)
+    }
+    weather = WeatherStore.shared.usable(at: place).map { stored in
+      // Until it is asked for again, it may hold the places of another route
+      let isOfRoute = stored.stops.allSatisfy(weatherStops.contains)
+      return WeatherStatus(
+        stored.forecast, stops: isOfRoute ? stored.stops : [], at: now, altitude: currentAltitude,
+        course: course,
+        progress: follower?.progress, routeEnd: weatherStops.last?.distance
+      ) { [follower] metres in follower?.time(to: metres).map { now + $0 } }
+    }
+    guard state == .running, settings.hasWeatherAlerts, let weather else { return }
+    let arrival = weatherStops.last.flatMap { follower?.time(to: $0.distance) }.map { now + $0 }
+    guard let notice = weatherWatch.notice(weather, arrival: arrival, at: now) else { return }
+    show(.weather(notice), for: 10)
+    if case .storm = notice { play(.failure) } else { play(.notification) }
+  }
+
   private func draw(_ location: CLLocation) {
     // The map's line: a point every 10 m is plenty for a watch
     if let last = lastRoutePoint, location.distance(from: last) < 10 { return }
@@ -746,12 +809,21 @@ final class WorkoutManager: NSObject {
       }
       checkAlarms(metrics)
     }
+    followWeather(at: now)
+    show(currentSnapshot(metrics), runner?.status(activeTime: activeTime, metrics: metrics))
+    ticksUntilSave -= 1
+    if ticksUntilSave <= 0 { save() }
+  }
+
+  private func currentSnapshot(_ metrics: MetricsEngine) -> MetricsSnapshot {
     var current = metrics.snapshot
     current.route = follower?.status()
     current.slope = currentSlope
-    show(current, runner?.status(activeTime: activeTime, metrics: metrics))
-    ticksUntilSave -= 1
-    if ticksUntilSave <= 0 { save() }
+    current.weather = weather
+    // As it is now, not as of up to 10 s ago: the arrow turns with the map
+    current.weather?.course = course
+    current.pressure = pressure
+    return current
   }
 
   /// The values for the pages. Each change draws the page that is shown, so
@@ -782,10 +854,7 @@ final class WorkoutManager: NSObject {
     isDimmed = dimmed
     // Raised: the values of this second, not those of up to 5 s ago
     if !dimmed, isRecording, let metrics {
-      var current = metrics.snapshot
-      current.route = follower?.status()
-      current.slope = currentSlope
-      snapshot = current
+      snapshot = currentSnapshot(metrics)
       interval = currentInterval
     }
   }
@@ -1118,6 +1187,8 @@ final class WorkoutManager: NSObject {
       laps = state.laps
       barometer = state.barometer
       altitudeLevel = state.altitudeLevel
+      pressure = state.pressure ?? pressure
+      weatherWatch = state.weatherWatch ?? weatherWatch
     }
     barometer.restart()
 
@@ -1300,6 +1371,8 @@ final class WorkoutManager: NSObject {
     /// The UI tests' recording: fixed figures and a line on the map, without
     /// Apple Health, the GPS or their permission dialogs
     static let isDemo = ProcessInfo.processInfo.arguments.contains("-demoRecording")
+    /// Any of the UI tests' views, without a recording too
+    static let isUnderTest = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-demo") }
 
     /// Metres above sea level along the demo route: level to the first
     /// waypoint, up to the second ever steeper, down, and up to the third
@@ -1473,7 +1546,60 @@ final class WorkoutManager: NSObject {
         snapshot.power = nil
         snapshot.power3s = nil
       }
+      if let demo = UserDefaults.standard.string(forKey: "demoWeather") { startDemoWeather(demo) }
       state = .running
+    }
+
+    /// "snow", "storm", "old", "gone" or "none", through the real reckoning
+    private func startDemoWeather(_ demo: String) {
+      let now = Date()
+      let age: TimeInterval = demo == "old" ? 5400 : demo == "gone" ? 7 * 3600 : 300
+      let stops: [WeatherStop] = [
+        ("Törlbach", 1500, 1090), ("Hochthörle", 2600, 1250), ("Gamsalm", 4100, 1330),
+        ("Ziel", 5000, 1290),
+      ].map {
+        WeatherStop(name: $0.0, distance: $0.1, altitude: $0.2, latitude: 47.43, longitude: 10.99)
+      }
+      let stored = demo == "none"
+        ? nil : WeatherStore.demo(at: now, age: age, hasStorm: demo == "storm", stops: stops)
+      WeatherStore.shared.show(stored, problem: demo == "none" || age > 3600 ? "keine Verbindung" : nil)
+      // An hour to the end: slow enough to walk into the snow
+      let arrival: (Double) -> Date? = { $0 > 750 ? now + ($0 - 750) * 1.9 : nil }
+      snapshot.weather = stored.map {
+        WeatherStatus(
+          $0.forecast, stops: $0.stops, at: now, altitude: 1015, course: 20, progress: 750,
+          routeEnd: 5000, arrival: arrival)
+      }
+      var pressure = PressureTrend()
+      for second in stride(from: 0.0, through: 3 * 3600, by: 60) {
+        let share = second / (3 * 3600)
+        pressure.add(
+          pressure: 897 - 3.2 * share * share * 0.89, altitude: 1015, temperature: 0,
+          at: now - 3 * 3600 + second)
+      }
+      snapshot.pressure = pressure
+      settings.pages[0] = DataPage([.temperature, .feelsLike, .gusts, .precipitationStart])
+      if settings.pages.count > 2 {
+        settings.pages[1] = DataPage([.ascent, .verticalSpeed, .precipitationBars])
+        settings.pages[2] = Self.demoPage(
+          [.weatherProfile, .precipitationBars], rows: [(1, .large), (1, .small)])
+      }
+      if settings.pages.count > 3 { settings.pages[3] = DataPage([.windCompass]) }
+      if ProcessInfo.processInfo.arguments.contains("-demoWeatherNotice"),
+        let weather = snapshot.weather
+      {
+        var watch = WeatherWatch()
+        // Until the word comes
+        for minute in 0..<120 where routeNotice == nil {
+          let date = now + Double(minute) * 60
+          var later = WeatherStatus(
+            stored!.forecast, stops: stored!.stops, at: date, altitude: 1015, arrival: arrival)
+          later.age = weather.age
+          routeNotice = watch.notice(later, arrival: arrival(5000), at: date).map {
+            RouteNotice(kind: .weather($0))
+          }
+        }
+      }
     }
   }
 #endif

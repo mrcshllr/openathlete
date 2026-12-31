@@ -189,6 +189,13 @@ function PageList({ sport, settings, update }: RangeProps) {
           checked={settings.routeProfile ?? true}
           onChange={(routeProfile) => update({ routeProfile })}
         />
+        <SwitchRow
+          id="watch-weather-page"
+          title={m.watch_weather_page()}
+          description={m.watch_weather_page_description()}
+          checked={settings.weatherPage ?? true}
+          onChange={(weatherPage) => update({ weatherPage })}
+        />
       </SettingsPanel>
       <WatchPresets
         sportName={WATCH_SPORT_LABELS[sport]()}

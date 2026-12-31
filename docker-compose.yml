@@ -184,6 +184,8 @@ services:
       # archive one too when /v1/archive runs on another host
       OPEN_METEO_BASE_URL: ${OPEN_METEO_BASE_URL:-}
       OPEN_METEO_ARCHIVE_BASE_URL: ${OPEN_METEO_ARCHIVE_BASE_URL:-}
+      # The same for the weather warnings on the watch (Germany), from Bright Sky
+      BRIGHT_SKY_BASE_URL: ${BRIGHT_SKY_BASE_URL:-}
 
       # Route planner: the brouter service below, or your own BRouter. Set it
       # to nothing (BROUTER_URL=) for no planner

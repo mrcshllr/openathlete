@@ -109,7 +109,7 @@ struct GraphicCell: View {
     switch field {
     case .timeInZones, .altitudeProfile, .lapBars, .lapHeartRateBars, .kilometerBars,
       .climbRateBars, .routeProgress, .routeWaypoints, .bestPower, .lapRace, .goalRings,
-      .paceHeartRate:
+      .paceHeartRate, .precipitationBars, .weatherProfile:
       return true
     default: return style?.isGraph == true || size.height < 64
     }
@@ -119,6 +119,7 @@ struct GraphicCell: View {
     switch field {
     case .heartRateZoneArc where size.height >= 64, .powerZoneArc where size.height >= 64: arc
     case .timeInZones where size.height >= 110: zoneRows
+    case .windCompass where size.height >= 100: picture(compact: false).padding(4)
     case .goalRings where size.height >= 88: picture(compact: false).padding(4)
     case _ where leads:
       VStack(spacing: size.height < 64 ? 2 : 4) {
@@ -185,6 +186,8 @@ struct GraphicCell: View {
     case .timeInZones, .altitudeProfile, .lapBars, .kilometerBars, .bestPower, .goalRings,
       .paceHeartRate, .lapHeartRateBars, .routeWaypoints:
       return name
+    case .precipitationBars: return "NIEDERSCHLAG"
+    case .weatherProfile: return snapshot.weather?.hardestStop?.words ?? "WETTER IM PROFIL"
     case .lapRace:
       return snapshot.lapNumber > 1 ? "GEGEN RUNDE \(snapshot.lapNumber - 1)" : name
     case .routeProgress:
@@ -208,6 +211,8 @@ struct GraphicCell: View {
       let gap = 1000 / average - last
       let whole = Int(abs(gap).rounded())
       return whole == 0 ? "wie Ø" : "\(whole) s \(gap > 0 ? "schneller" : "langsamer")"
+    case .precipitationBars: return precipitationNote
+    case .weatherProfile: return ""
     case .climbRateBars: return "Ø \(Format.integer(snapshot.averageAscentSpeed)) m/h"
     case .routeProgress:
       return snapshot.route?.overview.map { "von \(Format.integer($0.ascent)) m" } ?? "keine Route"
@@ -219,6 +224,13 @@ struct GraphicCell: View {
       return snapshot.powerRecords?.contains { $0 != nil } == true ? "zur Bestmarke" : "W"
     default: return note
     }
+  }
+
+  private var precipitationNote: String {
+    guard let weather = snapshot.weather, weather.now != nil else { return "kein Wetter" }
+    guard let falling = weather.falling else { return "trocken" }
+    if falling.isNow { return falling.until.map { "bis \(Format.clock($0))" } ?? "hält an" }
+    return "ab \(Format.clock(falling.from))"
   }
 
   /// The band to stay within: the step's, else the athlete's own
@@ -257,6 +269,7 @@ struct GraphicCell: View {
     case .paceAgainstAverage: return deviation?.words ?? ""
     case .heartRateTrend, .paceTrend, .gradedPaceTrend, .powerTrend: return minutesText
     case .paceTarget, .cadenceTarget: return targetNote
+    case .windCompass: return snapshot.weather?.windFrom ?? value.unit
     case .lapProgress:
       if let interval, !interval.finished { return "Rest" }
       guard let goal = snapshot.lapGoal else { return value.unit }
@@ -389,6 +402,9 @@ struct GraphicCell: View {
       case .lapRace: painter.lapRace(context, area)
       case .goalRings: painter.goals(context, area)
       case .paceHeartRate: painter.paceAndHeartRate(context, area, minutes: minutes)
+      case .precipitationBars: painter.precipitation(context, area)
+      case .weatherProfile: painter.weatherProfile(context, area)
+      case .windCompass: painter.wind(context, area)
       default: break
       }
     }

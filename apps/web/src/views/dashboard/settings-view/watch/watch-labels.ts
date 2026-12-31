@@ -33,6 +33,7 @@ export const WATCH_CATEGORY_LABELS: Record<WatchFieldCategory, () => string> = {
   lap: () => m.watch_group_lap(),
   session: () => m.ui_interval(),
   route: () => m.watch_group_route(),
+  weather: () => m.weather(),
   other: () => m.sport_other(),
 };
 
@@ -146,6 +147,13 @@ const FIELDS: Record<WatchField, [label: () => string, sample?: string]> = {
   lapRace: [() => m.watch_field_lap_race()],
   goalRings: [() => m.watch_field_goal_rings()],
   paceHeartRate: [() => m.watch_field_pace_heart_rate()],
+  temperature: [() => m.watch_field_temperature(), '−3°'],
+  feelsLike: [() => m.watch_field_feels_like(), '−10°'],
+  gusts: [() => m.watch_field_gusts(), '45'],
+  precipitationStart: [() => m.watch_field_precipitation_start(), '11:15'],
+  precipitationBars: [() => m.watch_field_precipitation_bars()],
+  weatherProfile: [() => m.watch_field_weather_profile()],
+  windCompass: [() => m.watch_field_wind_compass()],
 };
 
 /** What a field shows, where the names alone leave open which one to take */
@@ -174,6 +182,13 @@ export const watchFieldExplanation = (
       return m.watch_field_slope_here_help();
     case 'slopeAround':
       return m.watch_field_slope_around_help();
+    case 'temperature':
+    case 'feelsLike':
+      return m.watch_field_temperature_help();
+    case 'weatherProfile':
+      return m.watch_field_weather_profile_help();
+    case 'windCompass':
+      return m.watch_field_wind_compass_help();
     default:
       return undefined;
   }

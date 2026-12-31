@@ -661,6 +661,14 @@ export const ApiEnvSchema = z
         'Open-Meteo to ask for past weather (/v1/archive) when it runs on another host than OPEN_METEO_BASE_URL. Unset, archive requests go to OPEN_METEO_BASE_URL, or to the public archive-api.open-meteo.com',
       ),
 
+    BRIGHT_SKY_BASE_URL: z
+      .string()
+      .url('BRIGHT_SKY_BASE_URL must be a URL')
+      .optional()
+      .describe(
+        'Bright Sky to ask for the official warnings of the German weather service (/alerts) instead of the public api.brightsky.dev: a self-hosted Bright Sky, a proxy, or the fake in the E2E stack',
+      ),
+
     BROUTER_URL: z
       .string()
       .url('BROUTER_URL must be a URL')

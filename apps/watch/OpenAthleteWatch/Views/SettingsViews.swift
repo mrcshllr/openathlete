@@ -163,6 +163,11 @@ struct SportSettingsView: View {
           isOn: Binding(
             get: { settings.showsRouteProfile },
             set: { value in store.update(sport) { $0.routeProfile = value } }))
+        Toggle(
+          "Wetterseite",
+          isOn: Binding(
+            get: { settings.showsWeather },
+            set: { value in store.update(sport) { $0.weatherPage = value } }))
         NavigationLink {
           IntervalValuesEditorView(sport: sport)
         } label: {
@@ -209,6 +214,11 @@ struct SportSettingsView: View {
           isOn: Binding(
             get: { settings.hasSteepAlerts },
             set: { value in store.update(sport) { $0.steepAlerts = value } }))
+        Toggle(
+          "Wetterumschwung und Gewitter",
+          isOn: Binding(
+            get: { settings.hasWeatherAlerts },
+            set: { value in store.update(sport) { $0.weatherAlerts = value } }))
       }
 
       Section {

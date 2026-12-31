@@ -88,6 +88,8 @@ export const faceValue = (field: string, style: FaceStyle): FaceValue => {
   // The sample's step is one in watts: its fields go by the measure's name
   if (field === 'stepValue') return ['WATT Ø 3S', '312'];
   if (field === 'stepAverage') return ['R-WATT Ø', '274'];
+  // Named after what is on its way
+  if (field === 'precipitationStart') return ['SCHNEE AB', '11:15'];
   if (!pace) {
     if (
       field === 'paceTrend' ||
@@ -133,6 +135,8 @@ const LEADING: WatchField[] = [
   'lapRace',
   'goalRings',
   'paceHeartRate',
+  'precipitationBars',
+  'weatherProfile',
 ];
 export const isLeading = (field: WatchField) => LEADING.includes(field);
 
@@ -264,5 +268,10 @@ export function isPictureLeading(
   );
   const size = pageSlots({ ...page, fields }, style).slots[slot]?.size;
   if (!size || size.width < 140) return false;
-  return size.height < 64 || isLeading(field) || field.endsWith('ZoneArc');
+  return (
+    size.height < 64 ||
+    isLeading(field) ||
+    field.endsWith('ZoneArc') ||
+    (field === 'windCompass' && size.height >= 100)
+  );
 }

@@ -13,6 +13,7 @@ export const COLOURS = {
   time: '#ffd140',
   target: '#0a8047',
   slow: '#d18f00',
+  snow: '#63d1ff',
   accent: '#17a1d9',
   track: '#333',
   caption: '#ccc',
@@ -39,6 +40,20 @@ export const ROUTE = {
       50 * Math.sin(x * 21)
     );
   }),
+};
+/** Snow in an hour, and on the last third of the route (WeatherStatus.preview) */
+export const WEATHER = {
+  quarters: [0, 0, 0, 0, 0.2, 0.4, 0.6, 0.7],
+  first: '10:15',
+  begins: '11:15',
+  last: '12:00',
+  zone: [8800, 14_000],
+  freezing: 860,
+  gusts: 45,
+  wind: 28,
+  /** Degrees to the right of the way ahead */
+  windFrom: 45,
+  windWords: 'von rechts vorn',
 };
 export const CLIMBED = ROUTE.ascent - 412;
 export const BEST_POWER = [
@@ -97,6 +112,10 @@ export function graphicHeader(
       return [style.pace ? 'PACE 4:50' : 'KM/H 12.4', 'im Ziel'];
     case 'cadenceTarget':
       return ['KADENZ 172', 'im Ziel'];
+    case 'precipitationBars':
+      return ['NIEDERSCHLAG', `ab ${WEATHER.begins}`];
+    case 'weatherProfile':
+      return ['Gipfel 11:20 −8°, 65 km/h', ''];
     default:
       return undefined;
   }

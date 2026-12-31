@@ -57,16 +57,17 @@ final class MapPageTests: XCTestCase {
     XCTAssertFalse(done.exists)
 
     dragMap(recenter)
-    // Over the values, a swipe turns the page, there and back
+    // Over the values, a swipe turns the page, there and back: the weather is
+    // beside the map
     swipeValues(from: 0.2, to: 0.9)
-    XCTAssertTrue(page(4).waitForExistence(timeout: 5), "A swipe did not leave the map")
+    XCTAssertTrue(page(400).waitForExistence(timeout: 5), "A swipe did not leave the map")
     keep("6 Zurück auf den Daten")
     app.swipeLeft()
     XCTAssertTrue(page(200).waitForExistence(timeout: 5))
     sleep(1)
     XCTAssertFalse(recenter.exists, "The map did not go back to the position")
     swipeValues(from: 0.2, to: 0.9)
-    XCTAssertTrue(page(4).waitForExistence(timeout: 5), "A second swipe did not leave the map")
+    XCTAssertTrue(page(400).waitForExistence(timeout: 5), "A second swipe did not leave the map")
     // The crown must still belong to the pages after all of it
     turn("to the first pages", by: -1) { self.page(1).exists || self.page(0).exists }
   }

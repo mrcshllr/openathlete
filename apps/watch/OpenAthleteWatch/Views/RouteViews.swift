@@ -238,6 +238,7 @@ struct RouteNotice: Identifiable {
     case steep(SteepStretch, ahead: Double)
     /// So much of the route has no heights to look for steep ground in
     case steepUnknown(metres: Double)
+    case weather(WeatherNotice)
   }
   let id = UUID()
   var kind: Kind
@@ -260,6 +261,7 @@ struct RouteNoticeOverlay: View {
       case .climb(let climb): self.climb(climb)
       case .climbed(let next): climbed(next)
       case .steep(let stretch, let ahead): steep(stretch, ahead)
+      case .weather(let notice): WeatherNoticeView(notice: notice)
       case .steepUnknown(let metres):
         VStack(alignment: .leading, spacing: 4) {
           Label("Höhendaten fehlen", systemImage: "questionmark.circle.fill")
