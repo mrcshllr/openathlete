@@ -87,6 +87,7 @@ Leave a variable empty to disable the feature:
 | AI load estimation fallback for planned sessions  | `ENABLE_TRAINING_LOAD_ESTIMATION`                          |
 | Garmin Personal API (self-hosted personal use only) | `GARMIN_PERSONAL_API_ENABLED=true` (default: off) |
 | Activity weather from your own Open-Meteo or a proxy | `OPEN_METEO_BASE_URL`, serving `/v1/forecast` and `/v1/archive`; `OPEN_METEO_ARCHIVE_BASE_URL` when `/v1/archive` runs on another host (default: the public Open-Meteo) |
+| Weather warnings on the watch (Germany) from your own Bright Sky or a proxy | `BRIGHT_SKY_BASE_URL`, serving `/alerts` (default: the public [Bright Sky](https://brightsky.dev)). The forecast itself comes from Open-Meteo, see above; both get the position rounded to about 2 km |
 | Route planner: paths for the routes drawn on the map | `BROUTER_SEGMENTS`: the [squares of path data](https://brouter.de/brouter/segments4/) the `brouter` container downloads on its first start, about 200 MB each (default: `E10_N45 E5_N45`, the Alps and southern Germany). `BROUTER_URL` for a [BRouter](https://github.com/abrensch/brouter) of your own; set it empty for no planner |
 | Vector maps for the watch from a server of your own | `MAP_PACKAGES_URL`: a folder with `alpen.json` and the PMTiles files it names, answering range requests (default: the packages published on GitHub) |
 | Billing                                           | `STRIPE_*` (not needed for self-hosting)                   |
