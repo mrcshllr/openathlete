@@ -131,7 +131,7 @@ function Band({
   value: number;
   label: (value: number) => string;
 }) {
-  const labelled = !compact && size.height >= 30;
+  const labelled = !compact && size.height >= 38;
   const height = Math.min(14, size.height * 0.6);
   const top = labelled ? 5 : (size.height - height) / 2;
   const from = size.width * 0.375;
@@ -522,6 +522,7 @@ function PaceAndHeartRate({ size, compact }: PictureProps) {
   const gap = compact ? 1 : 6;
   const height = (size.height - gap) / 2;
   const end = compact ? 3 : 7;
+  const inset = compact ? 2 : 6.5;
   const points = history(120);
   const halves = [
     {
@@ -544,8 +545,9 @@ function PaceAndHeartRate({ size, compact }: PictureProps) {
       x: ((size.width - end) * i) / (values.length - 1),
       y:
         top +
-        2 +
-        (height - 4) * (1 - (value - low + pad) / (high - low + 2 * pad)),
+        inset +
+        (height - 2 * inset) *
+          (1 - (value - low + pad) / (high - low + 2 * pad)),
     }));
     return (
       <g key={colour}>

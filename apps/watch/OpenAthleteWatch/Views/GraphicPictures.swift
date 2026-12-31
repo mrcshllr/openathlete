@@ -86,7 +86,7 @@ struct GraphicPainter {
     _ context: GraphicsContext, _ area: CGSize, _ target: TargetBand?, value: Double?,
     label: (Double) -> String
   ) {
-    let hasLabels = !compact && area.height >= 30
+    let hasLabels = !compact && area.height >= 38
     let height: CGFloat = min(14, area.height * 0.6)
     let top: CGFloat = hasLabels ? 5 : (area.height - height) / 2
     bar(
@@ -432,6 +432,8 @@ struct GraphicPainter {
     let gap: CGFloat = compact ? 1 : 6
     let height: CGFloat = (area.height - gap) / 2
     let end: CGFloat = compact ? 3 : 7
+    // The dot at the end is drawn whole
+    let inset: CGFloat = compact ? 2 : 6.5
     for (index, half) in halves.enumerated() {
       let values = points.enumerated().compactMap { place, point -> (Int, Double)? in
         point[keyPath: half.0].map { (place, $0) }
@@ -446,7 +448,7 @@ struct GraphicPainter {
       let line: [CGPoint] = values.map { place, value -> CGPoint in
         let share: Double = (value - low + pad) / range
         let x: CGFloat = (area.width - end) * CGFloat(place + shift) / CGFloat(capacity - 1)
-        return CGPoint(x: x, y: top + 2 + (height - 4) * CGFloat(1 - share))
+        return CGPoint(x: x, y: top + inset + (height - 2 * inset) * CGFloat(1 - share))
       }
       stroke(context, line, half.2)
       if let last = line.last { dot(context, at: last, color: half.2) }
