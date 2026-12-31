@@ -201,7 +201,7 @@ final class MapPageTests: XCTestCase {
     keep("Hangneigung 3 Einstellungen")
     scroll(to: app.buttons["Keine"])
     app.buttons["Keine"].tap()
-    app.buttons["Karte übernehmen"].tap()
+    closeSetup()
     XCTAssertTrue(layers.waitForExistence(timeout: 5))
     sleep(3)
     keep("Hangneigung 4 Ohne")
@@ -226,7 +226,9 @@ final class MapPageTests: XCTestCase {
       XCTAssertTrue(page(1).waitForExistence(timeout: 60))
       turn("to the map", by: 1) { self.page(200).exists }
       sleep(4)
-      let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+      // On the large map it is a button, which leads to the bulletin
+      let note = app.descendants(matching: .any)
+        .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
       keep("Lawinen \(age) Kartenseite")
       self.map.tap()
       XCTAssertTrue(app.buttons["Karte einstellen"].waitForExistence(timeout: 5))
@@ -266,7 +268,7 @@ final class MapPageTests: XCTestCase {
     scroll(to: contours)
     contours.tap()
     keep("Einstellen 4 Ebenen")
-    app.buttons["Karte übernehmen"].tap()
+    closeSetup()
     XCTAssertTrue(page(0).waitForExistence(timeout: 5))
 
     turn("to the map", by: 1) { self.page(200).exists }
@@ -277,12 +279,24 @@ final class MapPageTests: XCTestCase {
     XCTAssertTrue(setUp.waitForExistence(timeout: 5))
     setUp.tap()
     XCTAssertTrue(app.buttons["Vektorkarte"].waitForExistence(timeout: 5))
-    app.buttons["Karte übernehmen"].tap()
+    closeSetup()
     XCTAssertTrue(setUp.waitForExistence(timeout: 5))
     let zoom = app.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH 'Zoomstufe'")).firstMatch
     let before = zoom.label
     turn("the large map after its settings", by: -0.3) { zoom.label != before }
+  }
+
+  /// While the bar changes its look over a scrolled list, its button is there
+  /// twice or not at all
+  private func closeSetup() {
+    sleep(2)
+    let close = app.buttons.matching(identifier: "Karte übernehmen").firstMatch
+    if !close.waitForExistence(timeout: 5) {
+      keep("Kein Haken")
+      app.swipeDown()
+    }
+    close.tap()
   }
 
   /// In steps shorter than a row: a list holds only the rows in sight, and a
