@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { AvalancheBulletinDto } from '@openathlete/shared';
 
+const REPORT = 'https://static.avalanche.report';
+
 /** A warning service whose bulletins can be asked for */
 export interface AvalancheService {
   /** What its regions' ids begin with */
@@ -9,36 +11,58 @@ export interface AvalancheService {
   name: string;
   website: string;
   license: string | null;
-  /** Where its files lie (CAAML v6, the standard of the warning services) */
-  host: string;
+  /**
+   * Where its files lie in German (CAAML v6, the standard of the warning
+   * services). Null: only in lawinen.report's collection, in English.
+   */
+  host: string | null;
 }
 
 /**
- * Those the map packages reach. Tyrol and South Tyrol publish under CC BY 4.0
- * (https://avalanche.report/more/open-data); the others name no licence, so
- * their bulletins are for the athlete's own use, as on the service's page.
+ * Those the map packages reach. The source is lawinen.report, which also
+ * collects the bulletins of its neighbours. That collection is in English, so
+ * the three services that publish the same files in German themselves are asked
+ * first; the collection stands in when they do not answer.
+ *
+ * lawinen.report's own are under CC BY 4.0
+ * (https://avalanche.report/more/open-data); the others name no licence there,
+ * so their bulletins are for the athlete's own use, as on the services' pages.
  */
 export const AVALANCHE_SERVICES: AvalancheService[] = [
-  {
-    id: 'DE-BY',
-    name: 'Lawinenwarndienst Bayern',
-    website: 'https://lawinenwarndienst.bayern.de',
-    license: null,
-    host: 'https://static.de-by.lawinen-warnung.eu',
-  },
   {
     id: 'AT-07',
     name: 'Lawinenwarndienst des Landes Tirol',
     website: 'https://lawinen.report',
     license: 'CC BY 4.0',
-    host: 'https://static.avalanche.report',
+    host: REPORT,
   },
   {
     id: 'IT-32-BZ',
     name: 'Lawinenwarndienst der Autonomen Provinz Bozen',
     website: 'https://lawinen.report',
     license: 'CC BY 4.0',
-    host: 'https://static.avalanche.report',
+    host: REPORT,
+  },
+  {
+    id: 'IT-32-TN',
+    name: 'Lawinenwarndienst der Autonomen Provinz Trient',
+    website: 'https://lawinen.report',
+    license: 'CC BY 4.0',
+    host: REPORT,
+  },
+  {
+    id: 'AT-02',
+    name: 'Lawinenwarndienst Kärnten',
+    website: 'https://lawinen.report',
+    license: 'CC BY 4.0',
+    host: REPORT,
+  },
+  {
+    id: 'DE-BY',
+    name: 'Lawinenwarndienst Bayern',
+    website: 'https://lawinenwarndienst.bayern.de',
+    license: null,
+    host: 'https://static.de-by.lawinen-warnung.eu',
   },
   {
     id: 'AT-05',
@@ -54,13 +78,47 @@ export const AVALANCHE_SERVICES: AvalancheService[] = [
     license: null,
     host: 'https://static.at-08.lawinen-warnung.eu',
   },
+  {
+    id: 'CH',
+    name: 'WSL-Institut für Schnee- und Lawinenforschung SLF',
+    website: 'https://whiterisk.ch',
+    license: null,
+    host: null,
+  },
+  {
+    id: 'IT-25',
+    name: 'AINEVA Lombardia',
+    website: 'https://bollettini.aineva.it',
+    license: null,
+    host: null,
+  },
+  {
+    id: 'IT-34',
+    name: 'AINEVA Veneto',
+    website: 'https://bollettini.aineva.it',
+    license: null,
+    host: null,
+  },
+  {
+    id: 'IT-36',
+    name: 'AINEVA Friuli Venezia Giulia',
+    website: 'https://bollettini.aineva.it',
+    license: null,
+    host: null,
+  },
 ];
 
-export const bulletinUrl = (
+/** Where a day's file of a service lies, the best place first */
+export const bulletinUrls = (
   { id, host }: AvalancheService,
   day: string,
   lang: string,
-) => `${host}/bulletins/${day}/${day}_${id}_${lang}_CAAMLv6.json`;
+) => [
+  ...(host
+    ? [`${host}/bulletins/${day}/${day}_${id}_${lang}_CAAMLv6.json`]
+    : []),
+  `${REPORT}/eaws_bulletins/${day}/${day}-${id}.json`,
+];
 
 const LEVELS: Record<string, number> = {
   low: 1,
@@ -103,6 +161,7 @@ const caamlSchema = z.object({
         aspects: z.array(z.string()).default([]),
         elevation,
         validTimePeriod: z.string().default('all_day'),
+        comment: z.string().nullish(),
       }),
     )
     .default([]),
@@ -146,7 +205,7 @@ export function readBulletins(
               ),
               publishedAt: iso(data.publicationTime),
               validFrom: iso(data.validTime.startTime),
-              validTo: iso(data.validTime.endTime),
+              validTo: end(data.validTime.endTime),
               source: { name, website, license },
               dangerRatings: data.dangerRatings.map((rating) => ({
                 level: LEVELS[rating.mainValue] ?? 0,
@@ -160,7 +219,16 @@ export function readBulletins(
                 ...bounds(problem.elevation),
               })),
               highlights: plain(data.avalancheActivity?.highlights),
-              activity: plain(data.avalancheActivity?.comment),
+              activity:
+                plain(data.avalancheActivity?.comment) ||
+                // The SLF writes it to each problem, often the same to all
+                [
+                  ...new Set(
+                    data.avalancheProblems.map(({ comment }) => plain(comment)),
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join('\n\n'),
               snowpack: plain(data.snowpackStructure?.comment),
               tendency: (data.tendency ?? [])
                 .flatMap(({ highlights, comment }) => [highlights, comment])
@@ -175,6 +243,23 @@ export function readBulletins(
 }
 
 const iso = (value: string) => new Date(value).toISOString();
+
+const alpineTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Rome',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/**
+ * Italy's end at midnight, which is already the next day: the watch counts a
+ * bulletin's age in days, and it would pass as a day younger than it is.
+ */
+const end = (value: string) => {
+  const date = new Date(value);
+  const isMidnight = alpineTime.format(date) === '00:00';
+  return new Date(date.getTime() - (isMidnight ? 1000 : 0)).toISOString();
+};
 
 const bounds = (value: z.infer<typeof elevation>) => ({
   lower: value?.lowerBound ?? null,

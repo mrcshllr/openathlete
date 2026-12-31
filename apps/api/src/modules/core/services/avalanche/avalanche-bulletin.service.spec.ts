@@ -1,7 +1,7 @@
 import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
-import { plain } from '../../helpers/avalanche-bulletin';
+import { AVALANCHE_SERVICES, plain } from '../../helpers/avalanche-bulletin';
 import {
   Ring,
   isInRegion,
@@ -86,8 +86,8 @@ describe('avalanche bulletins', () => {
         ],
       },
     };
-    for (const id of ['AT-07', 'IT-32-BZ', 'AT-05', 'AT-08'])
-      files[`${id}_micro-regions.geojson.json`] = { features: [] };
+    for (const { id } of AVALANCHE_SERVICES)
+      files[`${id}_micro-regions.geojson.json`] ??= { features: [] };
     jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
       const name = String(input).split('/').pop()!;
       asked.push(name);
@@ -189,6 +189,59 @@ describe('avalanche bulletins', () => {
     expect(asked).toContain(bavaria('2026-12-30'));
     expect(list.incomplete).toBe(true);
     expect(list.bulletins).toHaveLength(1);
+  });
+
+  it('takes the collection of lawinen.report when a service is down', async () => {
+    files[bavaria('2026-12-30')] = new Error('offline');
+    files['2026-12-30-DE-BY.json'] = { bulletins: [caaml('2026-12-30')] };
+    const list = await service().list(user, { lang: 'de' }, NOW);
+    expect(list.incomplete).toBe(false);
+    expect(list.bulletins.map(({ id }) => id)).toEqual(['DE-BY-30 2026-12-30']);
+    // Without need it is not asked
+    expect(asked).not.toContain('2026-12-29-DE-BY.json');
+  });
+
+  it('reads the neighbours that are only in the collection', async () => {
+    files['CH_micro-regions.geojson.json'] = {
+      features: [border('CH-7121', square(10.9, 47.3, 11.5, 47.6))],
+    };
+    const { avalancheActivity: _, ...swiss } = caaml('2026-12-30', 'CH-7121');
+    const [problem] = swiss.avalancheProblems;
+    files['2026-12-30-CH.json'] = {
+      bulletins: [
+        {
+          ...swiss,
+          avalancheProblems: [
+            { ...problem, comment: 'Wind slabs.<br/>Caution' },
+            { ...problem, comment: 'Wind slabs.<br/>Caution' },
+          ],
+        },
+      ],
+    };
+    const { bulletins } = await service().list(user, { lang: 'de' }, NOW);
+    expect(bulletins).toMatchObject([
+      { regionIds: ['CH-7121'], activity: 'Wind slabs.\nCaution' },
+    ]);
+    expect(bulletins[0].problems).toHaveLength(2);
+  });
+
+  it('ends a bulletin that holds until midnight on its own day', async () => {
+    files[bavaria('2026-12-30')] = {
+      bulletins: [
+        {
+          ...caaml('2026-12-30'),
+          validTime: {
+            startTime: '2026-12-29T23:00:00+00:00',
+            endTime: '2026-12-30T23:00:00+00:00',
+          },
+        },
+      ],
+    };
+    const { bulletins } = await service().list(user, { lang: 'de' }, NOW);
+    expect(bulletins[0]).toMatchObject({
+      validFrom: '2026-12-29T23:00:00.000Z',
+      validTo: '2026-12-30T22:59:59.000Z',
+    });
   });
 
   it('asks nobody without a map, and for the one the watch names', async () => {

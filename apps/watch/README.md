@@ -268,8 +268,15 @@ Schutzgebiete und Sperrungen sind in den Kartenpaketen noch nicht enthalten.
 
 Die Ebene **Lawinenhänge** schraffiert die Hänge ab 30°, deren Höhe und Richtung der Lawinenlagebericht
 nennt; die übrigen Hänge ab 30° sind blass. Eine Waldgrenze zählt vorsichtig ab 1600 m. Dein Server holt
-die Berichte der Warndienste (Bayern, Tirol, Südtirol, Salzburg, Vorarlberg) für die Regionen deiner
-Gebiete, die Uhr behält sie für unterwegs. Ob ein Bericht noch gilt, prüft sie selbst:
+die Berichte für die Regionen deiner Gebiete, die Uhr behält sie für unterwegs. Quelle ist
+[lawinen.report](https://lawinen.report):
+
+- Tirol, Südtirol, Trentino und Kärnten: auf Deutsch.
+- Schweiz, Lombardei, Venetien und Friaul: aus der Sammlung von lawinen.report, Texte nur auf Englisch.
+- Bayern, Salzburg und Vorarlberg: Die Sammlung hat sie nur auf Englisch, deshalb kommen sie auf Deutsch
+  direkt vom Warndienst. Antwortet er nicht, springt die Sammlung ein.
+
+Ob ein Bericht noch gilt, prüft die Uhr selbst:
 
 - Gültig: rot schraffiert, auf der großen Karte mit Stufe und Ende der Gültigkeit.
 - Abgelaufen, höchstens von vorgestern, und kein gültiger da: grau schraffiert, dazu dauerhaft in Rot
