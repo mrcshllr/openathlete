@@ -32,10 +32,16 @@ const TITLES: Record<WatchPage, () => string> = {
 export const watchPage = (search: URLSearchParams): WatchPage | null =>
   WATCH_PAGES.find((page) => page === search.get('page')) ?? null;
 
+/** Which of the data pages is opened, from 1; none is their list */
+export const watchDataPage = (search: URLSearchParams): number | null =>
+  Number(search.get('number')) || null;
+
 export const watchPageTitle = (search: URLSearchParams): string | null => {
   const page = watchPage(search);
   if (page === 'map-area-shape' && !search.has('area'))
     return m.watch_maps_add();
+  const number = watchDataPage(search);
+  if (page === 'pages' && number) return m.watch_page_number({ number });
   return page && TITLES[page]();
 };
 

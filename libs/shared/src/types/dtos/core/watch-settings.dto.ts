@@ -126,6 +126,17 @@ export const WATCH_FIELDS = {
   climbTime: ['route', 'time'],
   slopeHere: ['altitude'],
   slopeAround: ['altitude'],
+  lapHeartRateBars: ['graphic', 'lap', 'heartRate'],
+  paceTarget: ['graphic', 'pace', 'speed'],
+  kilometerBars: ['graphic', 'pace', 'speed'],
+  climbRateBars: ['graphic', 'altitude', 'speed'],
+  routeProgress: ['graphic', 'route', 'altitude'],
+  routeWaypoints: ['graphic', 'route', 'distance'],
+  bestPower: ['graphic', 'power'],
+  cadenceTarget: ['graphic', 'form'],
+  lapRace: ['graphic', 'lap', 'distance'],
+  goalRings: ['graphic', 'session'],
+  paceHeartRate: ['graphic', 'heartRate', 'pace'],
 } as const satisfies Record<string, readonly WatchFieldCategory[]>;
 
 export type WatchField = keyof typeof WATCH_FIELDS;
@@ -183,15 +194,70 @@ export type WatchMapSeason = (typeof WATCH_MAP_SEASONS)[number];
 /** Any name passes: a watch newer than the server may know fields it does not */
 const watchFieldNameSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 
-const watchPagesSchema = z
-  .array(
-    z.object({
-      /** As many as the page shows, in reading order */
-      fields: z.array(watchFieldNameSchema).min(1).max(WATCH_MAX_FIELDS),
-    }),
-  )
-  .min(1)
-  .max(WATCH_MAX_PAGES);
+/** How high a row of a page is; the weights are PageRow.swift's */
+export const WATCH_ROW_HEIGHTS = ['S', 'M', 'L'] as const;
+export type WatchRowHeight = (typeof WATCH_ROW_HEIGHTS)[number];
+export const WATCH_ROW_WEIGHTS: Record<WatchRowHeight, number> = {
+  S: 1,
+  M: 1.6,
+  L: 2.6,
+};
+export const WATCH_MAX_ROW_FIELDS = 3;
+
+export const watchPageRowSchema = z.object({
+  /** How many fields share it */
+  count: z.number().int().min(1).max(WATCH_MAX_ROW_FIELDS),
+  height: z.enum(WATCH_ROW_HEIGHTS),
+});
+
+export type WatchPageRow = z.infer<typeof watchPageRowSchema>;
+
+/** Minutes a trend can cover; 0 is the whole recording */
+export const WATCH_TREND_MINUTES = [1, 5, 15, 60, 0] as const;
+export const WATCH_FIELD_COLOURS = ['white', 'quantity', 'zone'] as const;
+export type WatchFieldColour = (typeof WATCH_FIELD_COLOURS)[number];
+export const WATCH_TREND_VALUES = ['lap', 'average'] as const;
+export type WatchTrendValue = (typeof WATCH_TREND_VALUES)[number];
+export const WATCH_TREND_LINES = ['average', 'target'] as const;
+export type WatchTrendLine = (typeof WATCH_TREND_LINES)[number];
+
+/**
+ * How one field is drawn, where that differs from the usual. Any name passes,
+ * as with the fields.
+ */
+export const watchFieldStyleSchema = z.object({
+  /** `graph`: the picture leads, the figure goes into its header */
+  display: watchFieldNameSchema.optional(),
+  /** WATCH_TREND_MINUTES */
+  minutes: z.number().int().min(0).max(240).optional(),
+  /** WATCH_FIELD_COLOURS; left out, as `colouredValues` */
+  colour: watchFieldNameSchema.optional(),
+  /** WATCH_TREND_LINES, across a trend */
+  line: watchFieldNameSchema.optional(),
+  /** WATCH_TREND_VALUES: the figure over a trend; left out, the current one */
+  value: watchFieldNameSchema.optional(),
+});
+
+export type WatchFieldStyle = z.infer<typeof watchFieldStyleSchema>;
+
+export const watchPageSchema = z.object({
+  /** As many as the page shows, in reading order */
+  fields: z.array(watchFieldNameSchema).min(1).max(WATCH_MAX_FIELDS),
+  /**
+   * How the fields share the page. Left out, or for another number of fields:
+   * the number's usual arrangement (usualWatchPageRows).
+   */
+  rows: z.array(watchPageRowSchema).min(1).max(WATCH_MAX_FIELDS).optional(),
+  /** One for each field; null, or left out, is the usual look */
+  styles: z
+    .array(watchFieldStyleSchema.nullable())
+    .max(WATCH_MAX_FIELDS)
+    .optional(),
+});
+
+export type WatchPage = z.infer<typeof watchPageSchema>;
+
+const watchPagesSchema = z.array(watchPageSchema).min(1).max(WATCH_MAX_PAGES);
 
 export const watchSportSettingsSchema = z.object({
   pages: watchPagesSchema,
@@ -246,6 +312,12 @@ export const watchSportSettingsSchema = z.object({
   intervalAlerts: z.boolean(),
   ngpWindow: z.number().int().min(1).max(60),
   colouredValues: z.boolean(),
+  /**
+   * Steps or turns a minute the cadence's band aims at. Left out: the sport's
+   * usual range (defaultWatchCadence).
+   */
+  cadenceLow: z.number().min(20).max(260).optional(),
+  cadenceHigh: z.number().min(20).max(260).optional(),
   /** Vibrations outside planned sessions */
   alarms: z.object({
     heartRateEnabled: z.boolean(),
@@ -416,8 +488,34 @@ export function defaultWatchSportSettings(
   };
 }
 
+/** The range of the cadence's band for a sport nobody set one for */
+export function defaultWatchCadence(sport: WatchSport): {
+  low: number;
+  high: number;
+} {
+  const ranges: Record<SportKind, { low: number; high: number }> = {
+    run: { low: 170, high: 180 },
+    bike: { low: 85, high: 95 },
+    ski: { low: 50, high: 60 },
+    walk: { low: 105, high: 120 },
+  };
+  return ranges[SPORT_KINDS[sport]];
+}
+
+/** The page's own rows, unless they are for another number of fields */
+export function ownWatchPageRows(page: WatchPage): WatchPageRow[] | undefined {
+  const count = page.rows?.reduce((sum, row) => sum + row.count, 0);
+  return count === page.fields.length ? page.rows : undefined;
+}
+
 /** Which fields share a row of the page, as the watch lays them out */
-export function watchPageRows(fields: string[]): number[][] {
+export function watchPageRows(page: WatchPage): number[][] {
+  const { fields } = page;
+  const own = ownWatchPageRows(page);
+  if (own) {
+    let next = 0;
+    return own.map((row) => Array.from({ length: row.count }, () => next++));
+  }
   const count = fields.length;
   if (count === 3 && isGraphicWatchField(fields[2])) return [[0, 1], [2]];
   if (count <= 3) return fields.map((_, index) => [index]);
@@ -426,6 +524,26 @@ export function watchPageRows(fields: string[]): number[][] {
     rows.push(index + 1 < count ? [index, index + 1] : [index]);
   }
   return rows;
+}
+
+/**
+ * The page's rows to start editing from: its own, or its usual arrangement
+ * with the heights that come closest to it
+ */
+export function editableWatchPageRows(page: WatchPage): WatchPageRow[] {
+  const own = ownWatchPageRows(page);
+  if (own) return own;
+  const rows = watchPageRows(page);
+  return rows.map((slots) => {
+    const single = slots.length === 1 && rows[0].length > 1;
+    const graphic =
+      slots.length === 1 && isGraphicWatchField(page.fields[slots[0]]);
+    return {
+      count: slots.length,
+      height:
+        graphic && rows.length === 2 ? 'L' : graphic || single ? 'M' : 'S',
+    };
+  });
 }
 
 /** Which values under the map, or of the interval page, share a row: one row or two, never more */

@@ -4,6 +4,7 @@ import {
   WATCH_FIELDS,
   WATCH_SPORTS,
   defaultWatchSportSettings,
+  editableWatchPageRows,
   resizeWatchPage,
   watchMapRows,
   watchPageRows,
@@ -30,14 +31,42 @@ describe('watch settings', () => {
 
   it('lays a page out as the watch does', () => {
     const page = (count: number) => Array<string>(count).fill('time');
-    expect(watchPageRows(page(3))).toEqual([[0], [1], [2]]);
-    expect(watchPageRows(['time', 'pace', 'altitudeProfile'])).toEqual([
+    expect(watchPageRows({ fields: page(3) })).toEqual([[0], [1], [2]]);
+    expect(
+      watchPageRows({ fields: ['time', 'pace', 'altitudeProfile'] }),
+    ).toEqual([[0, 1], [2]]);
+    // The single field of 5 and 7 is the last one, at the bottom
+    expect(watchPageRows({ fields: page(5) })).toEqual([[0, 1], [2, 3], [4]]);
+    expect(watchPageRows({ fields: page(8) })).toHaveLength(4);
+  });
+
+  it('takes the rows a page has of its own while they fit its fields', () => {
+    const fields = ['pace', 'time', 'heartRate', 'altitudeProfile'];
+    const rows = [
+      { count: 3, height: 'S' as const },
+      { count: 1, height: 'L' as const },
+    ];
+    expect(watchPageRows({ fields, rows })).toEqual([[0, 1, 2], [3]]);
+    expect(editableWatchPageRows({ fields, rows })).toBe(rows);
+    expect(watchPageRows({ fields: fields.slice(1), rows })).toEqual([
       [0, 1],
       [2],
     ]);
-    // The single field of 5 and 7 is the last one, at the bottom
-    expect(watchPageRows(page(5))).toEqual([[0, 1], [2, 3], [4]]);
-    expect(watchPageRows(page(8))).toHaveLength(4);
+    expect(editableWatchPageRows({ fields: fields.slice(1) })).toEqual([
+      { count: 2, height: 'S' },
+      { count: 1, height: 'L' },
+    ]);
+    const settings = {
+      ...defaultWatchSportSettings('running'),
+      pages: [
+        {
+          fields,
+          rows,
+          styles: [null, { colour: 'zone' }, null, { minutes: 0 }],
+        },
+      ],
+    };
+    expect(watchSportSettingsSchema.parse(settings)).toEqual(settings);
   });
 
   it('takes settings of a watch older than the values under its map', () => {

@@ -153,6 +153,14 @@ final class MetricsEngine: Codable {
   private var terrainStep = 10.0
   private var nextTerrain = 0.0
   private static let terrainPoints = 160
+  /// Optional: a recording an older version began has none
+  private var graphics: GraphicRecorder? = GraphicRecorder()
+
+  // Set before the start, for the fields with a target
+  var paceBand: TargetBand?
+  var cadenceBand: TargetBand?
+  var heartRateBand: TargetBand?
+  var goals: RecordingGoals?
 
   // Ascent and descent, and whether the barometer gives them their heights
   private var climb = ClimbCounter()
@@ -176,7 +184,8 @@ final class MetricsEngine: Codable {
     case footPodDistance, countedByWatch
     case totals, lapStart, lapStartTime
     case gradedHistory, powerWindow
-    case nextTrend, terrainStep, nextTerrain
+    case nextTrend, terrainStep, nextTerrain, graphics
+    case paceBand, cadenceBand, heartRateBand, goals
     case climb, climbsOnBarometer
   }
 
@@ -297,7 +306,11 @@ final class MetricsEngine: Codable {
   func newLap() {
     snapshot.lastLap = snapshot.lap
     snapshot.pastLaps.append(
-      PastLap(number: snapshot.lapNumber, averageSpeed: snapshot.lap.averageSpeed))
+      PastLap(
+        number: snapshot.lapNumber, averageSpeed: snapshot.lap.averageSpeed,
+        averageHeartRate: snapshot.lap.averageHeartRate))
+    graphics?.newLap(
+      distance: lapDistance, time: totals.activeTime - lapStart.activeTime)
     if snapshot.pastLaps.count > 5 { snapshot.pastLaps.removeFirst() }
     snapshot.lapNumber += 1
     lapStart = totals
@@ -420,12 +433,17 @@ final class MetricsEngine: Codable {
 
   /// What the graphic fields draw
   private func record(_ dt: TimeInterval) {
+    let point = TrendPoint(
+      heartRate: heartRate, speed: currentSpeed(), gradeAdjustedSpeed: gradeAdjustedSpeed(),
+      power: power3s())
+    graphics = graphics ?? GraphicRecorder()
+    graphics?.add(
+      point, watts: power, seconds: dt, activeTime: totals.activeTime, distance: totals.distance,
+      ascent: totals.ascent, lapTime: totals.activeTime - lapStart.activeTime,
+      lapDistance: lapDistance)
     if totals.activeTime >= nextTrend {
       nextTrend = totals.activeTime + 5
-      snapshot.trend.append(
-        TrendPoint(
-          heartRate: heartRate, speed: currentSpeed(), gradeAdjustedSpeed: gradeAdjustedSpeed(),
-          power: power3s()))
+      snapshot.trend.append(point)
       if snapshot.trend.count > 60 { snapshot.trend.removeFirst() }
     }
     if let heartRate, let scale = profile?.heartRateScale {
@@ -697,6 +715,12 @@ final class MetricsEngine: Codable {
     m.heartRateScale = profile?.heartRateScale
     m.powerScale = profile?.powerScale
     m.lapGoal = autoLapMeters
+    m.history = graphics?.history
+    m.paceBand = paceBand
+    m.cadenceBand = cadenceBand
+    m.heartRateBand = heartRateBand
+    m.goals = goals
+    m.powerRecords = profile?.powerRecords
 
     m.lap = lapMetrics()
     snapshot = m

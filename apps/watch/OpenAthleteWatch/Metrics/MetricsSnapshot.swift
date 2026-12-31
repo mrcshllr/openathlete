@@ -81,6 +81,15 @@ struct MetricsSnapshot: Codable {
   var pastLaps: [PastLap] = []
   /// Where the automatic lap ends, meters
   var lapGoal: Double?
+  /// Optional, like all below: a recording an older version began has none
+  var history: GraphicHistory?
+  /// Speeds to stay within, m/s; a step's own target comes first
+  var paceBand: TargetBand?
+  var cadenceBand: TargetBand?
+  var heartRateBand: TargetBand?
+  var goals: RecordingGoals?
+  /// The athlete's records over GraphicHistory.powerSpans, watts
+  var powerRecords: [Double?]?
 }
 
 struct TrendPoint: Codable {
@@ -93,6 +102,7 @@ struct TrendPoint: Codable {
 struct PastLap: Codable {
   var number: Int
   var averageSpeed: Double?
+  var averageHeartRate: Double?
 }
 
 /// The borders between an athlete's zones
@@ -206,7 +216,9 @@ extension MetricsSnapshot {
       return 640 + 70 * sin(x * 7.5) + 25 * sin(x * 15) + x * 110
     }
     m.pastLaps = [324, 318, 309, 331, 310].enumerated().map { index, seconds in
-      PastLap(number: index + 4, averageSpeed: 1000 / seconds)
+      PastLap(
+        number: index + 4, averageSpeed: 1000 / seconds,
+        averageHeartRate: [141, 146, 150, 139, 157][index])
     }
     m.lapGoal = 1000
     m.route = RouteStatus(
@@ -215,8 +227,51 @@ extension MetricsSnapshot {
       progress: 4300,
       climb: RouteClimbStatus(
         index: 0, count: 2, top: "Hütte", ahead: 0, distance: 1900, ascent: 176, grade: 9,
-        time: 940, start: 3100, end: 6200))
+        time: 940, start: 3100, end: 6200),
+      overview: RouteOverview(
+        total: 14_000, ascent: 754,
+        line: (0...60).map { i -> Double in
+          let x = Double(i) / 60
+          let waves: Double = 110 * sin(x * 9) * (1 - x * 0.4) + 50 * sin(x * 21)
+          return 720 + 250 * x + waves
+        },
+        marks: [
+          .init(name: "Alm", distance: 3100), .init(name: "Hütte", distance: 6650),
+          .init(name: "Gipfel", distance: 10_200),
+        ]))
     m.slope = TerrainSlope(here: 22, steepest: 34)
+    m.paceBand = TargetBand(low: 1000 / 300, high: 1000 / 285)
+    m.heartRateBand = TargetBand(low: 140, high: 155)
+    m.cadenceBand = TargetBand(low: 170, high: 180)
+    m.goals = RecordingGoals(distance: 12_000, time: 4500, ascent: 800)
+    m.powerRecords = [498, 352, 296, 276]
+    m.history = .preview
     return m
+  }
+}
+
+extension GraphicHistory {
+  static var preview: GraphicHistory {
+    func points(_ count: Int) -> [TrendPoint] {
+      (0..<count).map { i -> TrendPoint in
+        let x = Double(i) / Double(count - 1)
+        let dip: Double = 14 * exp(-pow((x - 0.62) / 0.07, 2))
+        let heartRate: Double = 112 + 40 * x + 9 * sin(x * 13) * (1 - x) - dip
+        let speed: Double = 3.5 + 0.2 * sin(x * 12) - 0.05 * x
+        return TrendPoint(
+          heartRate: heartRate, speed: speed, gradeAdjustedSpeed: speed + 0.17,
+          power: 281 + 24 * sin((x - 1) * 14))
+      }
+    }
+    var history = GraphicHistory()
+    history.minute = points(60)
+    history.hour = points(240)
+    history.whole = points(120)
+    history.kilometers = [334, 329, 319, 313, 331, 322, 336, 316]
+    history.kilometerCount = 8
+    history.climbRates = [420, 510, 640, 700, 660, 590, 610, 720, 680, 640]
+    history.bestPower = [412, 341, 301, 268]
+    history.lastLapDistance = 882
+    return history
   }
 }

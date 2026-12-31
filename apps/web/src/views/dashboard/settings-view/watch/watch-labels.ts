@@ -46,6 +46,7 @@ const end = (field: string) => m.watch_field_end({ field });
 const climb = (field: string) => m.watch_field_climb({ field });
 const trend = (field: string) => m.watch_field_trend({ field });
 const zoneArc = (field: string) => m.watch_field_zone_arc({ field });
+const inTarget = (field: string) => m.watch_field_in_target({ field });
 const againstAverage = (field: string) =>
   m.watch_field_against_average({ field });
 
@@ -134,6 +135,17 @@ const FIELDS: Record<WatchField, [label: () => string, sample?: string]> = {
   climbTime: [() => climb(m.watch_field_ete()), '15:40'],
   slopeHere: [() => m.watch_field_slope_here(), '22'],
   slopeAround: [() => m.watch_field_slope_around(), '34'],
+  lapHeartRateBars: [() => m.watch_field_lap_heart_rate_bars()],
+  paceTarget: [() => inTarget(m.watch_field_pace_or_speed())],
+  kilometerBars: [() => m.watch_field_kilometer_bars()],
+  climbRateBars: [() => trend('VAM')],
+  routeProgress: [() => m.watch_field_route_progress()],
+  routeWaypoints: [() => m.watch_field_route_waypoints()],
+  bestPower: [() => m.watch_field_best_power()],
+  cadenceTarget: [() => inTarget(m.cadence())],
+  lapRace: [() => m.watch_field_lap_race()],
+  goalRings: [() => m.watch_field_goal_rings()],
+  paceHeartRate: [() => m.watch_field_pace_heart_rate()],
 };
 
 /** What a field shows, where the names alone leave open which one to take */
@@ -152,6 +164,12 @@ export const watchFieldExplanation = (
     case 'climbGrade':
     case 'climbTime':
       return m.watch_field_climb_help();
+    case 'bestPower':
+      return m.watch_field_best_power_help();
+    case 'goalRings':
+      return m.watch_field_goal_rings_help();
+    case 'paceHeartRate':
+      return m.watch_field_pace_heart_rate_help();
     case 'slopeHere':
       return m.watch_field_slope_here_help();
     case 'slopeAround':

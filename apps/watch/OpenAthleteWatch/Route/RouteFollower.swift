@@ -59,6 +59,8 @@ struct RouteStatus: Codable {
   var progress: Double?
   /// None once the last climb is behind, or on a route without one
   var climb: RouteClimbStatus?
+  /// Missing from a recording an older version began
+  var overview: RouteOverview?
 
   struct OffRoute: Codable {
     var distance: Double
@@ -97,6 +99,7 @@ final class RouteFollower {
   /// The next waypoint; `waypoints.count` once all are behind
   private(set) var nextWaypoint = 0
   let heights: RouteHeights
+  private let overview: RouteOverview
   /// The climb the athlete is on or the next one ahead; `climbs.count` once
   /// all are behind
   private(set) var nextClimb = 0
@@ -163,6 +166,10 @@ final class RouteFollower {
       expected = route.track.seconds
       trust = 600
     }
+    overview = RouteOverview(
+      total: distance[distance.count - 1], ascent: route.track.ascent.last ?? 0,
+      line: heights.line(from: 0, to: heights.total, points: 61).map(\.altitude),
+      marks: route.waypoints.map { .init(name: $0.name, distance: $0.distance) })
     nextWaypoint = route.waypoints.firstIndex { $0.distance > Self.arrival }
       ?? route.waypoints.count
   }
@@ -500,7 +507,8 @@ final class RouteFollower {
         bearing: (atan2($0.east, $0.north) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360))
     } : nil
     return RouteStatus(
-      waypoint: waypoint, end: end, offRoute: off, progress: progress, climb: climb(nextClimb))
+      waypoint: waypoint, end: end, offRoute: off, progress: progress, climb: climb(nextClimb),
+      overview: overview)
   }
 
   /// What is left of a climb, from where the athlete is or from its foot

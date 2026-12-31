@@ -8,11 +8,22 @@ private let zoneColors: [Color] = [
   Color(red: 0.84, green: 0.18, blue: 0.24), Color(red: 0.88, green: 0.45, blue: 0.72),
   Color(red: 0.75, green: 0.75, blue: 0.78),
 ]
-private func zoneColor(_ index: Int) -> Color {
+func zoneColor(_ index: Int) -> Color {
   zoneColors[max(0, min(index, zoneColors.count - 1))]
 }
 
-private let accent = Color(red: 0.09, green: 0.63, blue: 0.85)
+/// The same as the colour of a figure: the darker ones are too dark for one
+func zoneInk(_ index: Int) -> Color {
+  switch index {
+  case 0: return Color(red: 0.68, green: 0.56, blue: 1.00)
+  case 2: return Color(red: 0.25, green: 0.78, blue: 0.46)
+  case 3: return Color(red: 1.00, green: 0.72, blue: 0.16)
+  case 4: return Color(red: 1.00, green: 0.40, blue: 0.44)
+  default: return zoneColor(index)
+  }
+}
+
+let accent = Color(red: 0.09, green: 0.63, blue: 0.85)
 private let track = Color(white: 0.2)
 
 extension DataField {
@@ -43,10 +54,11 @@ struct GraphicCell: View {
   let interval: IntervalStatus?
   let size: CGSize
   var tint: Color = .primary
+  var style: FieldStyle? = nil
 
   var body: some View {
     Group {
-      if size.width >= 140, size.height >= 64 { large } else { compact }
+      if size.width >= 140 { large } else { compact }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(field.title)
@@ -60,6 +72,26 @@ struct GraphicCell: View {
     let strip = max(11, size.height * 0.24)
     let figure = CGSize(width: size.width, height: size.height - strip - 6)
     return VStack(spacing: 2) {
+      if style?.isGraph == true { compactPicture } else { compactFigure(figure, strip: strip) }
+    }
+  }
+
+  /// The picture alone, under the field's name
+  private var compactPicture: some View {
+    let font = FieldCell.labelSize(size)
+    return VStack(spacing: 3) {
+      Text(name)
+        .font(.system(size: font, weight: .semibold))
+        .foregroundStyle(.white.opacity(0.8))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+      picture(compact: true)
+        .frame(width: size.width - 14, height: max(11, size.height - font * 1.2 - 12))
+    }
+  }
+
+  @ViewBuilder private func compactFigure(_ figure: CGSize, strip: CGFloat) -> some View {
+    Group {
       FieldCell(
         field: field, label: name, value: FieldValue(text: value.text, unit: nameSaysUnit ? "" : value.unit),
         size: figure, tint: tint,
@@ -72,22 +104,35 @@ struct GraphicCell: View {
 
   // MARK: - A whole row
 
+  /// Drawn over the width under a line of words, without a large figure
+  private var leads: Bool {
+    switch field {
+    case .timeInZones, .altitudeProfile, .lapBars, .lapHeartRateBars, .kilometerBars,
+      .climbRateBars, .routeProgress, .routeWaypoints, .bestPower, .lapRace, .goalRings,
+      .paceHeartRate:
+      return true
+    default: return style?.isGraph == true || size.height < 64
+    }
+  }
+
   @ViewBuilder private var large: some View {
     switch field {
-    case .heartRateZoneArc, .powerZoneArc: arc
+    case .heartRateZoneArc where size.height >= 64, .powerZoneArc where size.height >= 64: arc
     case .timeInZones where size.height >= 110: zoneRows
-    case .timeInZones, .altitudeProfile, .lapBars:
-      VStack(spacing: 4) {
-        header(trailing: "\(value.text) \(value.unit)")
-        picture(compact: false)
+    case .goalRings where size.height >= 88: picture(compact: false).padding(4)
+    case _ where leads:
+      VStack(spacing: size.height < 64 ? 2 : 4) {
+        header(leadingName, trailing: leadingNote)
+        picture(compact: size.height < 50)
       }
-      .padding(4)
+      .padding(.horizontal, 4)
+      .padding(.vertical, size.height < 64 ? 2 : 4)
     default:
       let font = labelFont
       let chart = size.height * 0.36
       let rest = size.height - chart - font * 1.2 - 14
       VStack(spacing: 2) {
-        header(trailing: note)
+        header(name, trailing: note)
         Text(value.text)
           .font(.system(size: figureSize(height: rest), weight: .semibold, design: .rounded))
           .monospacedDigit()
@@ -114,13 +159,15 @@ struct GraphicCell: View {
 
   /// The same for "KM/H", which on a bike stands in place of "PACE"
   private var nameSaysUnit: Bool {
-    let isPace = field == .paceTrend || field == .paceAgainstAverage
+    let isPace = field == .paceTrend || field == .paceAgainstAverage || field == .paceTarget
     return hasZoneName || (isPace && !snapshot.showsPace)
   }
 
   private var name: String {
+    if field.valueField(style, showsPace: snapshot.showsPace) != field { return label }
     switch field {
     case .paceTrend, .paceAgainstAverage: return snapshot.showsPace ? label : "KM/H"
+    case .paceTarget: return value.label == nil && !snapshot.showsPace ? "KM/H" : label
     case .heartRateZoneArc:
       return snapshot.heartRateZone.map { "\(label) Z\($0)" } ?? label
     case .powerZoneArc:
@@ -129,9 +176,73 @@ struct GraphicCell: View {
     }
   }
 
-  private func header(trailing: String) -> some View {
+  private var minutes: Int { style?.minutes ?? (field == .paceHeartRate ? 0 : 5) }
+  private var minutesText: String { minutes == 0 ? "gesamt" : "\(minutes) min" }
+
+  /// With the value, where no large figure shows it
+  private var leadingName: String {
+    switch field {
+    case .timeInZones, .altitudeProfile, .lapBars, .kilometerBars, .bestPower, .goalRings,
+      .paceHeartRate, .lapHeartRateBars, .routeWaypoints:
+      return name
+    case .lapRace:
+      return snapshot.lapNumber > 1 ? "GEGEN RUNDE \(snapshot.lapNumber - 1)" : name
+    case .routeProgress:
+      guard let route = snapshot.route, let whole = route.overview?.ascent else { return name }
+      return "\(Format.integer(max(0, whole - route.end.ascent))) m"
+    case .heartRateZoneArc, .powerZoneArc: return name
+    default: return "\(name) \(value.text)"
+    }
+  }
+
+  private var leadingNote: String {
+    switch field {
+    case .timeInZones, .altitudeProfile, .lapBars, .lapHeartRateBars, .lapRace, .paceHeartRate,
+      .heartRateZoneArc, .goalRings:
+      return "\(value.text) \(value.unit)"
+    case .powerZoneArc: return "\(value.text) W"
+    case .kilometerBars:
+      guard let last = snapshot.history?.kilometers.last, let average = snapshot.averageSpeed,
+        average > 0.3
+      else { return "" }
+      let gap = 1000 / average - last
+      let whole = Int(abs(gap).rounded())
+      return whole == 0 ? "wie Ø" : "\(whole) s \(gap > 0 ? "schneller" : "langsamer")"
+    case .climbRateBars: return "Ø \(Format.integer(snapshot.averageAscentSpeed)) m/h"
+    case .routeProgress:
+      return snapshot.route?.overview.map { "von \(Format.integer($0.ascent)) m" } ?? "keine Route"
+    case .routeWaypoints:
+      guard let route = snapshot.route, let overview = route.overview else { return "keine Route" }
+      let done = Format.decimal((route.progress ?? 0) / 1000, digits: 1)
+      return "\(done) von \(Format.decimal(overview.total / 1000, digits: 1)) km"
+    case .bestPower:
+      return snapshot.powerRecords?.contains { $0 != nil } == true ? "zur Bestmarke" : "W"
+    default: return note
+    }
+  }
+
+  /// The band to stay within: the step's, else the athlete's own
+  private var target: (band: TargetBand, value: Double?, kind: StepTarget.Kind)? {
+    let isPace = field == .paceTarget
+    if let step = interval?.target, interval?.finished != true {
+      let fits = isPace ? step.kind == .pace || step.kind == .speed : step.kind == .cadence
+      if fits { return (TargetBand(low: step.low, high: step.high), interval?.value, step.kind) }
+    }
+    let own = isPace ? snapshot.paceBand : snapshot.cadenceBand
+    let kind: StepTarget.Kind = isPace ? (snapshot.showsPace ? .pace : .speed) : .cadence
+    return own.map { ($0, isPace ? snapshot.speed : snapshot.cadence, kind) }
+  }
+
+  private var targetNote: String {
+    guard let target else { return "kein Ziel" }
+    guard let value = target.value else { return "" }
+    return StepTarget(kind: target.kind, low: target.band.low, high: target.band.high)
+      .advice(target.band.status(value))
+  }
+
+  private func header(_ words: String, trailing: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 3) {
-      Text(name).foregroundStyle(.white.opacity(0.8))
+      Text(words).foregroundStyle(.white.opacity(0.8))
       Spacer(minLength: 4)
       Text(trailing).monospacedDigit()
     }
@@ -144,7 +255,8 @@ struct GraphicCell: View {
   private var note: String {
     switch field {
     case .paceAgainstAverage: return deviation?.words ?? ""
-    case .heartRateTrend, .paceTrend, .gradedPaceTrend, .powerTrend: return "5 min"
+    case .heartRateTrend, .paceTrend, .gradedPaceTrend, .powerTrend: return minutesText
+    case .paceTarget, .cadenceTarget: return targetNote
     case .lapProgress:
       if let interval, !interval.finished { return "Rest" }
       guard let goal = snapshot.lapGoal else { return value.unit }
@@ -208,7 +320,7 @@ struct GraphicCell: View {
     let row = (size.height - labelFont * 1.2 - 12) / CGFloat(max(1, seconds.count))
     let font = min(20, max(10, row * 0.6))
     return VStack(spacing: 0) {
-      header(trailing: "PULS \(Format.integer(snapshot.heartRate))")
+      header(name, trailing: "PULS \(Format.integer(snapshot.heartRate))")
       if seconds.isEmpty {
         Text("Keine Zonen oder kein Puls").font(.footnote).foregroundStyle(.secondary)
           .frame(maxHeight: .infinity)
@@ -242,6 +354,7 @@ struct GraphicCell: View {
 
   private func picture(compact: Bool) -> some View {
     Canvas { context, area in
+      let painter = GraphicPainter(snapshot: snapshot, interval: interval, compact: compact)
       switch field {
       case .heartRateZoneArc: zoneStrip(context, area, snapshot.heartRateScale, snapshot.heartRate)
       case .powerZoneArc: zoneStrip(context, area, snapshot.powerScale, snapshot.power3s)
@@ -262,6 +375,20 @@ struct GraphicCell: View {
       case .lapBars: laps(context, area, compact)
       case .lapProgress: progress(context, area)
       case .gradeSlope: slope(context, area)
+      case .lapHeartRateBars: painter.lapHeartRates(context, area)
+      case .paceTarget, .cadenceTarget:
+        let kind = target?.kind ?? .pace
+        painter.band(context, area, target?.band, value: target?.value) {
+          kind == .pace ? Format.pace($0) : kind == .speed ? Format.speed($0) : Format.integer($0)
+        }
+      case .kilometerBars: painter.kilometers(context, area)
+      case .climbRateBars: painter.climbRates(context, area)
+      case .routeProgress: painter.routeProgress(context, area)
+      case .routeWaypoints: painter.waypoints(context, area)
+      case .bestPower: painter.bestPower(context, area)
+      case .lapRace: painter.lapRace(context, area)
+      case .goalRings: painter.goals(context, area)
+      case .paceHeartRate: painter.paceAndHeartRate(context, area, minutes: minutes)
       default: break
       }
     }
@@ -296,7 +423,8 @@ struct GraphicCell: View {
     _ context: GraphicsContext, _ area: CGSize, _ path: KeyPath<TrendPoint, Double?>,
     span: Double, scale: ZoneScale?, _ compact: Bool
   ) {
-    let points = snapshot.trend.enumerated().compactMap { index, point in
+    let (series, capacity) = snapshot.series(minutes: minutes)
+    let points = series.enumerated().compactMap { index, point in
       point[keyPath: path].map { (index: index, value: $0) }
     }
     guard let low = points.map(\.value).min(), let high = points.map(\.value).max() else { return }
@@ -307,10 +435,38 @@ struct GraphicCell: View {
     let end: CGFloat = compact ? 3 : 8
     func y(_ value: Double) -> CGFloat { area.height * (1 - (value - bottom) / range) }
     // The newest point stands at the right edge from the start
-    let shift = 60 - snapshot.trend.count
-    func x(_ index: Int) -> CGFloat { (area.width - end) * CGFloat(index + shift) / 59 }
+    let shift = capacity - series.count
+    func x(_ index: Int) -> CGFloat {
+      (area.width - end) * CGFloat(index + shift) / CGFloat(capacity - 1)
+    }
+    // The pulse in its zones' colours unless told otherwise
+    let byZone = scale != nil && (style?.colour == "zone" || (style?.colour == nil && field == .heartRateTrend))
 
-    if let scale, !compact {
+    if let scale, byZone {
+      zonedLine(
+        context, area, points.map { CGPoint(x: x($0.index), y: y($0.value)) },
+        points.map { scale.index($0.value) }, compact)
+    }
+    if style?.line == "target", let band = targetOfTrend, !compact {
+      let top = max(0, y(band.high))
+      let height = min(area.height, y(band.low)) - top
+      if height > 0 {
+        context.fill(
+          Path(CGRect(x: 0, y: top, width: area.width, height: height)),
+          with: .color(GraphicPainter.target.opacity(0.55)))
+      }
+    }
+    if style?.line == "average", let average = averageOfTrend, !compact {
+      let height = y(average)
+      if height > 0, height < area.height {
+        var dashes = Path()
+        dashes.move(to: CGPoint(x: 0, y: height))
+        dashes.addLine(to: CGPoint(x: area.width, y: height))
+        context.stroke(
+          dashes, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+      }
+    }
+    if let scale, !compact, !byZone {
       for zone in 0..<scale.count {
         let from = zone == 0 ? bottom : max(bottom, scale.limits[zone - 1])
         let to = zone == scale.count - 1 ? bottom + range : min(bottom + range, scale.limits[zone])
@@ -325,11 +481,67 @@ struct GraphicCell: View {
       let place = CGPoint(x: x(point.index), y: y(point.value))
       if position == 0 { line.move(to: place) } else { line.addLine(to: place) }
     }
-    context.stroke(
-      line, with: .color(.white),
-      style: StrokeStyle(lineWidth: compact ? 1.5 : 2.5, lineCap: .round, lineJoin: .round))
+    if !byZone {
+      context.stroke(
+        line, with: .color(style?.colour == "quantity" ? field.tint : .white),
+        style: StrokeStyle(lineWidth: compact ? 1.5 : 2.5, lineCap: .round, lineJoin: .round))
+    }
     if let last = points.last {
       dot(context, at: CGPoint(x: x(last.index), y: y(last.value)), radius: compact ? 2 : 4.5)
+    }
+  }
+
+  /// A line in the colours of the zones it passes, over their shades
+  private func zonedLine(
+    _ context: GraphicsContext, _ area: CGSize, _ places: [CGPoint], _ zones: [Int], _ compact: Bool
+  ) {
+    var start = 0
+    while start < places.count - 1 {
+      var end = start + 1
+      while end < places.count - 1, zones[end] == zones[start] { end += 1 }
+      let part = Array(places[start...end])
+      var line = Path()
+      line.addLines(part)
+      if !compact {
+        var shade = line
+        shade.addLine(to: CGPoint(x: part[part.count - 1].x, y: area.height))
+        shade.addLine(to: CGPoint(x: part[0].x, y: area.height))
+        shade.closeSubpath()
+        context.fill(shade, with: .color(zoneColor(zones[start]).opacity(0.35)))
+      }
+      context.stroke(
+        line, with: .color(zoneColor(zones[start])),
+        style: StrokeStyle(lineWidth: compact ? 2 : 3.5, lineCap: .round, lineJoin: .round))
+      start = end
+    }
+  }
+
+  private var averageOfTrend: Double? {
+    switch field {
+    case .heartRateTrend: return snapshot.averageHeartRate
+    case .powerTrend: return snapshot.averagePower
+    case .paceTrend: return snapshot.averageSpeed
+    case .gradedPaceTrend: return snapshot.normalizedGradedSpeed
+    default: return nil
+    }
+  }
+
+  /// The step's target where it is for this quantity, else the alarms' range
+  private var targetOfTrend: TargetBand? {
+    if let step = interval?.target, interval?.finished != true {
+      let kinds: [StepTarget.Kind]
+      switch field {
+      case .heartRateTrend: kinds = [.heartRate]
+      case .powerTrend: kinds = [.power]
+      case .paceTrend: kinds = [.speed]
+      default: kinds = [.pace]
+      }
+      if kinds.contains(step.kind) { return TargetBand(low: step.low, high: step.high) }
+    }
+    switch field {
+    case .heartRateTrend: return snapshot.heartRateBand
+    case .paceTrend, .gradedPaceTrend: return snapshot.paceBand
+    default: return nil
     }
   }
 

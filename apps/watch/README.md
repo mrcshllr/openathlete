@@ -30,6 +30,14 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   Rundenvergleich, Fortschritt der Runde, Steigung und Kadenz gegen Ø. In einer ganzen Zeile
   sind sie groß, in einer halben steht das Bild als Streifen unter der Zahl. Eine Grafik als
   letztes von 3 Feldern bekommt den Platz, die beiden anderen teilen sich die Zeile darüber.
+  Dazu kommen Puls je Runde, Pace und Kadenz im geraden Zielband, Kilometer gegen Ø, VAM je
+  Minute, Aufstieg und Wegpunkte der Route, beste Leistung heute neben der Bestmarke, das
+  Rennen gegen die letzte Runde, Zielringe und Puls neben Pace (Entkopplung). Ihre Bilder
+  stehen in `GraphicPictures.swift`, die Reihen dahinter in `GraphicHistory.swift`.
+- **Zeilen und Darstellung:** In der App lässt sich eine Seite aus Zeilen mit 1 bis 3 Feldern
+  und eigener Höhe (klein, mittel, groß) bauen (`DataPage.rows`), und je Feld Zahl oder Bild,
+  Zeitraum, Wert, Farbe und Vergleichslinie wählen (`DataPage.styles`). Ohne beides gilt die
+  übliche Aufteilung. Wählt man auf der Uhr eine andere Zahl von Feldern, gilt sie wieder.
 - **Farbige Werte:** je Sportart einschaltbar (Anzeige). Puls ist dann immer rot, Pace blau,
   Zeit gelb, Leistung violett und Höhe grün; ein Zielbereich färbt weiter blau, grün und rot.
 - **Einstellen in der OpenAthlete-App:** Alles unter „Datenseiten“ lässt sich auch in der App
@@ -40,8 +48,8 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **Presets:** Seiten lassen sich in der App unter einem Namen speichern und bei jeder Sportart
   einsetzen. Auf der Uhr stehen sie unter „Datenseiten“ bei der Sportart, auch ohne Netz.
 - **Vorschaubilder:** Editor und Auswahl zeichnen mit denselben Zellen und Maßen wie die
-  Aufzeichnung. Die App zeichnet sie in `watch-face-cell.tsx` nach: Ändert sich `FieldCell`
-  oder `GraphicCell`, gehört die Änderung auch dorthin.
+  Aufzeichnung. Die App zeichnet sie in `watch-face-cell.tsx` und `watch-graphic-pictures.tsx`
+  nach: Ändert sich `FieldCell`, `GraphicCell` oder `GraphicPainter`, gehört die Änderung auch dorthin.
 - **NGP:** die Pace, die in der Ebene genauso anstrengend wäre. Es gibt sie mit verschiedenen
   Zeitfenstern: „NGP aktuell“ ist der Wert von jetzt, „NGP Ø 5 min“ der Schnitt der letzten
   3, 5 oder 10 Minuten (je Sportart wählbar), „NGP Ø gesamt“ der Schnitt seit dem Start, dazu

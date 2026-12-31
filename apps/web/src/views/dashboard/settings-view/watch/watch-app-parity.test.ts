@@ -11,8 +11,11 @@ import {
   WATCH_MAP_SEASONS,
   WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
+  WATCH_MAX_ROW_FIELDS,
+  WATCH_ROW_WEIGHTS,
   WATCH_SPORTS,
   WATCH_WAYPOINT_RADII,
+  defaultWatchCadence,
   defaultWatchSportSettings,
 } from '@openathlete/shared';
 
@@ -113,6 +116,30 @@ describe('watch app sources', () => {
     expect(cases(swift('MapStyle.swift', 'Map'), 'MapSeason')).toEqual([
       ...WATCH_MAP_SEASONS,
     ]);
+  });
+
+  it('gives the rows of a page the heights of the watch', () => {
+    const source = swift('PageRow.swift');
+    const weights = [...source.matchAll(/case \.\w+: return ([\d.]+)/g)].map(
+      ([, weight]) => Number(weight),
+    );
+    expect(weights).toEqual(Object.values(WATCH_ROW_WEIGHTS));
+    expect(source).toContain(`maxFields = ${WATCH_MAX_ROW_FIELDS}\n`);
+  });
+
+  it('aims at the cadence of the watch', () => {
+    const body = swift('SportSettings.swift')
+      .split('func cadenceBand(')[1]
+      .split('let low')[0];
+    for (const [sport, kind] of [
+      ['running', 'run'],
+      ['roadBike', 'bike'],
+      ['skiTouring', 'ski'],
+      ['hiking', 'walk'],
+    ] as const) {
+      const { low, high } = defaultWatchCadence(sport);
+      expect(body).toContain(`case .${kind}: usual = (${low}, ${high})`);
+    }
   });
 
   it('offers the radii of a waypoint of the watch', () => {

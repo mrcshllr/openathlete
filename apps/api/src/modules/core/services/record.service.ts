@@ -56,6 +56,7 @@ import { AuthUser } from 'src/modules/auth/decorators/user.decorator';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
 import { uncompressActivityStream } from '../helpers/activity-stream';
+import { notExcludedRecord } from '../helpers/not-excluded-record';
 
 interface BestRecordRow {
   record_id: number;
@@ -72,14 +73,6 @@ interface EffortRow extends BestRecordRow {
   event_activity_id: number;
   exclusion_id: number | null;
 }
-
-// Keeps the records an exclusion does not cover
-const notExcluded = Prisma.sql`NOT EXISTS (
-  SELECT 1 FROM record_exclusion x
-  WHERE x.event_activity_id = r.event_activity_id
-    AND (x.type IS NULL OR (x.type = r.type AND (
-      (x.distance IS NULL AND x.duration IS NULL)
-      OR x.distance = r.distance OR x.duration = r.duration))))`;
 
 // Pace records hold a time: lower is better
 // Seconds over a distance: the least is the best. Everything else, the most
@@ -160,7 +153,7 @@ export async function periodBests(
         -- CASE, expected one row and checked every exclusion per record
         AND ((r.type = 'SPEED' AND a.sport::text IN (${Prisma.join([...YEAR_REVIEW_RECORD_SPORTS.RUN, ...YEAR_REVIEW_RECORD_SPORTS.SWIM])}))
           OR (r.type = 'POWER' AND a.sport::text IN (${Prisma.join([...YEAR_REVIEW_RECORD_SPORTS.RIDE])})))
-        AND ${notExcluded}
+        AND ${notExcludedRecord}
     )
     SELECT family, type, distance, duration,
       (array_agg(value ORDER BY rank) FILTER (WHERE date >= ${from}))[1] AS value,
@@ -288,7 +281,7 @@ export class RecordService {
         ON a.event_activity_id = r.event_activity_id
       LEFT JOIN event e ON e.event_id = a.event_id
       WHERE r.athlete_id = ${targetAthleteId}
-        AND ${notExcluded}
+        AND ${notExcludedRecord}
         ${sport ? Prisma.sql`AND a.sport = ${sport}::sport_type` : Prisma.sql`AND a.sport IS DISTINCT FROM 'VIRTUAL_RIDE'::sport_type`}
         ${from ? Prisma.sql`AND r.date >= ${from}` : Prisma.empty}
         ${to ? Prisma.sql`AND r.date < ${to}` : Prisma.empty}
@@ -371,7 +364,7 @@ export class RecordService {
         AND a.sport::text IN (${Prisma.join([...sports])})
         AND r.date >= ${from}
         ${to ? Prisma.sql`AND r.date <= ${to}` : Prisma.empty}
-        AND ${notExcluded}
+        AND ${notExcludedRecord}
       ORDER BY ${best}`;
     return rows.map((row) => ({
       distance: row.distance,
@@ -573,7 +566,7 @@ export class RecordService {
         LEFT JOIN event e ON e.event_id = a.event_id
         WHERE r.athlete_id = ${targetAthleteId}
           AND a.sport = ${sport}::sport_type
-          AND ${notExcluded}
+          AND ${notExcludedRecord}
         ORDER BY year, r.type, r.distance, r.duration, ${bestFirst}`,
       this.prisma.$queryRaw<EffortRow[]>`
         SELECT * FROM (
@@ -589,7 +582,7 @@ export class RecordService {
           LEFT JOIN event e ON e.event_id = a.event_id
           WHERE r.athlete_id = ${targetAthleteId}
             AND a.sport = ${sport}::sport_type
-            AND ${notExcluded}
+            AND ${notExcludedRecord}
         ) ranked
         WHERE place <= 2
         ORDER BY type, distance, duration, place`,

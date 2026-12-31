@@ -65,6 +65,8 @@ export const watchSessionSchema = z.object({
   description: z.string(),
   goalDuration: z.number().nullable(),
   goalDistance: z.number().nullable(),
+  /** Meters to climb */
+  goalAscent: z.number().nullable(),
   steps: z.array(watchWorkoutStepSchema),
 });
 
@@ -93,6 +95,10 @@ export const watchTodayResponseSchema = z.object({
     POWER: z.array(watchZoneSchema),
     PACE: z.array(watchZoneSchema),
   }),
+  /** The best average power over some durations, for each sport with any */
+  powerRecords: z.array(
+    z.object({ sport: z.string(), seconds: z.number(), watts: z.number() }),
+  ),
 });
 
 export type WatchTodayResponse = z.infer<typeof watchTodayResponseSchema>;

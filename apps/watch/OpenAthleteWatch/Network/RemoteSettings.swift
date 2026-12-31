@@ -5,7 +5,25 @@ import Foundation
 struct RemoteSportSettings: Codable, Equatable {
   struct Page: Codable, Equatable {
     var fields: [String]
-    var dataPage: DataPage { DataPage(fields.map { DataField(rawValue: $0) ?? .time }) }
+    /// Both missing from a server older than the rows
+    var rows: [PageRow]?
+    var styles: [FieldStyle?]?
+
+    init(_ page: DataPage) {
+      fields = page.fields.map(\.rawValue)
+      rows = page.rows
+      styles = page.styles
+    }
+
+    init(fields: [String]) { self.fields = fields }
+
+    var dataPage: DataPage {
+      var page = DataPage(fields.map { DataField(rawValue: $0) ?? .time })
+      page.rows = rows
+      page.styles = styles
+      page.fitRows()
+      return page
+    }
   }
 
   var pages: [Page]
@@ -35,9 +53,12 @@ struct RemoteSportSettings: Codable, Equatable {
   var ngpWindow: Int
   var colouredValues: Bool
   var alarms: AlarmSettings
+  /// Both missing until a range is set
+  var cadenceLow: Double?
+  var cadenceHigh: Double?
 
   init(_ settings: SportSettings) {
-    pages = settings.pages.map { Page(fields: $0.fields.map(\.rawValue)) }
+    pages = settings.pages.map { Page($0) }
     autoLapMeters = settings.autoLapMeters
     waypointLaps = settings.hasWaypointLaps
     offRouteAlerts = settings.hasOffRouteAlerts
@@ -56,6 +77,8 @@ struct RemoteSportSettings: Codable, Equatable {
     ngpWindow = settings.ngpMinutes
     colouredValues = settings.colouredValues ?? false
     alarms = settings.alarms
+    cadenceLow = settings.cadenceLow
+    cadenceHigh = settings.cadenceHigh
   }
 
   /// The server wants the automatic lap named also when it is off (null)
@@ -79,6 +102,8 @@ struct RemoteSportSettings: Codable, Equatable {
     try container.encode(ngpWindow, forKey: .ngpWindow)
     try container.encode(colouredValues, forKey: .colouredValues)
     try container.encode(alarms, forKey: .alarms)
+    try container.encodeIfPresent(cadenceLow, forKey: .cadenceLow)
+    try container.encodeIfPresent(cadenceHigh, forKey: .cadenceHigh)
   }
 
   /// These settings on the watch. The pages keep their ids, by which an open
@@ -109,6 +134,8 @@ struct RemoteSportSettings: Codable, Equatable {
     value.ngpWindow = ngpWindow
     value.colouredValues = colouredValues
     value.alarms = alarms
+    if let cadenceLow { value.cadenceLow = cadenceLow }
+    if let cadenceHigh { value.cadenceHigh = cadenceHigh }
     return value
   }
 }

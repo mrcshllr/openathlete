@@ -1,11 +1,27 @@
 import {
+  WATCH_FIELDS,
+  WATCH_ROW_WEIGHTS,
+  WatchField,
+  WatchFieldCategory,
+  WatchFieldStyle,
+  WatchPage,
+  WatchSport,
+  WatchSportSettings,
   isGraphicWatchField,
   isWatchField,
+  ownWatchPageRows,
   watchMapRows,
   watchPageRows,
 } from '@openathlete/shared';
 
-import { FACE_VALUES, FaceValue, LABEL_NAMES_UNIT } from './watch-face-values';
+import {
+  FACE_VALUES,
+  FaceValue,
+  LABEL_NAMES_UNIT,
+  showsPace,
+} from './watch-face-values';
+
+export type Point = { x: number; y: number };
 
 export interface Size {
   width: number;
@@ -19,6 +35,30 @@ export interface FaceStyle {
   pace: boolean;
   ngpMinutes: number;
 }
+
+/** The zones' colours (zoneColors in GraphicFields.swift) */
+export const ZONES = [
+  '#8059e0',
+  '#17a1d9',
+  '#0a8047',
+  '#d18f00',
+  '#d63140',
+  '#e073b8',
+  '#bfbfc7',
+];
+
+/** The system font on Apple devices */
+export const PLAIN = '-apple-system, system-ui, sans-serif';
+
+/** How the watch draws the fields with these settings */
+export const faceStyle = (
+  sport: WatchSport,
+  { colouredValues, ngpWindow }: WatchSportSettings,
+): FaceStyle => ({
+  coloured: colouredValues,
+  pace: showsPace(sport),
+  ngpMinutes: ngpWindow,
+});
 
 /** Digits have no descenders: the part of the font given back above and below */
 export const RIM = 0.13;
@@ -49,13 +89,68 @@ export const faceValue = (field: string, style: FaceStyle): FaceValue => {
   if (field === 'stepValue') return ['WATT Ø 3S', '312'];
   if (field === 'stepAverage') return ['R-WATT Ø', '274'];
   if (!pace) {
-    if (field === 'paceTrend' || field === 'paceAgainstAverage')
+    if (
+      field === 'paceTrend' ||
+      field === 'paceAgainstAverage' ||
+      field === 'paceTarget'
+    )
       return ['KM/H', '12.4'];
+    if (field === 'kilometerBars') return ['KM GEGEN Ø', '11.4', 'km/h'];
     if (field === 'lapBars') return ['RUNDEN Ø', '11.4', 'km/h'];
   }
   const [label, text, unit] = FACE_VALUES[field];
   return [label, text, LABEL_NAMES_UNIT.includes(field) ? undefined : unit];
 };
+
+/** The colour of the quantity (DataField.tint) */
+export function quantityColour(field: string): string {
+  if (!isWatchField(field)) return '#fff';
+  const groups: readonly WatchFieldCategory[] = WATCH_FIELDS[field];
+  if (groups.includes('heartRate')) return '#ff6b66';
+  if (groups.includes('power')) return '#c79cff';
+  if (groups.includes('altitude')) return '#5ed48a';
+  if (
+    groups.includes('pace') ||
+    groups.includes('speed') ||
+    field === 'lapBars'
+  )
+    return '#4fc2f0';
+  if (field !== 'stepRemaining' && groups.includes('time')) return '#ffd140';
+  return '#fff';
+}
+
+/** Drawn over the width under a line of words, without a large figure */
+const LEADING: WatchField[] = [
+  'timeInZones',
+  'altitudeProfile',
+  'lapBars',
+  'lapHeartRateBars',
+  'kilometerBars',
+  'climbRateBars',
+  'routeProgress',
+  'routeWaypoints',
+  'bestPower',
+  'lapRace',
+  'goalRings',
+  'paceHeartRate',
+];
+export const isLeading = (field: WatchField) => LEADING.includes(field);
+
+/** What stands over a trend set to an average (DataField.valueField) */
+export function valueField(
+  field: string,
+  look: WatchFieldStyle | null | undefined,
+  { pace }: FaceStyle,
+): string {
+  const [lap, average] = {
+    heartRateTrend: ['lapHeartRate', 'averageHeartRate'],
+    powerTrend: ['lapPower', 'averagePower'],
+    gradedPaceTrend: ['lapNormalizedGradedPace', 'normalizedGradedPace'],
+    paceTrend: pace ? ['lapPace', 'averagePace'] : ['lapSpeed', 'averageSpeed'],
+  }[field] ?? [field, field];
+  if (look?.value === 'lap') return lap;
+  return look?.value === 'average' ? average : field;
+}
 
 /*
  * Whole pages of the watch, laid out as DataPageGrid and MapValuesGrid do
@@ -81,16 +176,20 @@ const largestFigure = (texts: string[], cell: Size) =>
     : undefined;
 
 /** Where each field of a data page stands, and the lines between the rows */
-export function pageSlots(fields: string[], style: FaceStyle) {
-  const rows = watchPageRows(fields);
-  const weights = rows.map((slots) =>
-    slots.length === 1 && isGraphicWatchField(fields[slots[0]])
-      ? rows.length === 2
-        ? 2
-        : 1.8
-      : slots.length === 1 && rows[0].length > 1
-        ? 1.3
-        : 1,
+export function pageSlots(page: WatchPage, style: FaceStyle) {
+  const { fields } = page;
+  const rows = watchPageRows(page);
+  const own = ownWatchPageRows(page);
+  const weights = rows.map((slots, index) =>
+    own
+      ? WATCH_ROW_WEIGHTS[own[index].height]
+      : slots.length === 1 && isGraphicWatchField(fields[slots[0]])
+        ? rows.length === 2
+          ? 2
+          : 1.8
+        : slots.length === 1 && rows[0].length > 1
+          ? 1.3
+          : 1,
   );
   const unit = PAGE.height / weights.reduce((sum, weight) => sum + weight, 0);
   let y = PAGE.y;
@@ -150,4 +249,20 @@ export function valueSlots(
         rowFigure,
       }));
     });
+}
+
+/** Whether the watch gives the slot to the picture, with or without its figure */
+export function isPictureLeading(
+  field: string,
+  page: WatchPage,
+  slot: number,
+  style: FaceStyle,
+): boolean {
+  if (!isWatchField(field) || !isGraphicWatchField(field)) return false;
+  const fields = page.fields.map((current, i) =>
+    i === slot ? field : current,
+  );
+  const size = pageSlots({ ...page, fields }, style).slots[slot]?.size;
+  if (!size || size.width < 140) return false;
+  return size.height < 64 || isLeading(field) || field.endsWith('ZoneArc');
 }

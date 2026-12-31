@@ -42,8 +42,8 @@ export function WatchPresets({
 }: {
   sportName: string;
   pages: Pages;
-  /** The page being edited */
-  index: number;
+  /** The page being edited; none in the list of them */
+  index?: number;
   style: FaceStyle;
   onChange: (pages: Pages) => void;
 }) {
@@ -52,8 +52,6 @@ export function WatchPresets({
     null,
   );
   const [opened, setOpened] = useState<number | null>(null);
-  const failed = { onError: () => toast.error(m.watch_preset_failed()) };
-  const create = useCreateWatchPresetMutation(failed);
   const presets = data?.presets ?? [];
   const preset = presets.find((it) => it.watchPresetId === opened);
 
@@ -91,7 +89,7 @@ export function WatchPresets({
             className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent"
           >
             <WatchPagePicture
-              fields={it.pages[0].fields}
+              page={it.pages[0]}
               style={style}
               className="w-12 shrink-0"
             />
@@ -105,19 +103,21 @@ export function WatchPresets({
           </button>
         ))}
         <div className="flex flex-wrap gap-2 px-4 py-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              setSaving({
-                name: `${sportName} ${m.watch_page_number({ number: index + 1 })}`,
-                pages: [pages[index]],
-              })
-            }
-          >
-            {m.watch_preset_save_page()}
-          </Button>
-          {pages.length > 1 && (
+          {index !== undefined && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setSaving({
+                  name: `${sportName} ${m.watch_page_number({ number: index + 1 })}`,
+                  pages: [pages[index]],
+                })
+              }
+            >
+              {m.watch_preset_save_page()}
+            </Button>
+          )}
+          {index === undefined && (
             <Button
               variant="outline"
               size="sm"
@@ -129,23 +129,7 @@ export function WatchPresets({
         </div>
       </SettingsPanel>
       {saving && (
-        <NameDialog
-          title={m.watch_preset_save()}
-          name={saving.name}
-          pending={create.isPending}
-          onClose={() => setSaving(null)}
-          onSave={(name) =>
-            create.mutate(
-              { name, pages: saving.pages },
-              {
-                onSuccess: () => {
-                  setSaving(null);
-                  toast.success(m.watch_preset_saved());
-                },
-              },
-            )
-          }
-        />
+        <SavePresetDialog {...saving} onClose={() => setSaving(null)} />
       )}
       {preset && (
         <PresetDialog
@@ -161,6 +145,40 @@ export function WatchPresets({
   );
 }
 
+/** Asks for the name the pages are saved under */
+export function SavePresetDialog({
+  name,
+  pages,
+  onClose,
+}: {
+  name: string;
+  pages: Pages;
+  onClose: () => void;
+}) {
+  const create = useCreateWatchPresetMutation({
+    onError: () => toast.error(m.watch_preset_failed()),
+  });
+  return (
+    <NameDialog
+      title={m.watch_preset_save()}
+      name={name}
+      pending={create.isPending}
+      onClose={onClose}
+      onSave={(next) =>
+        create.mutate(
+          { name: next, pages },
+          {
+            onSuccess: () => {
+              onClose();
+              toast.success(m.watch_preset_saved());
+            },
+          },
+        )
+      }
+    />
+  );
+}
+
 /** What to do with a preset: put its pages in, rename it, delete it */
 function PresetDialog({
   preset,
@@ -172,7 +190,7 @@ function PresetDialog({
 }: {
   preset: WatchPreset;
   pages: Pages;
-  index: number;
+  index?: number;
   style: FaceStyle;
   onUse: (pages: Pages) => void;
   onClose: () => void;
@@ -208,14 +226,14 @@ function PresetDialog({
             {preset.pages.map((page, i) => (
               <WatchPagePicture
                 key={i}
-                fields={page.fields}
+                page={page}
                 style={style}
                 className="w-full max-w-32 min-w-0"
               />
             ))}
           </div>
           <div className="grid gap-2">
-            {count === 1 && (
+            {count === 1 && index !== undefined && (
               <Button
                 onClick={() =>
                   onUse(

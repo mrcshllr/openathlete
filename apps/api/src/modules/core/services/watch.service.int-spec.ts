@@ -192,6 +192,41 @@ describe('watch sessions (PostgreSQL)', () => {
     expect(today.upcoming[0].steps).toHaveLength(2);
   });
 
+  it('gives the best power of each sport, without what was excluded', async () => {
+    const [activity] = await prisma.$queryRaw<
+      { event_activity_id: number; sport: string }[]
+    >`SELECT a.event_activity_id, a.sport::text AS sport FROM event_activity a
+      JOIN event e ON e.event_id = a.event_id
+      WHERE e.athlete_id = ${DELETED_ATHLETE_ID} LIMIT 1`;
+    await prisma.record.deleteMany();
+    const record = (duration: number, value: number) => ({
+      type: 'POWER' as const,
+      date: new Date('2026-01-01'),
+      duration,
+      value,
+      athleteId: DELETED_ATHLETE_ID,
+      eventActivityId: activity.event_activity_id,
+    });
+    await prisma.record.createMany({
+      data: [record(5, 700), record(5, 820), record(60, 410), record(30, 600)],
+    });
+    const { sport } = activity;
+    expect((await service.today(athlete, '2026-03-10')).powerRecords).toEqual([
+      { sport, seconds: 5, watts: 820 },
+      { sport, seconds: 60, watts: 410 },
+    ]);
+    await prisma.recordExclusion.create({
+      data: {
+        eventActivityId: activity.event_activity_id,
+        type: 'POWER',
+        duration: 5,
+      },
+    });
+    expect((await service.today(athlete, '2026-03-10')).powerRecords).toEqual([
+      { sport, seconds: 60, watts: 410 },
+    ]);
+  });
+
   it('gives an empty day, and nothing to a user who is not an athlete', async () => {
     await plan(9101, '2026-03-10');
     expect((await service.today(athlete, '2026-03-12')).sessions).toEqual([]);

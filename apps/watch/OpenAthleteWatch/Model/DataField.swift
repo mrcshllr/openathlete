@@ -40,6 +40,9 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
   case climbDistance, climbAscent, climbGrade, climbTime
   // The ground around, from the heights of the vector map
   case slopeHere, slopeAround
+  // Graphic fields, added later
+  case lapHeartRateBars, paceTarget, kilometerBars, climbRateBars, routeProgress
+  case routeWaypoints, bestPower, cadenceTarget, lapRace, goalRings, paceHeartRate
 
   var id: String { rawValue }
 
@@ -105,6 +108,16 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .waypointTime, .waypointArrival, .endTime, .endArrival, .climbTime:
       return [.route, .time]
     case .slopeHere, .slopeAround: return [.altitude]
+    case .lapHeartRateBars: return [.graphic, .lap, .heartRate]
+    case .paceTarget, .kilometerBars: return [.graphic, .pace, .speed]
+    case .climbRateBars: return [.graphic, .altitude, .speed]
+    case .routeProgress: return [.graphic, .route, .altitude]
+    case .routeWaypoints: return [.graphic, .route, .distance]
+    case .bestPower: return [.graphic, .power]
+    case .cadenceTarget: return [.graphic, .form]
+    case .lapRace: return [.graphic, .lap, .distance]
+    case .goalRings: return [.graphic, .session]
+    case .paceHeartRate: return [.graphic, .heartRate, .pace]
     }
   }
 
@@ -200,6 +213,17 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .climbTime: return "Anstieg ETE (Restzeit)"
     case .slopeHere: return "Hang hier"
     case .slopeAround: return "Hang Umkreis 50 m"
+    case .lapHeartRateBars: return "Puls je Runde"
+    case .paceTarget: return "Pace/Geschw. im Zielband"
+    case .kilometerBars: return "Kilometer gegen Ø"
+    case .climbRateBars: return "VAM Verlauf"
+    case .routeProgress: return "Aufstieg der Route"
+    case .routeWaypoints: return "Wegpunkte der Route"
+    case .bestPower: return "Beste Leistung heute"
+    case .cadenceTarget: return "Kadenz im Zielband"
+    case .lapRace: return "Rennen gegen letzte Runde"
+    case .goalRings: return "Zielringe"
+    case .paceHeartRate: return "Puls und Pace"
     }
   }
 
@@ -288,6 +312,18 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .climbTime: return "ANST-ETE"
     case .slopeHere: return "HANG HIER"
     case .slopeAround: return "HANG 50 M"
+    case .lapHeartRateBars: return "R-PULS Ø"
+    // On a bike or skis the cell writes KM/H
+    case .paceTarget: return "PACE"
+    case .kilometerBars: return "KM GEGEN Ø"
+    case .climbRateBars: return "VAM"
+    case .routeProgress: return "HM ROUTE"
+    case .routeWaypoints: return "ROUTE"
+    case .bestPower: return "BESTE WATT"
+    case .cadenceTarget: return "KADENZ"
+    case .lapRace: return "GEGEN LR"
+    case .goalRings: return "ZIELE"
+    case .paceHeartRate: return "ENTKOPPLUNG"
     }
   }
 
@@ -307,6 +343,14 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
       return "Neigung des Geländes, wo du stehst, aus der Vektorkarte"
     case .slopeAround:
       return "Steilste Stelle im Umkreis von 50 m, aus der Vektorkarte"
+    case .paceTarget:
+      return "Ziel des Schritts, sonst der Bereich des Pace-Alarms"
+    case .goalRings:
+      return "Strecke, Zeit und Höhenmeter der geplanten Einheit, sonst der Route"
+    case .bestPower:
+      return "Beste Watt über 5 s, 1, 5 und 20 min, daneben deine Bestmarke"
+    case .paceHeartRate:
+      return "Gehen die Linien auseinander, kostet die gleiche Pace mehr Puls"
     default: return nil
     }
   }
@@ -321,12 +365,28 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     self == .normalizedGradedPaceRolling ? "NGP Ø \(ngpMinutes) MIN" : label
   }
 
+  /// Whose figure and name stand over a trend set to a lap's or the whole
+  /// recording's average
+  func valueField(_ style: FieldStyle?, showsPace: Bool) -> DataField {
+    let isLap = style?.value == "lap"
+    guard isLap || style?.value == "average" else { return self }
+    switch self {
+    case .heartRateTrend: return isLap ? .lapHeartRate : .averageHeartRate
+    case .powerTrend: return isLap ? .lapPower : .averagePower
+    case .gradedPaceTrend: return isLap ? .lapNormalizedGradedPace : .normalizedGradedPace
+    case .paceTrend:
+      if showsPace { return isLap ? .lapPace : .averagePace }
+      return isLap ? .lapSpeed : .averageSpeed
+    default: return self
+    }
+  }
+
   /// Whether the label already says the unit ("KM/H", "WATT Ø")
   var labelNamesUnit: Bool {
     switch self {
     case .speed, .averageSpeed, .maxSpeed, .lapSpeed, .lastLapSpeed,
       .power, .power3s, .averagePower, .maxPower, .lapPower,
-      .heartRatePercentMax, .calories, .powerZoneArc, .powerTrend:
+      .heartRatePercentMax, .calories, .powerZoneArc, .powerTrend, .bestPower:
       return true
     default: return false
     }
@@ -466,6 +526,33 @@ extension DataField {
     case .climbTime: return climb(m) { FieldValue(text: f.duration($0.time)) }
     case .slopeHere: return FieldValue(text: f.integer(m.slope?.here), unit: "°")
     case .slopeAround: return FieldValue(text: f.integer(m.slope?.steepest), unit: "°")
+    case .lapHeartRateBars: return DataField.lapHeartRate.value(m, interval: interval)
+    case .paceTarget:
+      if let interval, !interval.finished, let target = interval.target,
+        target.kind == .pace || target.kind == .speed
+      {
+        return DataField.stepValue.value(m, interval: interval)
+      }
+      return (m.showsPace ? DataField.pace : .speed).value(m, interval: interval)
+    case .kilometerBars:
+      let speed = m.history?.kilometers.last.map { 1000 / $0 }
+      return m.showsPace
+        ? FieldValue(text: f.pace(speed), unit: "/km") : FieldValue(text: f.speed(speed), unit: "km/h")
+    case .climbRateBars: return DataField.verticalSpeed.value(m, interval: interval)
+    case .routeProgress: return DataField.endAscent.value(m, interval: interval)
+    case .routeWaypoints: return DataField.waypointDistance.value(m, interval: interval)
+    case .bestPower:
+      // The longest effort there is so far
+      return FieldValue(text: f.integer(m.history?.bestPower.compactMap { $0 }.last), unit: "W")
+    case .cadenceTarget: return DataField.cadence.value(m, interval: interval)
+    case .lapRace:
+      guard let gap = m.lapGap else { return FieldValue(text: "--") }
+      return FieldValue(text: "\(gap < 0 ? "−" : "+")\(f.integer(abs(gap)))", unit: "m")
+    case .goalRings:
+      guard let part = m.goals?.parts(m).first else { return FieldValue(text: "--") }
+      return FieldValue(text: f.integer(part.done / part.goal * 100), unit: "%")
+    case .paceHeartRate:
+      return FieldValue(text: f.decimal(m.history?.decoupling, digits: 1), unit: "%")
     }
   }
 

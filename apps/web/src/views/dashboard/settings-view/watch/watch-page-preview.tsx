@@ -2,6 +2,8 @@ import { m } from '@/paraglide/messages';
 import { cn } from '@/utils/shadcn';
 import { ReactNode } from 'react';
 
+import { WatchFieldStyle, WatchPage } from '@openathlete/shared';
+
 import { FaceCell } from './watch-face-cell';
 import {
   DISPLAY,
@@ -15,10 +17,12 @@ import { watchFieldLabel } from './watch-labels';
 
 function Cells({
   fields,
+  styles,
   slots,
   style,
 }: {
   fields: string[];
+  styles?: WatchPage['styles'];
   slots: Slot[];
   style: FaceStyle;
 }) {
@@ -29,6 +33,7 @@ function Cells({
         size={size}
         rowFigure={rowFigure}
         style={style}
+        look={styles?.[slot]}
       />
     </g>
   ));
@@ -74,15 +79,15 @@ function Surroundings({ page = 0 }: { page?: number }) {
 
 /** The whole page in small, to recognise it by */
 export function WatchPagePicture({
-  fields,
+  page,
   style,
   className,
 }: {
-  fields: string[];
+  page: WatchPage;
   style: FaceStyle;
   className?: string;
 }) {
-  const { slots, lines } = pageSlots(fields, style);
+  const { slots, lines } = pageSlots(page, style);
   return (
     <svg
       aria-hidden
@@ -90,7 +95,7 @@ export function WatchPagePicture({
       className={cn('block', className)}
     >
       <rect {...DISPLAY} rx={44} fill="#000" />
-      <Cells fields={fields} slots={slots} style={style} />
+      <Cells {...page} slots={slots} style={style} />
       <Lines at={lines} />
     </svg>
   );
@@ -115,20 +120,26 @@ const Lines = ({ at }: { at: number[] }) =>
  */
 export function WatchFieldPicture({
   field,
-  fields,
+  page,
   slot,
   style,
+  look,
   className,
 }: {
   field: string;
   /** The page as it is; the field takes the slot, which can change the rows */
-  fields: string[];
+  page: WatchPage;
+  look?: WatchFieldStyle | null;
   slot: number;
   style: FaceStyle;
   className?: string;
 }) {
-  const next = fields.map((current, i) => (i === slot ? field : current));
-  const place = pageSlots(next, style).slots.find((it) => it.slot === slot);
+  const fields = page.fields.map((current, i) =>
+    i === slot ? field : current,
+  );
+  const place = pageSlots({ ...page, fields }, style).slots.find(
+    (it) => it.slot === slot,
+  );
   if (!place) return null;
   const { width, height } = place.size;
   return (
@@ -137,7 +148,7 @@ export function WatchFieldPicture({
       viewBox={`0 0 ${width} ${height}`}
       className={cn('block', className)}
     >
-      <FaceCell field={field} size={place.size} style={style} />
+      <FaceCell field={field} size={place.size} style={style} look={look} />
     </svg>
   );
 }
@@ -198,21 +209,25 @@ interface PreviewProps {
 
 /** A data page as on the recording, with sample values */
 export function WatchPagePreview({
-  fields,
-  style,
   page,
+  style,
+  index,
   onSelect,
-}: PreviewProps & { page: number }) {
-  const { slots, lines } = pageSlots(fields, style);
+}: Omit<PreviewProps, 'fields'> & {
+  page: WatchPage;
+  /** Which of the pages it is */
+  index: number;
+}) {
+  const { slots, lines } = pageSlots(page, style);
   return (
     <Display
-      fields={fields}
+      fields={page.fields}
       slots={slots}
       slotName="data-watch-slot"
       onSelect={onSelect}
     >
-      <Surroundings page={page} />
-      <Cells fields={fields} slots={slots} style={style} />
+      <Surroundings page={index} />
+      <Cells {...page} slots={slots} style={style} />
       <Lines at={lines} />
     </Display>
   );

@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { MetricType, SportType } from '@openathlete/database';
+import { MetricType, Prisma, SportType } from '@openathlete/database';
 import {
   RenameWatchPresetDto,
   SaveWatchPresetDto,
@@ -33,6 +33,8 @@ import type {
 } from 'src/modules/providers-sync/mapping/garmin-helpers';
 import { mapWorkoutDtoToGarmin } from 'src/modules/providers-sync/mapping/garmin.mapper';
 
+import { notExcludedRecord } from '../helpers/not-excluded-record';
+
 /** The references a watch needs for zones, targets and graded pace */
 const WATCH_METRICS: MetricType[] = [
   MetricType.VMA,
@@ -46,6 +48,9 @@ const WATCH_METRICS: MetricType[] = [
   MetricType.HR_REST,
   MetricType.HR_RESERVE,
 ];
+
+/** Seconds the watch compares the day's best power over */
+const WATCH_POWER_SPANS = [5, 60, 300, 1200];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -175,7 +180,7 @@ export class WatchService {
     const start = new Date(`${date}T00:00:00.000Z`);
     const end = new Date(start.getTime() + (1 + UPCOMING_DAYS) * DAY_MS);
 
-    const [events, metricRows, zoneRows] = await Promise.all([
+    const [events, metricRows, zoneRows, powerRecords] = await Promise.all([
       this.prisma.event.findMany({
         where: {
           athleteId,
@@ -226,6 +231,7 @@ export class WatchService {
           values: { select: { min: true, max: true, sports: true } },
         },
       }),
+      this.powerRecords(athleteId),
     ]);
 
     const metrics: GarminMetrics = Object.fromEntries(
@@ -254,6 +260,7 @@ export class WatchService {
           description: event.training.description,
           goalDuration: event.training.goalDuration,
           goalDistance: event.training.goalDistance,
+          goalAscent: event.training.goalElevationGain,
           steps: steps.map(toWatchStep),
         },
       ];
@@ -282,7 +289,23 @@ export class WatchService {
         metricRows.map((row) => [row.type, row.value]),
       ),
       zones,
+      powerRecords,
     };
+  }
+
+  private powerRecords(
+    athleteId: number,
+  ): Promise<WatchTodayResponse['powerRecords']> {
+    return this.prisma.$queryRaw`
+      SELECT a.sport::text AS sport, r.duration AS seconds,
+        max(r.value) AS watts
+      FROM record r
+      JOIN event_activity a ON a.event_activity_id = r.event_activity_id
+      WHERE r.athlete_id = ${athleteId} AND r.type = 'POWER'
+        AND r.duration IN (${Prisma.join(WATCH_POWER_SPANS)})
+        AND ${notExcludedRecord}
+      GROUP BY a.sport, r.duration
+      ORDER BY a.sport, r.duration`;
   }
 }
 

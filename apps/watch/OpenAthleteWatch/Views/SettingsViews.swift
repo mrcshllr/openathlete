@@ -259,7 +259,13 @@ struct PageEditorView: View {
             "Felder",
             selection: Binding(
               get: { page.layout },
-              set: { layout in store.update(sport) { $0.pages[index].layout = layout } })
+              set: { layout in
+                store.update(sport) {
+                  $0.pages[index].layout = layout
+                  // Rows of its own belong to the number before
+                  $0.pages[index].rows = nil
+                }
+              })
           ) {
             ForEach(PageLayout.allCases) { layout in Text(layout.title).tag(layout) }
           }
@@ -277,7 +283,7 @@ struct PageEditorView: View {
               selected: page.fields[slot], ngpMinutes: settings.ngpMinutes,
               picture: { FieldPicture(field: $0, slot: slot, page: page, sport: sport, settings: settings) }
             ) { chosen in
-              store.update(sport) { $0.pages[index].fields[slot] = chosen }
+              store.update(sport) { $0.pages[index].set(chosen, at: slot) }
               editingSlot = nil
             }
           }
@@ -462,7 +468,8 @@ struct FieldPicture: View {
     GraphicCell(
       field: field, label: field.label(ngpMinutes: settings.ngpMinutes),
       value: field.value(snapshot, interval: nil), snapshot: snapshot, interval: nil, size: size,
-      tint: settings.colouredValues == true ? field.tint : .primary
+      tint: settings.colouredValues == true ? field.tint : .primary,
+      style: page.fields[safe: slot] == field ? page.style(slot) : nil
     )
     .frame(width: size.width, height: size.height)
     .scaleEffect(scale)
@@ -474,7 +481,7 @@ struct FieldPicture: View {
   /// With the field in its slot: a graphic gives its row more height
   private var cellSize: CGSize {
     var changed = page
-    if changed.fields.indices.contains(slot) { changed.fields[slot] = field }
+    if changed.fields.indices.contains(slot) { changed.set(field, at: slot) }
     return DataPageGrid.cellSize(
       slot: slot, page: changed, in: DataPageView.size, cornerInset: DataPageView.cornerInset)
   }

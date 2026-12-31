@@ -7,6 +7,14 @@ struct TodayResponse: Codable {
   var upcoming: [PlannedSession]?
   var metrics: [String: Double]
   var zones: Zones
+  /// Missing from a server older than them
+  var powerRecords: [PowerRecord]?
+
+  struct PowerRecord: Codable {
+    var sport: String
+    var seconds: Int
+    var watts: Double
+  }
 
   struct Zones: Codable {
     var HEARTRATE: [Zone]
@@ -47,6 +55,8 @@ struct PlannedSession: Codable, Identifiable, Hashable {
   var description: String
   var goalDuration: Double?
   var goalDistance: Double?
+  /// Missing from a server older than it
+  var goalAscent: Double?
   var steps: [PlannedStep]
   var id: Int { eventId }
 }
@@ -103,6 +113,8 @@ struct AthleteProfile: Codable {
   var heartRateZones: [Zone] = []
   var powerZones: [Zone] = []
   var ftp: Double?
+  /// Over GraphicHistory.powerSpans
+  var powerRecords: [Double?]?
 
   init(today: TodayResponse, sport: Sport) {
     heartRateMax = today.metrics["HR_MAX"]
@@ -110,6 +122,11 @@ struct AthleteProfile: Codable {
     ftp = isBike ? today.metrics["FTP_CYCLING"] : today.metrics["FTP_RUNNING"]
     heartRateZones = Self.forSport(today.zones.HEARTRATE, sport)
     powerZones = Self.forSport(today.zones.POWER, sport)
+    // Of the sport's kind: a run on a trail is measured against every run
+    let records = (today.powerRecords ?? []).filter { Sport.from(server: $0.sport)?.kind == sport.kind }
+    powerRecords = GraphicHistory.powerSpans.map { span in
+      records.filter { $0.seconds == span }.map(\.watts).max()
+    }
   }
 
   /// The values written for the sport, else those for every sport

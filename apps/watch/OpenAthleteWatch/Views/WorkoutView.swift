@@ -295,7 +295,7 @@ struct DataPageGrid: View {
     let fields = page.fields
     GeometryReader { geometry in
       let rows = Self.rows(page)
-      let weights = Self.weights(rows, fields: fields)
+      let weights = Self.weights(page)
       let unit = geometry.size.height / weights.reduce(0, +)
       VStack(spacing: 0) {
         ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, columns in
@@ -333,14 +333,16 @@ struct DataPageGrid: View {
 
   @ViewBuilder
   private func cell(slot: Int, field: DataField, size: CGSize, figure: CGFloat) -> some View {
-    let value = field.value(snapshot, interval: interval)
-    let label = value.label ?? field.label(ngpMinutes: ngpMinutes)
-    let tint = coloured ? field.tint : .primary
+    let style = page.style(slot)
+    let shown = field.valueField(style, showsPace: snapshot.showsPace)
+    let value = shown.value(snapshot, interval: interval)
+    let label = value.label ?? shown.label(ngpMinutes: ngpMinutes)
+    let tint = tint(field, style: style)
     let content = Group {
       if field.isGraphic {
         GraphicCell(
           field: field, label: label, value: value, snapshot: snapshot, interval: interval,
-          size: size, tint: tint)
+          size: size, tint: tint, style: style)
       } else {
         FieldCell(field: field, label: label, value: value, size: size, tint: tint, rowFigure: figure)
       }
@@ -370,7 +372,7 @@ struct DataPageGrid: View {
     slot: Int, page: DataPage, in size: CGSize, cornerInset: CGFloat
   ) -> CGSize {
     let rows = rows(page)
-    let weights = weights(rows, fields: page.fields)
+    let weights = weights(page)
     guard let index = rows.firstIndex(where: { $0.contains(slot) }) else { return size }
     let columns = rows[index]
     let (side, bottom) = margins(
@@ -378,6 +380,19 @@ struct DataPageGrid: View {
     let height: CGFloat = size.height * weights[index] / weights.reduce(0, +)
     let width: CGFloat = (size.width - 2 * side) / CGFloat(columns.count)
     return CGSize(width: width, height: height - bottom)
+  }
+
+  /// The field's own choice before the sport's
+  private func tint(_ field: DataField, style: FieldStyle?) -> Color {
+    switch style?.colour {
+    case "white": return .primary
+    case "quantity": return field.tint
+    case "zone":
+      let isPower = field.categories.contains(.power)
+      let zone = isPower ? snapshot.powerZone : snapshot.heartRateZone
+      return zone.map { zoneInk($0 - 1) } ?? field.tint
+    default: return coloured ? field.tint : .primary
+    }
   }
 
   /// The font size of a row's largest figure: the labels of the row then
@@ -392,6 +407,13 @@ struct DataPageGrid: View {
   /// Three fields stand one above the other; under a graphic as the last,
   /// the two others share a row, so that it gets the height
   static func rows(_ page: DataPage) -> [[Int]] {
+    if let own = page.rows {
+      var next = 0
+      return own.map { row in
+        defer { next += row.count }
+        return Array(next..<next + row.count)
+      }
+    }
     if page.layout == .three, page.fields.last?.isGraphic == true { return [[0, 1], [2]] }
     return rows(page.layout)
   }
@@ -412,8 +434,11 @@ struct DataPageGrid: View {
 
   /// The single field under rows of two (5 and 7 fields) is the page's
   /// large one: it has the width for it, and gets the height
-  static func weights(_ rows: [[Int]], fields: [DataField]) -> [CGFloat] {
-    rows.map {
+  static func weights(_ page: DataPage) -> [CGFloat] {
+    if let own = page.rows { return own.map { CGFloat($0.height.weight) } }
+    let rows = rows(page)
+    let fields = page.fields
+    return rows.map {
       if $0.count == 1, $0[0] < fields.count, fields[$0[0]].isGraphic {
         return rows.count == 2 ? 2 : 1.8
       }

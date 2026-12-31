@@ -70,8 +70,34 @@ final class DataPageTests: XCTestCase {
   func testGraphicUnderTwoFieldsGetsTheHeight() {
     let page = DataPage([.pace, .time, .heartRateTrend])
     XCTAssertEqual(DataPageGrid.rows(page), [[0, 1], [2]])
-    XCTAssertEqual(DataPageGrid.weights([[0, 1], [2]], fields: page.fields), [1, 2])
+    XCTAssertEqual(DataPageGrid.weights(page), [1, 2])
     XCTAssertEqual(DataPageGrid.rows(DataPage([.pace, .time, .distance])), [[0], [1], [2]])
+  }
+
+  func testRowsOfItsOwn() throws {
+    var page = DataPage([.pace, .time, .heartRate, .altitudeProfile])
+    page.rows = [PageRow(count: 3, height: .small), PageRow(count: 1, height: .large)]
+    page.styles = [nil, FieldStyle(colour: "zone"), nil, nil]
+    XCTAssertEqual(DataPageGrid.rows(page), [[0, 1, 2], [3]])
+    XCTAssertEqual(DataPageGrid.weights(page), [1, 2.6])
+    let stored = try JSONDecoder().decode(DataPage.self, from: JSONEncoder().encode(page))
+    XCTAssertEqual(stored, page)
+    // A new field loses the old one's look, and the rows stay
+    page.set(.cadence, at: 1)
+    XCTAssertNil(page.style(1))
+    XCTAssertNotNil(page.rows)
+    // Rows for another number of fields do not
+    page.fields.append(.distance)
+    page.fitRows()
+    XCTAssertNil(page.rows)
+  }
+
+  /// A row height of a newer app costs the arrangement, not the page
+  func testUnknownRowKeepsThePage() throws {
+    let json = #"{"layout":2,"fields":["pace","time"],"rows":[{"count":2,"height":"XL"}]}"#
+    let page = try JSONDecoder().decode(DataPage.self, from: Data(json.utf8))
+    XCTAssertEqual(page.fields, [.pace, .time])
+    XCTAssertNil(page.rows)
   }
 
   func testZoneScale() throws {

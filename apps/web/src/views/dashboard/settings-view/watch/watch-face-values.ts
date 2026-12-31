@@ -109,6 +109,17 @@ export const FACE_VALUES: Record<WatchField, FaceValue> = {
   climbTime: ['ANST-ETE', '15:40'],
   slopeHere: ['HANG HIER', '22', '°'],
   slopeAround: ['HANG 50 M', '34', '°'],
+  lapHeartRateBars: ['R-PULS Ø', '151', 'bpm'],
+  paceTarget: ['PACE', '4:50', PACE],
+  kilometerBars: ['KM GEGEN Ø', '5:16', PACE],
+  climbRateBars: ['VAM', '640', 'm/h'],
+  routeProgress: ['HM ROUTE', '412', 'm'],
+  routeWaypoints: ['ROUTE', '2.35', 'km'],
+  bestPower: ['BESTE WATT', '268', 'W'],
+  cadenceTarget: ['KADENZ', '172', '/min'],
+  lapRace: ['GEGEN LR', '+23', 'm'],
+  goalRings: ['ZIELE', '70', '%'],
+  paceHeartRate: ['ENTKOPPLUNG', '12.2', '%'],
 };
 
 /** Whose label says the unit already (labelNamesUnit on the watch) */
@@ -127,4 +138,5 @@ export const LABEL_NAMES_UNIT: readonly WatchField[] = [
   'calories',
   'powerZoneArc',
   'powerTrend',
+  'bestPower',
 ];

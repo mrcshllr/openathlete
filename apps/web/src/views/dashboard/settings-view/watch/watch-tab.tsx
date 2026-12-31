@@ -53,17 +53,18 @@ import { MapsPage } from './maps/maps-page';
 import { WATCH_SPORT_LABELS, lapLabel } from './watch-labels';
 import {
   WatchPage,
+  watchDataPage,
   watchPage,
   watchPagePath,
   watchPageTitle,
 } from './watch-page-path';
+import { PagesPage } from './watch-pages';
 import { LinkRow } from './watch-rows';
 import {
   AlertsPage,
   IntervalPage,
   LapsPage,
   MapPage,
-  PagesPage,
   SportPageProps,
   ValuesPage,
 } from './watch-sport-pages';
@@ -152,6 +153,8 @@ function Sports({
   page: WatchPage | null;
   sport: WatchSport;
 }) {
+  const [search] = useSearchParams();
+  const isDataPage = page === 'pages' && watchDataPage(search) !== null;
   const { data, isPending, isError } = useWatchSettingsQuery();
   const { mutate } = useSaveWatchSettingsMutation({
     onError: () => toast.error(m.watch_save_failed()),
@@ -168,7 +171,7 @@ function Sports({
   if (Page)
     return (
       <Subpage
-        parent={watchPagePath(null, { sport })}
+        parent={watchPagePath(isDataPage ? 'pages' : null, { sport })}
         note={WATCH_SPORT_LABELS[sport]()}
       >
         <Page

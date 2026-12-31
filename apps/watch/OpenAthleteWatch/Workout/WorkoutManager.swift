@@ -213,6 +213,15 @@ final class WorkoutManager: NSObject {
     self.metrics = metrics
     follow(setup.route)
     metrics.autoLapMeters = lapsAtWaypoints ? nil : settings.autoLapMeters
+    metrics.paceBand = settings.paceBand
+    metrics.heartRateBand = settings.heartRateBand
+    metrics.cadenceBand = settings.cadenceBand(for: setup.sport)
+    metrics.goals = setup.session.map {
+      RecordingGoals(distance: $0.goalDistance, time: $0.goalDuration, ascent: $0.goalAscent)
+    }
+    if metrics.goals?.isEmpty != false, let overview = follower?.status().overview {
+      metrics.goals = RecordingGoals(distance: overview.total, ascent: overview.ascent)
+    }
     runner = setup.session.map { IntervalRunner(session: $0, profile: setup.profile) }
     hasSession = runner?.steps.isEmpty == false
     plannedName = setup.session?.name
@@ -1283,6 +1292,15 @@ final class WorkoutManager: NSObject {
 
 #if DEBUG
   extension WorkoutManager {
+    private static func demoPage(
+      _ fields: [DataField], rows: [(Int, PageRow.Height)], styles: [FieldStyle?]? = nil
+    ) -> DataPage {
+      var page = DataPage(fields)
+      page.rows = rows.map { PageRow(count: $0.0, height: $0.1) }
+      page.styles = styles
+      return page
+    }
+
     /// The UI tests' recording: fixed figures and a line on the map, without
     /// Apple Health, the GPS or their permission dialogs
     static let isDemo = ProcessInfo.processInfo.arguments.contains("-demoRecording")
@@ -1395,6 +1413,21 @@ final class WorkoutManager: NSObject {
           DataPage([
             .heartRateTrend, .paceTrend, .paceAgainstAverage, .timeInZones, .altitudeProfile,
             .lapBars, .powerZoneArc, .gradedPaceTrend,
+          ]),
+          Self.demoPage([.heartRate, .time, .pace, .heartRateTrend, .cadence, .distance],
+            rows: [(3, .small), (1, .large), (2, .small)]),
+          Self.demoPage([.routeProgress, .routeWaypoints], rows: [(1, .medium), (1, .medium)]),
+          Self.demoPage([.kilometerBars, .climbRateBars], rows: [(1, .medium), (1, .medium)]),
+          Self.demoPage([.lapHeartRateBars, .paceTarget, .cadenceTarget],
+            rows: [(1, .large), (1, .medium), (1, .medium)]),
+          DataPage([.goalRings]),
+          Self.demoPage([.bestPower, .lapRace], rows: [(1, .large), (1, .medium)]),
+          Self.demoPage([.paceHeartRate, .paceTrend], rows: [(1, .medium), (1, .medium)],
+            styles: [nil, FieldStyle(display: "graph", minutes: 15, colour: "quantity", line: "target")]),
+          // The small form of the new ones
+          DataPage([
+            .lapHeartRateBars, .paceTarget, .kilometerBars, .climbRateBars, .routeProgress,
+            .bestPower, .lapRace, .goalRings,
           ]),
         ]
       }

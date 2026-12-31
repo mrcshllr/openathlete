@@ -8,7 +8,7 @@ final class DataPageLayoutTests: XCTestCase {
   }
 
   func testGraphicFields() {
-    picture(pages: 9, argument: "-demoGraphics", name: "Grafik")
+    picture(pages: 17, argument: "-demoGraphics", name: "Grafik")
   }
 
   /// The map keeps its size under 1 to 6 values

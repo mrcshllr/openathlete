@@ -21,6 +21,7 @@ import {
   WATCH_FIELD_CATEGORIES,
   WatchField,
   WatchFieldCategory,
+  WatchPage,
   isGraphicWatchField,
 } from '@openathlete/shared';
 
@@ -34,8 +35,8 @@ import {
 import { WatchFieldPicture } from './watch-page-preview';
 
 interface P {
-  /** The fields of the page, and the one to change; none keeps it closed */
-  fields: string[];
+  /** The page, and the slot to change; none keeps it closed */
+  page: WatchPage;
   slot: number | null;
   /** Off for the map and the interval page, which have no room for them */
   withGraphics?: boolean;
@@ -68,7 +69,7 @@ export function WatchFieldDialog(props: P) {
  * something to search for, each field that fits once, the best first
  */
 function FieldList({
-  fields,
+  page,
   slot,
   withGraphics = true,
   style,
@@ -112,7 +113,7 @@ function FieldList({
         <span className="h-17 w-28 shrink-0 rounded-lg bg-black p-1">
           <WatchFieldPicture
             field={field}
-            fields={fields}
+            page={page}
             slot={slot}
             style={style}
             className="size-full"
@@ -127,7 +128,7 @@ function FieldList({
           </span>
         )}
       </span>
-      {field === fields[slot] && <Check className="size-4" />}
+      {field === page.fields[slot] && <Check className="size-4" />}
     </CommandItem>
   );
 

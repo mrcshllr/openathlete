@@ -1,6 +1,4 @@
-import { Button } from '@/components/ui/button';
 import { m } from '@/paraglide/messages';
-import { Plus, Trash2 } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 
 import {
@@ -10,47 +8,23 @@ import {
   WATCH_DEFAULT_WAYPOINT_RADIUS,
   WATCH_MAP_OVERLAYS,
   WATCH_MAP_SEASONS,
-  WATCH_MAX_FIELDS,
   WATCH_MAX_INTERVAL_FIELDS,
   WATCH_MAX_MAP_FIELDS,
-  WATCH_MAX_PAGES,
   WATCH_NGP_WINDOWS,
   WATCH_WAYPOINT_RADII,
-  WatchSport,
   WatchSportSettings,
   resizeWatchPage,
 } from '@openathlete/shared';
 
 import { SettingsPanel, SettingsSection } from '../settings-section';
-import { FaceStyle } from './watch-face-layout';
-import { showsPace } from './watch-face-values';
+import { FaceStyle, faceStyle } from './watch-face-layout';
 import { WatchFieldDialog } from './watch-field-dialog';
-import { WATCH_SPORT_LABELS, lapLabel } from './watch-labels';
-import { WatchLimitInput } from './watch-limit-input';
-import { formatPace, parsePace, parseWhole } from './watch-limits';
-import {
-  WatchIntervalPreview,
-  WatchMapPreview,
-  WatchPagePreview,
-} from './watch-page-preview';
-import { WatchPresets } from './watch-presets';
-import { ChoiceRow, LimitRow, SwitchRow } from './watch-rows';
+import { lapLabel } from './watch-labels';
+import { WatchIntervalPreview, WatchMapPreview } from './watch-page-preview';
+import { HeartRateRange, PaceRange, RangeProps } from './watch-ranges';
+import { ChoiceRow, SwitchRow } from './watch-rows';
 
-export interface SportPageProps {
-  sport: WatchSport;
-  settings: WatchSportSettings;
-  update: (change: Partial<WatchSportSettings>) => void;
-}
-
-/** How the watch draws the fields with these settings */
-const faceStyle = (
-  sport: WatchSport,
-  { colouredValues, ngpWindow }: WatchSportSettings,
-): FaceStyle => ({
-  coloured: colouredValues,
-  pace: showsPace(sport),
-  ngpMinutes: ngpWindow,
-});
+export type SportPageProps = RangeProps;
 
 /** A value set on the watch that is not among the app's choices stays one */
 const withCurrent = <T,>(choices: readonly T[], current: T): T[] =>
@@ -80,28 +54,6 @@ const seasonLabel = (season: string): string => {
       return season;
   }
 };
-
-export function PagesPage({ sport, settings, update }: SportPageProps) {
-  return (
-    <div className="space-y-8">
-      <PagesSection
-        sport={sport}
-        style={faceStyle(sport, settings)}
-        pages={settings.pages}
-        onChange={(pages) => update({ pages })}
-      />
-      <SettingsPanel>
-        <SwitchRow
-          id="watch-route-profile"
-          title={m.watch_route_profile()}
-          description={m.watch_route_profile_description()}
-          checked={settings.routeProfile ?? true}
-          onChange={(routeProfile) => update({ routeProfile })}
-        />
-      </SettingsPanel>
-    </div>
-  );
-}
 
 export function MapPage({ sport, settings, update }: SportPageProps) {
   return (
@@ -188,7 +140,8 @@ export function ValuesPage({ settings, update }: SportPageProps) {
   );
 }
 
-export function AlertsPage({ settings, update }: SportPageProps) {
+export function AlertsPage(range: SportPageProps) {
+  const { settings, update } = range;
   const { alarms } = settings;
   const updateAlarms = (change: Partial<WatchSportSettings['alarms']>) =>
     update({ alarms: { ...alarms, ...change } });
@@ -241,68 +194,14 @@ export function AlertsPage({ settings, update }: SportPageProps) {
             checked={alarms.heartRateEnabled}
             onChange={(heartRateEnabled) => updateAlarms({ heartRateEnabled })}
           />
-          {alarms.heartRateEnabled && (
-            <>
-              <LimitRow id="watch-hr-low" title={m.watch_alarm_lowest()}>
-                <WatchLimitInput
-                  id="watch-hr-low"
-                  value={alarms.heartRateLow}
-                  min={60}
-                  max={alarms.heartRateHigh}
-                  format={(bpm) => String(Math.round(bpm))}
-                  parse={parseWhole}
-                  unit="bpm"
-                  onChange={(heartRateLow) => updateAlarms({ heartRateLow })}
-                />
-              </LimitRow>
-              <LimitRow id="watch-hr-high" title={m.watch_alarm_highest()}>
-                <WatchLimitInput
-                  id="watch-hr-high"
-                  value={alarms.heartRateHigh}
-                  min={alarms.heartRateLow}
-                  max={220}
-                  format={(bpm) => String(Math.round(bpm))}
-                  parse={parseWhole}
-                  unit="bpm"
-                  onChange={(heartRateHigh) => updateAlarms({ heartRateHigh })}
-                />
-              </LimitRow>
-            </>
-          )}
+          {alarms.heartRateEnabled && <HeartRateRange {...range} />}
           <SwitchRow
             id="watch-alarm-pace"
             title={m.watch_alarm_pace()}
             checked={alarms.paceEnabled}
             onChange={(paceEnabled) => updateAlarms({ paceEnabled })}
           />
-          {alarms.paceEnabled && (
-            <>
-              <LimitRow id="watch-pace-slow" title={m.watch_alarm_slowest()}>
-                <WatchLimitInput
-                  id="watch-pace-slow"
-                  value={alarms.paceSlowest}
-                  min={alarms.paceFastest}
-                  max={900}
-                  format={formatPace}
-                  parse={parsePace}
-                  unit="min/km"
-                  onChange={(paceSlowest) => updateAlarms({ paceSlowest })}
-                />
-              </LimitRow>
-              <LimitRow id="watch-pace-fast" title={m.watch_alarm_fastest()}>
-                <WatchLimitInput
-                  id="watch-pace-fast"
-                  value={alarms.paceFastest}
-                  min={120}
-                  max={alarms.paceSlowest}
-                  format={formatPace}
-                  parse={parsePace}
-                  unit="min/km"
-                  onChange={(paceFastest) => updateAlarms({ paceFastest })}
-                />
-              </LimitRow>
-            </>
-          )}
+          {alarms.paceEnabled && <PaceRange {...range} />}
         </SettingsPanel>
       </SettingsSection>
     </div>
@@ -316,114 +215,6 @@ function PageHint({ text, children }: { text: string; children: ReactNode }) {
       <p className="px-1 text-sm text-muted-foreground">{text}</p>
       {children}
     </div>
-  );
-}
-
-function PagesSection({
-  sport,
-  style,
-  pages,
-  onChange,
-}: {
-  sport: WatchSport;
-  style: FaceStyle;
-  pages: WatchSportSettings['pages'];
-  onChange: (pages: WatchSportSettings['pages']) => void;
-}) {
-  const [selected, setSelected] = useState(0);
-  const [slot, setSlot] = useState<number | null>(null);
-  // The watch may have removed the page meanwhile
-  const index = Math.min(selected, pages.length - 1);
-  const { fields } = pages[index];
-
-  const setFields = (next: string[]) =>
-    onChange(
-      pages.map((page, i) => (i === index ? { ...page, fields: next } : page)),
-    );
-
-  return (
-    <PageHint text={m.watch_pages_hint()}>
-      <SettingsPanel>
-        <div className="space-y-4 p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {pages.map((_, i) => (
-              <Button
-                key={i}
-                size="sm"
-                variant={i === index ? 'default' : 'outline'}
-                aria-pressed={i === index}
-                onClick={() => setSelected(i)}
-              >
-                {m.watch_page_number({ number: i + 1 })}
-              </Button>
-            ))}
-            {pages.length < WATCH_MAX_PAGES && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  onChange([
-                    ...pages,
-                    { fields: ['time', 'distance', 'heartRate'] },
-                  ]);
-                  setSelected(pages.length);
-                }}
-              >
-                <Plus className="size-4" />
-                {m.watch_page_add()}
-              </Button>
-            )}
-          </div>
-          <WatchPagePreview
-            fields={fields}
-            style={style}
-            page={index}
-            onSelect={setSlot}
-          />
-        </div>
-        <ChoiceRow
-          id="watch-field-count"
-          title={m.watch_field_count()}
-          value={fields.length}
-          choices={Array.from({ length: WATCH_MAX_FIELDS }, (_, i) => i + 1)}
-          label={String}
-          onChange={(count) => setFields(resizeWatchPage(fields, count))}
-        />
-        {pages.length > 1 && (
-          <div className="px-2 py-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-destructive"
-              onClick={() => {
-                onChange(pages.filter((_, i) => i !== index));
-                setSelected(Math.max(0, index - 1));
-              }}
-            >
-              <Trash2 className="size-4" />
-              {m.watch_page_remove()}
-            </Button>
-          </div>
-        )}
-      </SettingsPanel>
-      <WatchPresets
-        sportName={WATCH_SPORT_LABELS[sport]()}
-        pages={pages}
-        index={index}
-        style={style}
-        onChange={onChange}
-      />
-      <WatchFieldDialog
-        fields={fields}
-        slot={slot}
-        style={style}
-        onPick={(field) => {
-          setFields(fields.map((current, i) => (i === slot ? field : current)));
-          setSlot(null);
-        }}
-        onClose={() => setSlot(null)}
-      />
-    </PageHint>
   );
 }
 
@@ -513,7 +304,7 @@ function MapSection({
         )}
       </SettingsPanel>
       <WatchFieldDialog
-        fields={fields}
+        page={{ fields }}
         slot={slot}
         style={style}
         withGraphics={false}
@@ -561,7 +352,7 @@ function IntervalSection({
         />
       </SettingsPanel>
       <WatchFieldDialog
-        fields={fields}
+        page={{ fields }}
         slot={slot}
         style={style}
         withGraphics={false}

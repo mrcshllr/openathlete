@@ -4,19 +4,29 @@ import {
   WATCH_FIELDS,
   WatchField,
   WatchFieldCategory,
+  WatchFieldStyle,
   isGraphicWatchField,
   isWatchField,
 } from '@openathlete/shared';
 
+import { Dot } from './watch-face-dot';
 import {
   FaceStyle,
+  PLAIN,
+  Point,
   RIM,
   Size,
+  ZONES,
   faceValue,
+  isLeading,
   labelSize,
+  quantityColour,
+  valueField,
   valueSize,
 } from './watch-face-layout';
 import { FaceValue } from './watch-face-values';
+import { GraphicPicture } from './watch-graphic-pictures';
+import { COLOURS, graphicHeader, history } from './watch-graphic-samples';
 
 /*
  * The cells of a data page as the watch draws them: FieldCell in
@@ -24,16 +34,14 @@ import { FaceValue } from './watch-face-values';
  * measures in points and the same sample values. A change on the watch
  * belongs here too, or the previews show what the recording does not.
  */
-type Point = { x: number; y: number };
-
-const ZONES = [
-  '#8059e0',
-  '#17a1d9',
-  '#0a8047',
-  '#d18f00',
-  '#d63140',
-  '#e073b8',
-  '#bfbfc7',
+/** For figures: the darker zones are too dark for one (zoneInk) */
+const ZONE_INKS = [
+  '#ad8fff',
+  ZONES[1],
+  '#40c775',
+  '#ffb829',
+  '#ff6670',
+  ...ZONES.slice(5),
 ];
 const ACCENT = '#17a1d9';
 const TRACK = '#333';
@@ -51,23 +59,35 @@ const series = (value: (t: number) => number) =>
 const TRENDS = {
   heartRateTrend: {
     values: series((t) => 152 + 7 * Math.sin(t / 8) + t * 0.12),
+    key: 'heartRate' as const,
     span: 20,
     limits: HEART_RATE.limits,
+    average: 146,
+    target: [140, 155],
   },
   powerTrend: {
     values: series((t) => 286 + 22 * Math.sin(t / 5)),
+    key: 'power' as const,
     span: 60,
     limits: POWER.limits,
+    average: 268,
+    target: undefined,
   },
   paceTrend: {
     values: series((t) => 3.45 + 0.25 * Math.sin(t / 6)),
+    key: 'speed' as const,
     span: 0.5,
     limits: [],
+    average: 3.08,
+    target: [1000 / 300, 1000 / 285],
   },
   gradedPaceTrend: {
     values: series((t) => 3.62 + 0.2 * Math.sin(t / 9)),
+    key: 'gradedSpeed' as const,
     span: 0.5,
     limits: [],
+    average: 3.31,
+    target: [1000 / 300, 1000 / 285],
   },
 };
 const TERRAIN = Array.from({ length: 81 }, (_, i) => {
@@ -101,9 +121,8 @@ const textWidth = (text: string) =>
     (sum, char) => sum + (WIDTHS[char] ?? (/[a-z]/.test(char) ? 0.56 : 0.67)),
     0,
   );
-/** The system font on Apple devices, whose rounded cut is the watch's */
+/** Its rounded cut is the watch's */
 const ROUNDED = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
-const PLAIN = '-apple-system, system-ui, sans-serif';
 /** A line of text, and its baseline, in font sizes */
 const LINE = 1.19;
 const BASELINE = 0.95;
@@ -141,21 +160,17 @@ function Figure({
 
 // MARK: values
 
-/** The colour of the quantity (DataField.tint) */
-function tint(field: string, { coloured }: FaceStyle): string {
-  if (!coloured || !isWatchField(field)) return '#fff';
+type Look = WatchFieldStyle | null | undefined;
+
+/** The field's own choice before the sport's */
+function tint(field: string, { coloured }: FaceStyle, look: Look): string {
+  if (!isWatchField(field)) return '#fff';
   const groups: readonly WatchFieldCategory[] = WATCH_FIELDS[field];
-  if (groups.includes('heartRate')) return '#ff6b66';
-  if (groups.includes('power')) return '#c79cff';
-  if (groups.includes('altitude')) return '#5ed48a';
-  if (
-    groups.includes('pace') ||
-    groups.includes('speed') ||
-    field === 'lapBars'
-  )
-    return '#4fc2f0';
-  if (field !== 'stepRemaining' && groups.includes('time')) return '#ffd140';
-  return '#fff';
+  if (look?.colour === 'zone')
+    return ZONE_INKS[activeZone(groups.includes('power') ? POWER : HEART_RATE)];
+  return (look?.colour ? look.colour === 'quantity' : coloured)
+    ? quantityColour(field)
+    : '#fff';
 }
 
 // MARK: cells
@@ -166,12 +181,15 @@ export function FaceCell({
   size,
   rowFigure,
   style,
+  look,
 }: {
   field: string;
   size: Size;
   /** The font size of the row's largest figure, for level labels */
   rowFigure?: number;
   style: FaceStyle;
+  /** The field's own; none is as usual */
+  look?: Look;
 }) {
   if (!isGraphicWatchField(field))
     return (
@@ -179,13 +197,13 @@ export function FaceCell({
         value={faceValue(field, style)}
         size={size}
         rowFigure={rowFigure}
-        fill={tint(field, style)}
+        fill={tint(field, style, look)}
       />
     );
-  const graphic = { field: field as WatchField, size, style };
+  const graphic = { field: field as WatchField, size, style, look };
   return (
     <g data-watch-graphic={field}>
-      {size.width >= 140 && size.height >= 64 ? (
+      {size.width >= 140 ? (
         <LargeGraphic {...graphic} />
       ) : (
         <CompactGraphic {...graphic} />
@@ -247,6 +265,7 @@ interface GraphicProps {
   field: WatchField;
   size: Size;
   style: FaceStyle;
+  look: Look;
 }
 
 const withZone = (field: WatchField, label: string) =>
@@ -256,11 +275,13 @@ const withZone = (field: WatchField, label: string) =>
       ? `${label} Z${activeZone(POWER) + 1}`
       : label;
 
-/** Half a row, or a low one: a strip under the figure */
-function CompactGraphic({ field, size, style }: GraphicProps) {
+/** Half a row: a strip under the figure, or the picture alone */
+function CompactGraphic({ field, size, style, look }: GraphicProps) {
+  if (look?.display === 'graph')
+    return <NamedPicture {...{ field, size, style, look }} />;
   const strip = Math.max(11, size.height * 0.24);
   const figure = { width: size.width, height: size.height - strip - 6 };
-  const [label, text, unit] = faceValue(field, style);
+  const [label, text, unit] = faceValue(valueField(field, look, style), style);
   const isArc = field === 'heartRateZoneArc' || field === 'powerZoneArc';
   const width = size.width * 0.66;
   // The figure's cell is as high as its label and digits, and the two and the
@@ -275,7 +296,7 @@ function CompactGraphic({ field, size, style }: GraphicProps) {
           value={[withZone(field, label), text, isArc ? undefined : unit]}
           size={{ width: size.width, height: figure.height }}
           rowFigure={digits}
-          fill={tint(field, style)}
+          fill={tint(field, style, look)}
           below={figure.height - (used - 2 - strip)}
         />
       </g>
@@ -286,6 +307,42 @@ function CompactGraphic({ field, size, style }: GraphicProps) {
           field={field}
           size={{ width, height: strip }}
           style={style}
+          look={look}
+          compact
+        />
+      </g>
+    </>
+  );
+}
+
+/** The picture alone, under the field's name */
+function NamedPicture({ field, size, style, look }: GraphicProps) {
+  const [label] = faceValue(valueField(field, look, style), style);
+  const name = withZone(field, label);
+  const font = labelSize(size);
+  const width = size.width - 14;
+  const height = Math.max(11, size.height - font * 1.2 - 12);
+  const top = (size.height - font * LINE - 3 - height) / 2;
+  return (
+    <>
+      <text
+        x={size.width / 2}
+        y={top + font * BASELINE}
+        fontSize={fit(name, font, size.width, 0.6)}
+        fontWeight={600}
+        fontFamily={PLAIN}
+        textAnchor="middle"
+        fill="#fff"
+        fillOpacity={0.8}
+      >
+        {name}
+      </text>
+      <g transform={`translate(7 ${top + font * LINE + 3})`}>
+        <Picture
+          field={field}
+          size={{ width, height }}
+          style={style}
+          look={look}
           compact
         />
       </g>
@@ -328,10 +385,12 @@ function Header({
 }
 
 /** A whole row: the picture leads */
-function LargeGraphic({ field, size, style }: GraphicProps) {
-  const [label, text, unit] = faceValue(field, style);
-  const fill = tint(field, style);
-  if (field === 'heartRateZoneArc' || field === 'powerZoneArc')
+function LargeGraphic({ field, size, style, look }: GraphicProps) {
+  const [label, text, unit] = faceValue(valueField(field, look, style), style);
+  const fill = tint(field, style, look);
+  const low = size.height < 64;
+  const isArc = field === 'heartRateZoneArc' || field === 'powerZoneArc';
+  if (isArc && !low)
     return (
       <ZoneArc
         scale={field === 'powerZoneArc' ? POWER : HEART_RATE}
@@ -343,24 +402,42 @@ function LargeGraphic({ field, size, style }: GraphicProps) {
     );
   if (field === 'timeInZones' && size.height >= 110)
     return <ZoneRows size={size} name={label} />;
-  const font = headerSize(size);
-  const width = size.width - 8;
-  const leads = ['timeInZones', 'altitudeProfile', 'lapBars'].includes(field);
-  if (leads) {
-    const top = font * LINE + 4;
+  if (field === 'goalRings' && size.height >= 88)
     return (
       <g transform="translate(4 4)">
-        <Header
-          name={label}
-          trailing={[text, unit].filter(Boolean).join(' ')}
-          size={font}
-          width={width}
+        <GraphicPicture
+          field={field}
+          size={{ width: size.width - 8, height: size.height - 8 }}
+          compact={false}
+          style={style}
         />
+      </g>
+    );
+  const font = headerSize(size);
+  const width = size.width - 8;
+  const leading = isLeading(field);
+  if (leading || low || look?.display === 'graph') {
+    const measure = [text, unit].filter(Boolean).join(' ');
+    const [name, trailing] = graphicHeader(field, style) ?? [
+      leading || isArc ? withZone(field, label) : `${label} ${text}`,
+      leading || isArc
+        ? field === 'powerZoneArc'
+          ? `${text} W`
+          : measure
+        : (note(field, style, look) ?? unit ?? ''),
+    ];
+    const edge = low ? 2 : 4;
+    const top = font * LINE + edge;
+    return (
+      <g transform={`translate(4 ${edge})`}>
+        <Header name={name} trailing={trailing} size={font} width={width} />
         <g transform={`translate(0 ${top})`}>
           <Picture
             field={field}
-            size={{ width, height: size.height - 8 - top }}
+            size={{ width, height: size.height - 2 * edge - top }}
             style={style}
+            look={look}
+            compact={size.height < 50}
           />
         </g>
       </g>
@@ -377,7 +454,7 @@ function LargeGraphic({ field, size, style }: GraphicProps) {
     <g transform={`translate(4 ${top})`}>
       <Header
         name={label}
-        trailing={note(field, style) ?? unit ?? ''}
+        trailing={note(field, style, look) ?? unit ?? ''}
         size={font}
         width={width}
       />
@@ -388,14 +465,23 @@ function LargeGraphic({ field, size, style }: GraphicProps) {
         fill={fill}
       />
       <g transform={`translate(0 ${font * LINE + rest + 4})`}>
-        <Picture field={field} size={{ width, height: chart }} style={style} />
+        <Picture
+          field={field}
+          size={{ width, height: chart }}
+          style={style}
+          look={look}
+        />
       </g>
     </g>
   );
 }
 
 /** What the picture compares with, in the watch's words */
-function note(field: WatchField, { pace }: FaceStyle): string | undefined {
+function note(
+  field: WatchField,
+  { pace }: FaceStyle,
+  look: Look,
+): string | undefined {
   switch (field) {
     case 'paceAgainstAverage':
       return pace ? '35 s schneller' : '+1.3 zu Ø';
@@ -403,7 +489,10 @@ function note(field: WatchField, { pace }: FaceStyle): string | undefined {
     case 'paceTrend':
     case 'gradedPaceTrend':
     case 'powerTrend':
-      return '5 min';
+      return look?.minutes === 0 ? 'gesamt' : `${look?.minutes ?? 5} min`;
+    case 'paceTarget':
+    case 'cadenceTarget':
+      return 'im Ziel';
     case 'lapProgress':
       return `m von ${LAP_GOAL}`;
     case 'cadenceBand':
@@ -419,6 +508,7 @@ function Picture({
   field,
   size,
   style,
+  look,
   compact = false,
 }: GraphicProps & { compact?: boolean }): ReactNode {
   switch (field) {
@@ -430,7 +520,7 @@ function Picture({
     case 'powerTrend':
     case 'paceTrend':
     case 'gradedPaceTrend':
-      return <Trend size={size} compact={compact} {...TRENDS[field]} />;
+      return <Trend size={size} compact={compact} field={field} look={look} />;
     case 'paceAgainstAverage':
       return <Centred size={size} share={style.pace ? 0.77 : 0.17} />;
     case 'cadenceBand':
@@ -447,17 +537,8 @@ function Picture({
     case 'gradeSlope':
       return <Slope size={size} />;
     default:
-      return null;
+      return <GraphicPicture {...{ field, size, compact, style }} />;
   }
-}
-
-function Dot({ at, radius }: { at: Point; radius: number }) {
-  return (
-    <>
-      <circle cx={at.x} cy={at.y} r={radius + 2} fill="#000" />
-      <circle cx={at.x} cy={at.y} r={radius} fill="#fff" />
-    </>
-  );
 }
 
 function ZoneArc({
@@ -604,19 +685,24 @@ function ZoneStrip({ size, scale }: { size: Size; scale: Scale }) {
 }
 
 function Trend({
+  field,
   size: { width, height },
-  values,
-  span,
-  limits,
+  look,
   compact,
 }: {
+  field: keyof typeof TRENDS;
   size: Size;
-  values: number[];
-  span: number;
-  /** Where the zones behind the line begin */
-  limits: number[];
+  look: Look;
   compact: boolean;
 }) {
+  const { key, span, limits, average, target } = TRENDS[field];
+  const minutes = look?.minutes ?? 5;
+  const values =
+    minutes === 5
+      ? TRENDS[field].values
+      : history(minutes === 1 ? 60 : minutes ? 240 : 120)
+          .slice(minutes === 15 ? -60 : 0)
+          .map((point) => point[key]);
   const low = Math.min(...values);
   const high = Math.max(...values);
   // A calm value must not look wild: the scale covers at least `span`
@@ -625,36 +711,105 @@ function Trend({
   const top = high + pad;
   const y = (value: number) => height * (1 - (value - bottom) / (top - bottom));
   const end = compact ? 3 : 8;
-  const x = (index: number) => ((width - end) * index) / 59;
+  const points = values.map((value, i) => ({
+    x: ((width - end) * i) / (values.length - 1),
+    y: y(value),
+    zone: limits.filter((limit) => value >= limit).length,
+  }));
+  // The pulse in its zones' colours unless told otherwise
+  const byZone =
+    limits.length > 0 &&
+    (look?.colour ? look.colour === 'zone' : field === 'heartRateTrend');
   const bounds = limits.length && !compact ? [bottom, ...limits, top] : [];
+  const line = (part: Point[]) => part.map((p) => `${p.x},${p.y}`).join(' ');
+  // Each stretch in one zone, up to the point where the next begins
+  const stretches = points.reduce<(typeof points)[]>((all, point, i) => {
+    const last = all[all.length - 1];
+    if (i > 0) last.push(point);
+    if (i === 0 || (point.zone !== last[0].zone && i < points.length - 1))
+      all.push([point]);
+    return all;
+  }, []);
+  const stroke = {
+    fill: 'none',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  } as const;
+  const averageAt = y(average);
+  const band = target && {
+    top: Math.max(0, y(target[1])),
+    bottom: Math.min(height, y(target[0])),
+  };
   return (
     <>
-      {bounds.slice(1).map((limit, zone) => {
-        const from = Math.max(bottom, bounds[zone]);
-        const to = Math.min(top, limit);
-        return to > from ? (
+      {byZone &&
+        stretches.map((part, i) => (
+          <g key={i}>
+            {!compact && (
+              <polygon
+                points={`${part[0].x},${height} ${line(part)} ${part[part.length - 1].x},${height}`}
+                fill={ZONES[part[0].zone]}
+                opacity={0.35}
+              />
+            )}
+            <polyline
+              {...stroke}
+              points={line(part)}
+              stroke={ZONES[part[0].zone]}
+              strokeWidth={compact ? 2 : 3.5}
+            />
+          </g>
+        ))}
+      {look?.line === 'target' &&
+        !compact &&
+        band &&
+        band.bottom > band.top && (
           <rect
-            key={zone}
-            y={y(to) + 0.5}
+            y={band.top}
             width={width}
-            height={Math.max(0, y(from) - y(to) - 1)}
-            fill={ZONES[zone]}
-            opacity={0.35}
+            height={band.bottom - band.top}
+            fill={COLOURS.target}
+            opacity={0.55}
           />
-        ) : null;
-      })}
-      <polyline
-        points={values.map((value, i) => `${x(i)},${y(value)}`).join(' ')}
-        fill="none"
-        stroke="#fff"
-        strokeWidth={compact ? 1.5 : 2.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Dot
-        at={{ x: x(59), y: y(values[values.length - 1]) }}
-        radius={compact ? 2 : 4.5}
-      />
+        )}
+      {look?.line === 'average' &&
+        !compact &&
+        averageAt > 0 &&
+        averageAt < height && (
+          <line
+            x2={width}
+            y1={averageAt}
+            y2={averageAt}
+            stroke="#fff"
+            strokeOpacity={0.9}
+            strokeWidth={1.5}
+            strokeDasharray="4 3"
+          />
+        )}
+      {!byZone &&
+        bounds.slice(1).map((limit, zone) => {
+          const from = Math.max(bottom, bounds[zone]);
+          const to = Math.min(top, limit);
+          return to > from ? (
+            <rect
+              key={zone}
+              y={y(to) + 0.5}
+              width={width}
+              height={Math.max(0, y(from) - y(to) - 1)}
+              fill={ZONES[zone]}
+              opacity={0.35}
+            />
+          ) : null;
+        })}
+      {!byZone && (
+        <polyline
+          {...stroke}
+          points={line(points)}
+          stroke={look?.colour === 'quantity' ? quantityColour(field) : '#fff'}
+          strokeWidth={compact ? 1.5 : 2.5}
+        />
+      )}
+      <Dot at={points[points.length - 1]} radius={compact ? 2 : 4.5} />
     </>
   );
 }

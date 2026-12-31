@@ -13,6 +13,22 @@ struct DataPage: Codable, Identifiable, Hashable {
   var id = UUID()
   var layout: PageLayout
   var fields: [DataField]
+  /// How the fields share the page; nil is the number's usual arrangement
+  var rows: [PageRow]?
+  /// How each field is drawn, in the order of the fields; nil is as usual
+  var styles: [FieldStyle?]?
+
+  func style(_ slot: Int) -> FieldStyle? {
+    guard let styles, styles.indices.contains(slot) else { return nil }
+    return styles[slot]
+  }
+
+  /// Another field in a slot: what the old one was drawn like goes with it
+  mutating func set(_ field: DataField, at slot: Int) {
+    guard fields.indices.contains(slot) else { return }
+    if fields[slot] != field, styles?.indices.contains(slot) == true { styles?[slot] = nil }
+    fields[slot] = field
+  }
 
   init(_ fields: [DataField]) {
     let layout = PageLayout.allCases.first { $0.rawValue >= fields.count } ?? .eight
@@ -29,6 +45,10 @@ struct DataPage: Codable, Identifiable, Hashable {
     layout = try container.decode(PageLayout.self, forKey: .layout)
     fields = try container.decode([String].self, forKey: .fields)
       .map { DataField(rawValue: $0) ?? .time }
+    // Neither may cost the page: without them it has its usual look
+    rows = (try? container.decodeIfPresent([PageRow].self, forKey: .rows)) ?? nil
+    styles = (try? container.decodeIfPresent([FieldStyle?].self, forKey: .styles)) ?? nil
+    fitRows()
   }
 
   /// As many fields as the layout holds, filled with the time if short
@@ -37,6 +57,15 @@ struct DataPage: Codable, Identifiable, Hashable {
       fields = Array(fields.prefix(layout.rawValue))
     }
     while fields.count < layout.rawValue { fields.append(.time) }
+    if let styles, styles.count > fields.count { self.styles = Array(styles.prefix(fields.count)) }
+    fitRows()
+  }
+
+  /// Rows for another number of fields give way to the usual arrangement
+  mutating func fitRows() {
+    guard let rows else { return }
+    let fits = rows.allSatisfy { (1...PageRow.maxFields).contains($0.count) }
+    if !fits || rows.map(\.count).reduce(0, +) != fields.count { self.rows = nil }
   }
 
   /// Pages saved while 5 and 7 fields had their single field on top: it was
@@ -74,6 +103,33 @@ struct SportSettings: Codable, Hashable {
   var ngpWindow: Int?
 
   var ngpMinutes: Int { ngpWindow ?? 5 }
+
+  /// Steps or turns a minute to stay within, for the field with the band
+  var cadenceLow: Double?
+  var cadenceHigh: Double?
+
+  func cadenceBand(for sport: Sport) -> TargetBand {
+    let usual: (low: Double, high: Double)
+    switch sport.kind {
+    case .run: usual = (170, 180)
+    case .bike: usual = (85, 95)
+    case .ski: usual = (50, 60)
+    case .walk: usual = (105, 120)
+    }
+    let low = cadenceLow ?? usual.low
+    return TargetBand(low: low, high: max(low + 1, cadenceHigh ?? usual.high))
+  }
+
+  /// The range of the heart rate alarm, on or off
+  var heartRateBand: TargetBand {
+    TargetBand(low: alarms.heartRateLow, high: max(alarms.heartRateLow + 1, alarms.heartRateHigh))
+  }
+
+  /// The range of the pace alarm, on or off, as speeds
+  var paceBand: TargetBand? {
+    guard alarms.paceFastest > 0, alarms.paceSlowest > alarms.paceFastest else { return nil }
+    return TargetBand(low: 1000 / alarms.paceSlowest, high: 1000 / alarms.paceFastest)
+  }
 
   /// Each quantity in its own colour; optional for the same reason
   var colouredValues: Bool?

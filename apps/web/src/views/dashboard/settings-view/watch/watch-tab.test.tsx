@@ -106,6 +106,22 @@ describe('Apple Watch settings', () => {
       (item) => item.textContent === name,
     );
 
+  /** An entry of a page's menu, which opens on a key as well */
+  const menu = async (page: number, name: string) => {
+    await act(async () => {
+      element
+        .querySelector(`[aria-label="watch_page_menu ${page}"]`)!
+        .dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+        );
+    });
+    await click(
+      [...document.querySelectorAll('[role=menuitem]')].find(
+        (item) => item.textContent === name,
+      ),
+    );
+  };
+
   beforeEach(() => {
     element = document.body.appendChild(document.createElement('div'));
     root = createRoot(element);
@@ -126,8 +142,9 @@ describe('Apple Watch settings', () => {
   });
 
   it('changes one field of a page and keeps the rest', async () => {
-    await render('page=pages');
+    await render('page=pages&number=1');
     await click(element.querySelector('[data-watch-slot="1"]'));
+    await click(button('watch_field_change'));
     await click(
       [...document.querySelectorAll('[cmdk-item]')].find((item) =>
         item.textContent?.includes('watch_field_altitude_profile'),
@@ -145,8 +162,9 @@ describe('Apple Watch settings', () => {
   });
 
   it('shows a picture of every graphic field to choose from', async () => {
-    await render('page=pages');
+    await render('page=pages&number=1');
     await click(element.querySelector('[data-watch-slot="0"]'));
+    await click(button('watch_field_change'));
     const pictured = [...document.querySelectorAll('[data-watch-graphic]')].map(
       (picture) => picture.getAttribute('data-watch-graphic'),
     );
@@ -164,10 +182,10 @@ describe('Apple Watch settings', () => {
         }),
       ],
     });
-    await render('page=pages');
+    await render('page=pages&number=1');
     const ratio = () => {
       const [, , width, height] = document
-        .querySelector('[role=dialog] [data-watch-graphic=lapBars]')!
+        .querySelector('[cmdk-item] [data-watch-graphic=lapBars]')!
         .closest('svg')!
         .getAttribute('viewBox')!
         .split(' ')
@@ -176,12 +194,16 @@ describe('Apple Watch settings', () => {
     };
     // The page's last field, across it; and one of the two above
     await click(element.querySelector('[data-watch-slot="2"]'));
+    await click(button('watch_field_change'));
     const across = ratio();
-    await act(async () => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    });
-    await settled();
+    for (let closed = 0; closed < 2; closed++) {
+      await act(async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      });
+      await settled();
+    }
     await click(element.querySelector('[data-watch-slot="0"]'));
+    await click(button('watch_field_change'));
     expect(ratio()).not.toBeCloseTo(across);
   });
 
@@ -195,8 +217,7 @@ describe('Apple Watch settings', () => {
 
     it('saves the page that is edited', async () => {
       api.createPreset.mockResolvedValue(preset);
-      await render('page=pages');
-      await click(button('watch_page_number 2'));
+      await render('page=pages&number=2');
       await click(button('watch_preset_save_page'));
       await click(button('save'));
       expect(api.createPreset.mock.calls[0][0]).toEqual({
@@ -207,7 +228,7 @@ describe('Apple Watch settings', () => {
     });
 
     it('replaces the page, and takes it back', async () => {
-      await render('page=pages');
+      await render('page=pages&number=1');
       await click(element.querySelector('[data-watch-preset="3"]'));
       await click(button('watch_preset_replace_page 1'));
       expect(api.saveSettings.mock.lastCall![0].settings.pages).toEqual([
@@ -260,7 +281,7 @@ describe('Apple Watch settings', () => {
     );
     await render('page=pages');
     await click(button('watch_page_add'));
-    expect(element.querySelectorAll('[data-watch-slot]')).toHaveLength(1);
+    expect(element.querySelectorAll('[data-watch-page]')).toHaveLength(1);
   });
 
   it('lets the map turn with the athlete', async () => {
@@ -411,10 +432,91 @@ describe('Apple Watch settings', () => {
     await click(button('watch_page_add'));
     expect(api.saveSettings.mock.lastCall![0].settings.pages).toHaveLength(5);
     expect(button('watch_page_add')).toBeUndefined();
-    await click(button('watch_page_remove'));
+    await menu(5, 'watch_page_remove');
     expect(api.saveSettings.mock.lastCall![0].settings.pages).toEqual(
       running.pages,
     );
+  });
+
+  it('duplicates a page, and copies one to another sport', async () => {
+    await render('page=pages');
+    await menu(2, 'watch_page_duplicate');
+    const [first, second, ...rest] = running.pages;
+    expect(api.saveSettings.mock.lastCall![0].settings.pages).toEqual([
+      first,
+      second,
+      second,
+      ...rest,
+    ]);
+    await menu(1, 'watch_page_copy');
+    await click(
+      [...document.querySelectorAll('[role=dialog] button')].find((item) =>
+        item.textContent?.startsWith('sport_hiking'),
+      ),
+    );
+    const hiking = defaultWatchSportSettings('hiking');
+    expect(api.saveSettings.mock.lastCall![0]).toEqual({
+      sport: 'hiking',
+      settings: { ...hiking, pages: [...hiking.pages, first] },
+    });
+  });
+
+  it('builds a page of rows', async () => {
+    await render('page=pages&number=1');
+    const row = (number: number, name: string) =>
+      [...element.querySelectorAll(`[data-watch-row="${number}"] button`)].find(
+        (item) => item.textContent === name,
+      );
+    const page = () => api.saveSettings.mock.lastCall![0].settings.pages[0];
+    await click(row(1, 'watch_row_height_large'));
+    expect(page()).toEqual({
+      ...running.pages[0],
+      rows: [
+        { count: 2, height: 'L' },
+        { count: 2, height: 'S' },
+        { count: 2, height: 'S' },
+      ],
+    });
+    await click(row(2, '1'));
+    await click(button('watch_row_add'));
+    // Three are as many as a row holds, eight as many as a page does
+    await click(row(3, '3'));
+    expect(page().rows.map((it: { count: number }) => it.count)).toEqual([
+      2, 1, 3, 1,
+    ]);
+    expect((row(1, '3') as HTMLButtonElement).disabled).toBe(false);
+    await click(row(4, '2'));
+    expect((row(1, '3') as HTMLButtonElement).disabled).toBe(true);
+    expect(button('watch_row_add')).toBeUndefined();
+    await click(element.querySelector('[aria-label="watch_row_remove 1"]'));
+    expect(page().fields.slice(0, 2)).toEqual(['distance', 'lapPace']);
+  });
+
+  it('sets up how a field is drawn', async () => {
+    await render('page=pages&number=1');
+    await click(element.querySelector('[data-watch-slot="0"]'));
+    const page = () => api.saveSettings.mock.lastCall![0].settings.pages[0];
+    await click(document.querySelector('[data-watch-display="graph"]'));
+    expect(page().fields[0]).toBe('heartRateTrend');
+    await click(button('15 min'));
+    await click(button('watch_style_value_lap'));
+    await click(button('watch_style_line_target'));
+    expect(page().styles[0]).toEqual({
+      display: 'graph',
+      minutes: 15,
+      value: 'lap',
+      line: 'target',
+    });
+    expect(document.querySelector('#watch-hr-low')).toBeTruthy();
+    // Back to a figure, which has none of it: the lap's average stays
+    await click(document.querySelector('[data-watch-display="number"]'));
+    expect(page()).toEqual({
+      fields: ['lapHeartRate', ...running.pages[0].fields.slice(1)],
+    });
+    await click(button('watch_style_value_average'));
+    expect(page().fields[0]).toBe('averageHeartRate');
+    await click(button('watch_style_colour_zone'));
+    expect(page().styles[0]).toEqual({ colour: 'zone' });
   });
 
   it('opens every page of the chosen sport', async () => {
