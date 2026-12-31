@@ -18,6 +18,7 @@ export const OVERLAY_LABELS: Record<AppMapOverlay, () => string> = {
   nordic: () => m.map_layer_nordic(),
   skiTours: () => m.map_layer_ski_tours(),
   slope: () => m.map_layer_slope(),
+  avalanche: () => m.watch_map_overlay_avalanche(),
   pistes: () => m.map_layer_pistes(),
   lifts: () => m.map_layer_lifts(),
   cycleRoutes: () => m.map_layer_cycle_routes(),
@@ -30,6 +31,7 @@ export const OVERLAY_LABELS: Record<AppMapOverlay, () => string> = {
 /** What the colours of an overlay mean, or what it leaves out */
 export const OVERLAY_HINTS: Partial<Record<AppMapOverlay, () => string>> = {
   slope: () => m.map_hint_slope(),
+  avalanche: () => m.map_hint_avalanche(),
   skiTours: () => m.map_hint_ski_tours(),
   trails: () => m.map_hint_trails(),
   gradient: () => m.map_hint_gradient(),

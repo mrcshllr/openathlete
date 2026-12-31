@@ -87,17 +87,11 @@ export class AvalancheBulletinService {
 
   async list(
     user: AuthUser,
-    { lang, bbox }: AvalancheBulletinQuery,
+    { lang, bbox, areas: withAreas }: AvalancheBulletinQuery,
     now = new Date(),
   ): Promise<AvalancheBulletinListDto> {
-    const athleteId = user.athlete?.athleteId;
-    if (!athleteId) throw new ForbiddenException('Only an athlete has maps');
-    const areas = await this.prisma.mapArea.findMany({
-      where: { athleteId },
-      select: { bbox: true },
-    });
     const boxes = [
-      ...areas.map((area) => mapBoundsSchema.parse(area.bbox)),
+      ...(withAreas === 'false' ? [] : await this.areasOf(user)),
       ...(bbox ? [bbox] : []),
     ];
     if (!boxes.length) return { regions: [], bulletins: [], incomplete: false };
@@ -110,6 +104,16 @@ export class AvalancheBulletinService {
       bulletins: found.flatMap(({ bulletins }) => bulletins),
       incomplete: found.some(({ incomplete }) => incomplete),
     };
+  }
+
+  private async areasOf(user: AuthUser): Promise<MapBounds[]> {
+    const athleteId = user.athlete?.athleteId;
+    if (!athleteId) throw new ForbiddenException('Only an athlete has maps');
+    const areas = await this.prisma.mapArea.findMany({
+      where: { athleteId },
+      select: { bbox: true },
+    });
+    return areas.map((area) => mapBoundsSchema.parse(area.bbox));
   }
 
   private async of(

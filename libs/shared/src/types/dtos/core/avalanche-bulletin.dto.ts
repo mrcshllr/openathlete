@@ -14,8 +14,13 @@ export const avalancheBulletinQuerySchema = z.object({
     .transform((value) => value.split(',').map(Number))
     .pipe(mapBoundsSchema)
     .optional(),
+  /** `false`: only for the bbox, as a map in the app needs it */
+  areas: z.enum(['true', 'false']).default('true'),
 });
 export type AvalancheBulletinQuery = z.infer<
+  typeof avalancheBulletinQuerySchema
+>;
+export type AvalancheBulletinQueryInput = z.input<
   typeof avalancheBulletinQuerySchema
 >;
 
