@@ -266,6 +266,12 @@ final class Account {
         store.take(entry.settings, for: sport, sent: changedAt)
       }
     } catch {}
+    // On its own: a server older than the presets does not know the address
+    if let (data, _) = try? await send("watch/presets"),
+      let list = try? JSONDecoder().decode(PagePresetList.self, from: data)
+    {
+      store.take(list.presets)
+    }
   }
 
   // MARK: - Corrections after the import

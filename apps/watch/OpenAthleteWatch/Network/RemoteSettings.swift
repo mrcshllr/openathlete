@@ -3,7 +3,10 @@ import Foundation
 /// A sport's settings as the server keeps them (watch-settings.dto.ts): the
 /// pages by their fields' names, everything else as on the watch
 struct RemoteSportSettings: Codable, Equatable {
-  struct Page: Codable, Equatable { var fields: [String] }
+  struct Page: Codable, Equatable {
+    var fields: [String]
+    var dataPage: DataPage { DataPage(fields.map { DataField(rawValue: $0) ?? .time }) }
+  }
 
   var pages: [Page]
   var autoLapMeters: Double?
@@ -84,7 +87,7 @@ struct RemoteSportSettings: Codable, Equatable {
   func applied(to current: SportSettings) -> SportSettings {
     var value = current
     let received = pages.prefix(SportSettings.maxPages).enumerated().map { index, page -> DataPage in
-      var new = DataPage(page.fields.map { DataField(rawValue: $0) ?? .time })
+      var new = page.dataPage
       if index < current.pages.count { new.id = current.pages[index].id }
       return new
     }
@@ -130,3 +133,18 @@ struct RemoteSettingsUpload: Encodable {
     self.changedAt = format.string(from: changedAt)
   }
 }
+
+/// Data pages saved under a name in the OpenAthlete app, for any sport
+struct PagePreset: Codable, Equatable, Identifiable {
+  var watchPresetId: Int
+  var name: String
+  var pages: [RemoteSportSettings.Page]
+  var id: Int { watchPresetId }
+
+  /// New pages at each use: a preset put in twice must not share their ids.
+  /// A field only a newer watch app knows shows the time.
+  var dataPages: [DataPage] { pages.prefix(SportSettings.maxPages).map(\.dataPage) }
+}
+
+/// GET /watch/presets
+struct PagePresetList: Decodable { var presets: [PagePreset] }

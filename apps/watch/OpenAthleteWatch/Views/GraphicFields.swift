@@ -61,7 +61,7 @@ struct GraphicCell: View {
     let figure = CGSize(width: size.width, height: size.height - strip - 6)
     return VStack(spacing: 2) {
       FieldCell(
-        field: field, label: name, value: FieldValue(text: value.text, unit: hasZoneName ? "" : value.unit),
+        field: field, label: name, value: FieldValue(text: value.text, unit: nameSaysUnit ? "" : value.unit),
         size: figure, tint: tint,
         // As high as the cell allows, for level labels beside a shorter figure
         rowFigure: FieldCell.valueSize("0", in: figure))
@@ -111,6 +111,12 @@ struct GraphicCell: View {
 
   /// "PULS Z3" says enough: the unit would not fit beside it
   private var hasZoneName: Bool { field == .heartRateZoneArc || field == .powerZoneArc }
+
+  /// The same for "KM/H", which on a bike stands in place of "PACE"
+  private var nameSaysUnit: Bool {
+    let isPace = field == .paceTrend || field == .paceAgainstAverage
+    return hasZoneName || (isPace && !snapshot.showsPace)
+  }
 
   private var name: String {
     switch field {

@@ -143,6 +143,12 @@ struct LapMetrics: Codable {
 
 extension MetricsSnapshot {
   /// Plausible figures for the preview of the options menu
+  static func preview(for sport: Sport) -> MetricsSnapshot {
+    var m = preview
+    m.showsPace = sport.showsPace
+    return m
+  }
+
   static var preview: MetricsSnapshot {
     var m = MetricsSnapshot()
     m.activeTime = 2735

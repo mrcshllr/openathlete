@@ -233,6 +233,15 @@ extension EnvironmentValues {
 
 /// One data page of the recording
 struct DataPageView: View {
+  /// Room for the display's round corners
+  static let cornerInset: CGFloat = 14
+  /// What the page has on this display, under the clock: for the editor,
+  /// which must show the fields in the form they will have
+  static var size: CGSize {
+    let screen = WKInterfaceDevice.current().screenBounds.size
+    return CGSize(width: screen.width - 4, height: screen.height - 61.5)
+  }
+
   let page: DataPage
   @Environment(WorkoutManager.self) private var workout
   @Environment(\.isPageShown) private var isShown
@@ -243,7 +252,7 @@ struct DataPageView: View {
       DataPageGrid(
         page: page, snapshot: values.snapshot, interval: values.interval,
         ngpMinutes: workout.settings.ngpMinutes,
-        coloured: workout.settings.colouredValues ?? false, cornerInset: 14
+        coloured: workout.settings.colouredValues ?? false, cornerInset: Self.cornerInset
       )
       // Beside the clock, where the system leaves the room free: all of the
       // page's height goes to the figures
@@ -291,10 +300,9 @@ struct DataPageGrid: View {
       VStack(spacing: 0) {
         ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, columns in
           let isLast = rowIndex == rows.count - 1
-          let isGraphic = columns.contains { $0 < fields.count && fields[$0].isGraphic }
-          let inset = isLast && (columns.count > 1 || isGraphic) ? cornerInset : 0
-          let bottom = isGraphic && columns.count == 1 ? inset : inset / 3
           let height = unit * weights[rowIndex]
+          let (inset, bottom) = Self.margins(
+            columns, fields: fields, isLast: isLast, cornerInset: cornerInset)
           let cellSize = CGSize(
             width: (geometry.size.width - 2 * inset) / CGFloat(columns.count),
             height: height - bottom)
@@ -346,6 +354,30 @@ struct DataPageGrid: View {
     } else {
       content
     }
+  }
+
+  /// What a row keeps free at its sides and below it
+  private static func margins(
+    _ columns: [Int], fields: [DataField], isLast: Bool, cornerInset: CGFloat
+  ) -> (side: CGFloat, bottom: CGFloat) {
+    let isGraphic = columns.contains { $0 < fields.count && fields[$0].isGraphic }
+    let side: CGFloat = isLast && (columns.count > 1 || isGraphic) ? cornerInset : 0
+    return (side, isGraphic && columns.count == 1 ? side : side / 3)
+  }
+
+  /// How large a slot's cell is on a page of that size
+  static func cellSize(
+    slot: Int, page: DataPage, in size: CGSize, cornerInset: CGFloat
+  ) -> CGSize {
+    let rows = rows(page)
+    let weights = weights(rows, fields: page.fields)
+    guard let index = rows.firstIndex(where: { $0.contains(slot) }) else { return size }
+    let columns = rows[index]
+    let (side, bottom) = margins(
+      columns, fields: page.fields, isLast: index == rows.count - 1, cornerInset: cornerInset)
+    let height: CGFloat = size.height * weights[index] / weights.reduce(0, +)
+    let width: CGFloat = (size.width - 2 * side) / CGFloat(columns.count)
+    return CGSize(width: width, height: height - bottom)
   }
 
   /// The font size of a row's largest figure: the labels of the row then

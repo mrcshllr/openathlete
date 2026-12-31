@@ -52,6 +52,26 @@ struct SportSettingsView: View {
         }
       }
 
+      if !store.presets.isEmpty {
+        Section {
+          ForEach(store.presets) { preset in
+            NavigationLink {
+              PagePresetView(sport: sport, preset: preset)
+            } label: {
+              VStack(alignment: .leading, spacing: 2) {
+                Text(preset.name)
+                Text(preset.pages.count == 1 ? "1 Seite" : "\(preset.pages.count) Seiten")
+                  .font(.caption2).foregroundStyle(.secondary)
+              }
+            }
+          }
+        } header: {
+          Text("Presets")
+        } footer: {
+          Text("Gespeichert werden sie in der OpenAthlete-App.")
+        }
+      }
+
       Section {
         Picker(
           "Fenster",
@@ -229,14 +249,9 @@ struct PageEditorView: View {
       let page = pages[index]
       ScrollView {
         VStack(spacing: 8) {
-          DataPageGrid(
-            page: page, snapshot: .preview, interval: nil, ngpMinutes: settings.ngpMinutes,
-            coloured: settings.colouredValues ?? false,
-            onLongPress: { slot in editingSlot = slot }
-          )
-          .frame(height: 170)
-          .background(.black)
-          .clipShape(RoundedRectangle(cornerRadius: 8))
+          PagePicture(page: page, sport: sport, settings: settings, scale: 0.9) { slot in
+            editingSlot = slot
+          }
 
           Text("Feld lange drücken zum Ändern").font(.caption2).foregroundStyle(.secondary)
 
@@ -258,7 +273,10 @@ struct PageEditorView: View {
       ) {
         if let slot = editingSlot, slot < page.fields.count {
           NavigationStack {
-            FieldPickerView(selected: page.fields[slot], ngpMinutes: settings.ngpMinutes) { chosen in
+            FieldPickerView(
+              selected: page.fields[slot], ngpMinutes: settings.ngpMinutes,
+              picture: { FieldPicture(field: $0, slot: slot, page: page, sport: sport, settings: settings) }
+            ) { chosen in
               store.update(sport) { $0.pages[index].fields[slot] = chosen }
               editingSlot = nil
             }
@@ -268,6 +286,56 @@ struct PageEditorView: View {
     } else {
       Text("Seite gelöscht").onAppear { dismiss() }
     }
+  }
+}
+
+/// The pages of a preset, and where to put them
+struct PagePresetView: View {
+  let sport: Sport
+  let preset: PagePreset
+  @Environment(SettingsStore.self) private var store
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    let settings = store.settings(for: sport)
+    let pages = preset.dataPages
+    List {
+      Section {
+        ForEach(pages) { page in
+          PagePicture(page: page, sport: sport, settings: settings, scale: 0.7)
+            .frame(maxWidth: .infinity)
+        }
+      }
+      .listRowBackground(Color.clear)
+
+      if settings.pages.count + pages.count <= SportSettings.maxPages {
+        Button(pages.count == 1 ? "Als neue Seite anfügen" : "Als neue Seiten anfügen") {
+          put { $0 + pages }
+        }
+      }
+      if pages.count == 1 {
+        Section("Seite ersetzen") {
+          ForEach(settings.pages.indices, id: \.self) { index in
+            Button("Seite \(index + 1)") {
+              put { current in
+                var changed = current
+                if index < changed.count { changed[index] = pages[0] }
+                return changed
+              }
+            }
+          }
+        }
+      }
+      Section {
+        Button("Alle Seiten ersetzen", role: .destructive) { put { _ in pages } }
+      }
+    }
+    .navigationTitle(preset.name)
+  }
+
+  private func put(_ change: ([DataPage]) -> [DataPage]) {
+    store.update(sport) { $0.pages = change($0.pages) }
+    dismiss()
   }
 }
 
@@ -312,7 +380,7 @@ private struct ValuesEditorView: View {
     ScrollView {
       VStack(spacing: 8) {
         MapValuesGrid(
-          fields: fields, snapshot: .preview, interval: interval, ngpMinutes: settings.ngpMinutes,
+          fields: fields, snapshot: .preview(for: sport), interval: interval, ngpMinutes: settings.ngpMinutes,
           coloured: settings.colouredValues ?? false,
           onLongPress: { slot in editingSlot = slot }
         )
@@ -343,7 +411,7 @@ private struct ValuesEditorView: View {
       if let slot = editingSlot, slot < fields.count {
         NavigationStack {
           FieldPickerView(
-            selected: fields[slot], ngpMinutes: settings.ngpMinutes, withGraphics: false
+            selected: fields[slot], ngpMinutes: settings.ngpMinutes
           ) { chosen in
             store.update(sport) { $0[keyPath: values][slot] = chosen }
             editingSlot = nil
@@ -354,23 +422,61 @@ private struct ValuesEditorView: View {
   }
 }
 
-/// A graphic field in small, with the editor's sample values
-private struct FieldPicture: View {
-  let field: DataField
-  // Drawn at the size of a whole row, where the picture leads, then shrunk
-  private static let size = CGSize(width: 150, height: 100)
-  private static let scale: CGFloat = 0.44
+/// A page as the recording draws it, with sample values, then shrunk: drawn
+/// smaller, a graphic could take its small form where the recording has room
+struct PagePicture: View {
+  let page: DataPage
+  let sport: Sport
+  let settings: SportSettings
+  let scale: CGFloat
+  var onLongPress: ((Int) -> Void)? = nil
 
   var body: some View {
-    GraphicCell(
-      field: field, label: field.label, value: field.value(.preview, interval: nil),
-      snapshot: .preview, interval: nil, size: Self.size
+    let size = DataPageView.size
+    DataPageGrid(
+      page: page, snapshot: .preview(for: sport), interval: nil, ngpMinutes: settings.ngpMinutes,
+      coloured: settings.colouredValues ?? false, cornerInset: DataPageView.cornerInset,
+      onLongPress: onLongPress
     )
-    .frame(width: Self.size.width, height: Self.size.height)
-    .scaleEffect(Self.scale)
-    .frame(width: Self.size.width * Self.scale, height: Self.size.height * Self.scale)
+    .frame(width: size.width, height: size.height)
+    .scaleEffect(scale)
+    .frame(width: size.width * scale, height: size.height * scale)
+    .background(.black)
+    .clipShape(RoundedRectangle(cornerRadius: 40 * scale))
+  }
+}
+
+/// A graphic field in small, in the form it gets in that slot of the page
+struct FieldPicture: View {
+  let field: DataField
+  let slot: Int
+  let page: DataPage
+  let sport: Sport
+  let settings: SportSettings
+  private static let room = CGSize(width: 68, height: 48)
+
+  var body: some View {
+    let snapshot = MetricsSnapshot.preview(for: sport)
+    let size = cellSize
+    let scale: CGFloat = min(Self.room.width / size.width, Self.room.height / size.height)
+    GraphicCell(
+      field: field, label: field.label(ngpMinutes: settings.ngpMinutes),
+      value: field.value(snapshot, interval: nil), snapshot: snapshot, interval: nil, size: size,
+      tint: settings.colouredValues == true ? field.tint : .primary
+    )
+    .frame(width: size.width, height: size.height)
+    .scaleEffect(scale)
+    .frame(width: Self.room.width, height: Self.room.height)
     .background(.black, in: RoundedRectangle(cornerRadius: 6))
     .accessibilityHidden(true)
+  }
+
+  /// With the field in its slot: a graphic gives its row more height
+  private var cellSize: CGSize {
+    var changed = page
+    if changed.fields.indices.contains(slot) { changed.fields[slot] = field }
+    return DataPageGrid.cellSize(
+      slot: slot, page: changed, in: DataPageView.size, cornerInset: DataPageView.cornerInset)
   }
 }
 
@@ -378,10 +484,13 @@ private struct FieldPicture: View {
 struct FieldPickerView: View {
   let selected: DataField
   var ngpMinutes: Int = 5
-  /// Off for the map, which has no room for them
-  var withGraphics = true
+  /// Draws a graphic field; without it there are none to choose, as on the
+  /// map, which has no room for them
+  var picture: ((DataField) -> FieldPicture)? = nil
   let onPick: (DataField) -> Void
   @Environment(\.dismiss) private var dismiss
+
+  private var withGraphics: Bool { picture != nil }
 
   var body: some View {
     List {
@@ -393,7 +502,7 @@ struct FieldPickerView: View {
               dismiss()
             } label: {
               HStack {
-                if field.isGraphic { FieldPicture(field: field) }
+                if field.isGraphic, let picture { picture(field) }
                 VStack(alignment: .leading, spacing: 2) {
                   Text(field.title(ngpMinutes: ngpMinutes))
                   if let explanation = field.explanation(ngpMinutes: ngpMinutes) {

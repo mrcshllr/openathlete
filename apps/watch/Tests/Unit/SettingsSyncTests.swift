@@ -248,4 +248,19 @@ final class SettingsSyncTests: XCTestCase {
     XCTAssertEqual((settings["pages"] as? [[String: Any]])?.first?.keys.sorted(), ["fields"])
     XCTAssertEqual((settings["alarms"] as? [String: Any])?.count, 6)
   }
+
+  func testKeepsThePresetsOfTheApp() throws {
+    let json = """
+      {"presets":[{"watchPresetId":4,"name":"Wettkampf",
+        "pages":[{"fields":["pace","fromTheFuture","lapBars"]}]}]}
+      """
+    let list = try JSONDecoder().decode(PagePresetList.self, from: Data(json.utf8))
+    SettingsStore(defaults: defaults).take(list.presets)
+
+    let preset = try XCTUnwrap(SettingsStore(defaults: defaults).presets.first)
+    XCTAssertEqual(preset.name, "Wettkampf")
+    XCTAssertEqual(preset.dataPages.map(\.fields), [[.pace, .time, .lapBars]])
+    // Put in twice, they are two pages
+    XCTAssertNotEqual(preset.dataPages[0].id, preset.dataPages[0].id)
+  }
 }

@@ -254,8 +254,21 @@ final class SettingsStore {
   /// Counts the changes made on the watch, to send them once they settle
   private(set) var revision = 0
 
+  /// Saved in the app; kept for when the watch has no network
+  private(set) var presets: [PagePreset] = []
+  private let presetsKey = "pagePresets"
+
+  func take(_ presets: [PagePreset]) {
+    guard presets != self.presets else { return }
+    self.presets = presets
+    defaults.set(try? JSONEncoder().encode(presets), forKey: presetsKey)
+  }
+
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
+    if let data = defaults.data(forKey: presetsKey) {
+      presets = (try? JSONDecoder().decode([PagePreset].self, from: data)) ?? []
+    }
     if let stored = read(key) {
       settings = stored
     } else if var stored = read(singleFirstKey) {

@@ -37,6 +37,11 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
   kurz nach jeder Änderung; je Sportart gilt die letzte Änderung. Eine laufende Aufzeichnung
   behält ihre Einstellungen. Neue Felder gehören auch in `watch-settings.dto.ts`, ein Test
   vergleicht beide Listen.
+- **Presets:** Seiten lassen sich in der App unter einem Namen speichern und bei jeder Sportart
+  einsetzen. Auf der Uhr stehen sie unter „Datenseiten“ bei der Sportart, auch ohne Netz.
+- **Vorschaubilder:** Editor und Auswahl zeichnen mit denselben Zellen und Maßen wie die
+  Aufzeichnung. Die App zeichnet sie in `watch-face-cell.tsx` nach: Ändert sich `FieldCell`
+  oder `GraphicCell`, gehört die Änderung auch dorthin.
 - **NGP:** die Pace, die in der Ebene genauso anstrengend wäre. Es gibt sie mit verschiedenen
   Zeitfenstern: „NGP aktuell“ ist der Wert von jetzt, „NGP Ø 5 min“ der Schnitt der letzten
   3, 5 oder 10 Minuten (je Sportart wählbar), „NGP Ø gesamt“ der Schnitt seit dem Start, dazu
