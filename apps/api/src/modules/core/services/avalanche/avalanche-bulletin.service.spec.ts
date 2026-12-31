@@ -76,7 +76,7 @@ describe('avalanche bulletins', () => {
 
   beforeEach(() => {
     asked = [];
-    areas.mockResolvedValue([{ bbox: HERE }]);
+    areas.mockReset().mockResolvedValue([{ bbox: HERE }]);
     files = {
       'DE-BY_micro-regions.geojson.json': {
         features: [
@@ -110,7 +110,7 @@ describe('avalanche bulletins', () => {
           caaml(`2026-12-${day}`, 'DE-BY-41'),
         ],
       };
-    const list = await service().list(user, { lang: 'de' }, NOW);
+    const list = await service().list(user, { lang: 'de', areas: 'true' }, NOW);
 
     expect(list.incomplete).toBe(false);
     expect(list.regions).toMatchObject([
@@ -161,7 +161,11 @@ describe('avalanche bulletins', () => {
         { ...caaml('2026-12-30', 'DE-BY-30', '18:30'), bulletinID: 'newer' },
       ],
     };
-    const { bulletins } = await service().list(user, { lang: 'de' }, NOW);
+    const { bulletins } = await service().list(
+      user,
+      { lang: 'de', areas: 'true' },
+      NOW,
+    );
     expect(bulletins.map(({ id }) => id)).toEqual(['newer']);
   });
 
@@ -171,21 +175,29 @@ describe('avalanche bulletins', () => {
     files[bavaria('2026-12-29')] = {
       bulletins: [{ ...caaml('2026-12-29'), dangerRatings: [] }],
     };
-    const list = await service().list(user, { lang: 'de' }, NOW);
+    const list = await service().list(user, { lang: 'de', areas: 'true' }, NOW);
     expect(list).toMatchObject({ bulletins: [], incomplete: true });
   });
 
   it('keeps what it has while a service does not answer', async () => {
     files[bavaria('2026-12-30')] = { bulletins: [caaml('2026-12-30')] };
     const bulletins = service();
-    await bulletins.list(user, { lang: 'de' }, NOW);
+    await bulletins.list(user, { lang: 'de', areas: 'true' }, NOW);
     asked = [];
-    await bulletins.list(user, { lang: 'de' }, new Date(+NOW + 60_000));
+    await bulletins.list(
+      user,
+      { lang: 'de', areas: 'true' },
+      new Date(+NOW + 60_000),
+    );
     expect(asked).toEqual([]);
 
     files[bavaria('2026-12-30')] = new Error('offline');
     const later = new Date(+NOW + 6 * 60_000);
-    const list = await bulletins.list(user, { lang: 'de' }, later);
+    const list = await bulletins.list(
+      user,
+      { lang: 'de', areas: 'true' },
+      later,
+    );
     expect(asked).toContain(bavaria('2026-12-30'));
     expect(list.incomplete).toBe(true);
     expect(list.bulletins).toHaveLength(1);
@@ -194,7 +206,7 @@ describe('avalanche bulletins', () => {
   it('takes the collection of lawinen.report when a service is down', async () => {
     files[bavaria('2026-12-30')] = new Error('offline');
     files['2026-12-30-DE-BY.json'] = { bulletins: [caaml('2026-12-30')] };
-    const list = await service().list(user, { lang: 'de' }, NOW);
+    const list = await service().list(user, { lang: 'de', areas: 'true' }, NOW);
     expect(list.incomplete).toBe(false);
     expect(list.bulletins.map(({ id }) => id)).toEqual(['DE-BY-30 2026-12-30']);
     // Without need it is not asked
@@ -218,7 +230,11 @@ describe('avalanche bulletins', () => {
         },
       ],
     };
-    const { bulletins } = await service().list(user, { lang: 'de' }, NOW);
+    const { bulletins } = await service().list(
+      user,
+      { lang: 'de', areas: 'true' },
+      NOW,
+    );
     expect(bulletins).toMatchObject([
       { regionIds: ['CH-7121'], activity: 'Wind slabs.\nCaution' },
     ]);
@@ -237,7 +253,11 @@ describe('avalanche bulletins', () => {
         },
       ],
     };
-    const { bulletins } = await service().list(user, { lang: 'de' }, NOW);
+    const { bulletins } = await service().list(
+      user,
+      { lang: 'de', areas: 'true' },
+      NOW,
+    );
     expect(bulletins[0]).toMatchObject({
       validFrom: '2026-12-29T23:00:00.000Z',
       validTo: '2026-12-30T22:59:59.000Z',
@@ -247,14 +267,34 @@ describe('avalanche bulletins', () => {
   it('asks nobody without a map, and for the one the watch names', async () => {
     areas.mockResolvedValue([]);
     const bulletins = service();
-    expect(await bulletins.list(user, { lang: 'de' }, NOW)).toEqual({
+    expect(
+      await bulletins.list(user, { lang: 'de', areas: 'true' }, NOW),
+    ).toEqual({
       regions: [],
       bulletins: [],
       incomplete: false,
     });
     expect(asked).toEqual([]);
-    const list = await bulletins.list(user, { lang: 'de', bbox: HERE }, NOW);
+    const list = await bulletins.list(
+      user,
+      { lang: 'de', areas: 'true', bbox: HERE },
+      NOW,
+    );
     expect(list.regions).toHaveLength(1);
+  });
+
+  it('leaves the maps out for a map in the app, for a coach too', async () => {
+    areas.mockResolvedValue([{ bbox: [11.6, 47.4, 11.7, 47.5] }]);
+    const list = await service().list(
+      {} as AuthUser,
+      { lang: 'de', areas: 'false', bbox: HERE },
+      NOW,
+    );
+    expect(list.regions.map(({ id }) => id)).toEqual(['DE-BY-30']);
+    expect(areas).not.toHaveBeenCalled();
+    await expect(
+      service().list({} as AuthUser, { lang: 'de', areas: 'true' }, NOW),
+    ).rejects.toThrow('Only an athlete');
   });
 
   it('finds the regions a rectangle shares ground with', () => {

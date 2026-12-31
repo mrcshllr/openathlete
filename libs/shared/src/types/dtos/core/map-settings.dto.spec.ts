@@ -11,6 +11,7 @@ import {
   readMapSettings,
   suggestedMapChoice,
   suggestedOverlays,
+  toggleOverlay,
 } from './map-settings.dto';
 
 describe('map settings', () => {
@@ -48,5 +49,15 @@ describe('map settings', () => {
     expect(mapSettingsSchema.safeParse(unknown).success).toBe(false);
     expect(readMapSettings(unknown)).toEqual({});
     expect(readMapSettings(null)).toEqual({});
+  });
+
+  it('shows only one of the two that colour the slopes', () => {
+    expect(toggleOverlay(['slope', 'huts'], 'avalanche')).toEqual([
+      'huts',
+      'avalanche',
+    ]);
+    expect(toggleOverlay(['avalanche'], 'slope')).toEqual(['slope']);
+    expect(toggleOverlay(['avalanche', 'huts'], 'avalanche')).toEqual(['huts']);
+    expect(toggleOverlay(['slope'], 'huts')).toEqual(['slope', 'huts']);
   });
 });

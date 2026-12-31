@@ -141,6 +141,7 @@ function Planner({
   const save = useSavePlannedRouteMutation(routeId);
   const [base, setBase] = useState<PlannerBase>('topo');
   const sport = mapSportOfPlan(plan.profile);
+  const [noteSlot, setNoteSlot] = useState<HTMLElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [straight, setStraight] = useState(false);
   const [here, setHere] = useState<[number, number] | null>(null);
@@ -271,6 +272,7 @@ function Planner({
             legs={drawn}
             selected={selected}
             here={here}
+            noteSlot={noteSlot}
             onAdd={add}
             onSplit={(leg, at) => {
               if (full) return;
@@ -336,6 +338,8 @@ function Planner({
             />
           </div>
           <div className="pointer-events-none absolute inset-x-3 bottom-8 z-10 flex flex-col items-center gap-2 *:pointer-events-auto">
+            {/* Above what is said about the points: it is never covered */}
+            <div ref={setNoteSlot} className="max-w-full empty:hidden" />
             {failed !== -1 && (
               <p
                 role="alert"

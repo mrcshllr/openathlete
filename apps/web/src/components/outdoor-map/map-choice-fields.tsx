@@ -7,6 +7,7 @@ import {
   type MapSport,
   OVERLAYS_OF_MAP,
   suggestedOverlays,
+  toggleOverlay,
 } from '@openathlete/shared';
 
 import { ChoiceChip } from '../ui/choice-chip';
@@ -67,9 +68,7 @@ export function MapChoiceFields({
               onToggle={() =>
                 onChange({
                   map: choice.map,
-                  overlays: choice.overlays.includes(overlay)
-                    ? choice.overlays.filter((other) => other !== overlay)
-                    : [...choice.overlays, overlay],
+                  overlays: toggleOverlay(choice.overlays, overlay),
                 })
               }
             />

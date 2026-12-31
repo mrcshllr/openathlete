@@ -26,6 +26,7 @@ export const APP_MAP_OVERLAYS = [
   'nordic',
   'skiTours',
   'slope',
+  'avalanche',
   'pistes',
   'lifts',
   'cycleRoutes',
@@ -41,9 +42,10 @@ export const OVERLAYS_OF_MAP: Record<AppMap, readonly AppMapOverlay[]> = {
   streets: ['cycleRoutes', 'mtbRoutes', 'gradient'],
   topo: ['cycleRoutes', 'mtbRoutes', 'gradient'],
   official: ['cycleRoutes', 'mtbRoutes', 'gradient'],
-  summer: ['trails', 'contours', 'huts', 'gradient'],
+  summer: ['trails', 'contours', 'huts', 'gradient', 'slope', 'avalanche'],
   winter: [
     'slope',
+    'avalanche',
     'skiTours',
     'pistes',
     'lifts',
@@ -58,8 +60,29 @@ export const OVERLAYS_OF_MAP: Record<AppMap, readonly AppMapOverlay[]> = {
     'unpaved',
     'cafes',
     'contours',
+    'slope',
+    'avalanche',
   ],
 };
+
+/**
+ * The overlays after another one was switched on or off. Of the two that
+ * colour the slopes only one is shown: together neither can be read.
+ */
+export function toggleOverlay(
+  overlays: readonly AppMapOverlay[],
+  overlay: AppMapOverlay,
+): AppMapOverlay[] {
+  if (overlays.includes(overlay))
+    return overlays.filter((other) => other !== overlay);
+  const other =
+    overlay === 'slope'
+      ? 'avalanche'
+      : overlay === 'avalanche'
+        ? 'slope'
+        : null;
+  return [...overlays.filter((shown) => shown !== other), overlay];
+}
 
 /** The sports a map is chosen for; the others share `other` */
 export const MAP_SPORTS = [

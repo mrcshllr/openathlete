@@ -58,13 +58,11 @@ export function slopePixels(
   return output;
 }
 
-/** `slope://host/z/x/y.webp`: the tile of heights at https, coloured */
-export async function loadSlopeTile(
-  { url }: { url: string },
-  { signal }: AbortController,
-): Promise<{ data: ArrayBuffer }> {
-  const source = url.replace('slope://', 'https://');
-  const [zoom, , y] = source.split('/').slice(-3).map(parseFloat);
+/** The bytes of a tile of heights, as slopePixels reads them */
+export async function readHeightTile(
+  source: string,
+  signal?: AbortSignal,
+): Promise<{ input: Uint8ClampedArray; size: number }> {
   const response = await fetch(source, { signal });
   if (!response.ok) throw new Error(`Heights: ${response.status}`);
   const image = await createImageBitmap(await response.blob(), {
@@ -77,13 +75,31 @@ export async function loadSlopeTile(
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('No canvas');
   context.drawImage(image, 0, 0);
-  const input = context.getImageData(0, 0, size, size).data;
-  context.putImageData(
-    new ImageData(slopePixels(input, size, zoom, y), size),
-    0,
-    0,
-  );
+  return { input: context.getImageData(0, 0, size, size).data, size };
+}
+
+/** Pixels as a file, which is what MapLibre takes a tile as */
+export async function encodeTile(
+  pixels: Uint8ClampedArray<ArrayBuffer>,
+  size: number,
+): Promise<ArrayBuffer> {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('No canvas');
+  context.putImageData(new ImageData(pixels, size), 0, 0);
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done));
-  if (!blob) throw new Error('No slope tile');
-  return { data: await blob.arrayBuffer() };
+  if (!blob) throw new Error('No tile');
+  return blob.arrayBuffer();
+}
+
+/** `slope://host/z/x/y.webp`: the tile of heights at https, coloured */
+export async function loadSlopeTile(
+  { url }: { url: string },
+  { signal }: AbortController,
+): Promise<{ data: ArrayBuffer }> {
+  const source = url.replace('slope://', 'https://');
+  const [zoom, , y] = source.split('/').slice(-3).map(parseFloat);
+  const { input, size } = await readHeightTile(source, signal);
+  return { data: await encodeTile(slopePixels(input, size, zoom, y), size) };
 }
