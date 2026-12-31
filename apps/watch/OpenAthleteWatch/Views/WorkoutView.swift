@@ -625,7 +625,7 @@ struct ControlsView: View {
       }
       HStack(spacing: 8) {
         control("Beenden", symbol: "stop.fill", tint: .red) { confirmEnd = true }
-        control("Wassersperre", symbol: "drop.fill", tint: .cyan) {
+        control("Wassersperre", short: "Sperre", symbol: "drop.fill", tint: .cyan) {
           WKInterfaceDevice.current().enableWaterLock()
         }
         if let onReadBulletin {
@@ -646,7 +646,7 @@ struct ControlsView: View {
   }
 
   private func control(
-    _ title: String, symbol: String, tint: Color, action: @escaping () -> Void
+    _ title: String, short: String? = nil, symbol: String, tint: Color, action: @escaping () -> Void
   ) -> some View {
     VStack(spacing: 4) {
       Button(action: action) {
@@ -654,7 +654,9 @@ struct ControlsView: View {
       }
       .tint(tint)
       .accessibilityLabel(title)
-      Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7).accessibilityHidden(true)
+      // Three in a row leave no room for a long word
+      Text(short ?? title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+        .accessibilityHidden(true)
     }
   }
 }

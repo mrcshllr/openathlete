@@ -197,7 +197,7 @@ final class MapPageTests: XCTestCase {
     sleep(3)
     keep("Hangneigung 2 Große Karte")
     layers.tap()
-    XCTAssertTrue(app.buttons["Winter"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Vektorkarte"].waitForExistence(timeout: 5))
     keep("Hangneigung 3 Einstellungen")
     scroll(to: app.buttons["Keine"])
     app.buttons["Keine"].tap()
@@ -214,7 +214,8 @@ final class MapPageTests: XCTestCase {
     let map = try XCTUnwrap(bundle.path(forResource: "zugspitze-map", ofType: "pmtiles"))
     let bulletins = try XCTUnwrap(bundle.path(forResource: "avalanche-demo", ofType: "json"))
     for (age, words) in [
-      (0, "Stufe 3"), (3, "vorgestern, abgelaufen"), (4, "Kein aktueller Lagebericht"),
+      // Which of the days' levels depends on the hour
+      (0, "Stufe "), (3, "vorgestern, abgelaufen"), (4, "Kein aktueller Lagebericht"),
     ] {
       app.terminate()
       app.launchArguments = [
@@ -284,8 +285,14 @@ final class MapPageTests: XCTestCase {
     turn("the large map after its settings", by: -0.3) { zoom.label != before }
   }
 
+  /// In steps shorter than a row: a list holds only the rows in sight, and a
+  /// swipe goes past them
   private func scroll(to element: XCUIElement) {
-    for _ in 0..<12 where !element.isHittable { app.swipeUp(velocity: .slow) }
+    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+    for _ in 0..<30 where !(element.exists && element.isHittable) {
+      start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -70)))
+    }
+    if !element.exists { keep("Nicht gefunden: \(element)") }
   }
 
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }
