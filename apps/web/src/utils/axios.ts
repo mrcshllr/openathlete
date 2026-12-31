@@ -168,6 +168,7 @@ export const routes = {
     places: '/map-area/places',
     settings: '/map-area/settings',
   },
+  avalanche: { list: '/avalanche-bulletin' },
   watch: {
     getSettings: '/watch/settings',
     saveSettings: (sport: string) => `/watch/settings/${sport}`,

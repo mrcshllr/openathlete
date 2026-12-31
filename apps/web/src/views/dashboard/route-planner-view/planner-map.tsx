@@ -81,6 +81,7 @@ export function PlannerMap({
   legs,
   selected,
   here,
+  noteSlot,
   onAdd,
   onSplit,
   onMove,
@@ -95,6 +96,8 @@ export function PlannerMap({
   selected: string | null;
   /** Where the athlete is, once asked for */
   here: [number, number] | null;
+  /** For what the map has to say about its layers */
+  noteSlot: HTMLElement | null;
   onAdd: (at: [number, number]) => void;
   onSplit: (leg: number, at: [number, number]) => void;
   onMove: (id: string, to: [number, number]) => void;
@@ -127,7 +130,7 @@ export function PlannerMap({
       zoomAnimation={false}
     >
       {outdoorMapsEnabled() ? (
-        <SportLayers sport={sport} />
+        <SportLayers sport={sport} noteSlot={noteSlot} />
       ) : (
         <TileLayer
           key={base}
@@ -182,8 +185,16 @@ export function PlannerMap({
   );
 }
 
-function SportLayers({ sport }: { sport: MapSport }) {
-  return <OutdoorLayers choice={useMapChoice(sport).choice} />;
+function SportLayers({
+  sport,
+  noteSlot,
+}: {
+  sport: MapSport;
+  noteSlot: HTMLElement | null;
+}) {
+  return (
+    <OutdoorLayers choice={useMapChoice(sport).choice} noteSlot={noteSlot} />
+  );
 }
 
 const HERE = new DivIcon({

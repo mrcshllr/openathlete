@@ -2,7 +2,7 @@ export type LatLngPair = readonly [number, number];
 
 /**
  * A country or state. Its outline is a list of rings, each with
- * `longitude,latitude` pairs; outer lines and holes share the list, as only
+ * `longitude,latitude` pairs, as text or numbers; outer lines and holes share the list, as only
  * crossings count.
  */
 export class RegionShape {
@@ -12,11 +12,13 @@ export class RegionShape {
   private readonly south: number;
   private readonly north: number;
 
-  constructor(outline: string[]) {
+  constructor(outline: (string | [number, number][])[]) {
     this.rings = outline.map((ring) =>
-      ring
-        .split(' ')
-        .map((pair) => pair.split(',').map(Number) as [number, number]),
+      typeof ring === 'string'
+        ? ring
+            .split(' ')
+            .map((pair) => pair.split(',').map(Number) as [number, number])
+        : ring,
     );
     const points = this.rings.flat();
     this.west = Math.min(...points.map(([lng]) => lng));

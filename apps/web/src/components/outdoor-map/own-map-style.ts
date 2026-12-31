@@ -10,6 +10,12 @@ import type {
 
 import type { AppMap, AppMapOverlay } from '@openathlete/shared';
 
+import {
+  AVALANCHE_MAX_ZOOM,
+  AVALANCHE_ZOOM,
+  avalancheTiles,
+} from './avalanche-tile-url';
+
 export const OWN_MAPS = ['summer', 'winter', 'bike'] as const;
 export type OwnMap = (typeof OWN_MAPS)[number];
 
@@ -98,6 +104,7 @@ export const OVERLAY_LAYERS: Partial<Record<AppMapOverlay, string[]>> = {
   nordic: ['nordic'],
   skiTours: ['ski-tour'],
   slope: ['slope'],
+  avalanche: ['avalanche'],
   pistes: ['piste'],
   lifts: ['lift', 'lift-mark'],
   unpaved: ['unpaved-path', 'unpaved-track'],
@@ -370,17 +377,13 @@ export function ownMapStyle(
     fill('wood', 'landcover', theme.wood, classes('wood')),
     fill('rock', 'landcover', theme.rock, classes('rock', 'sand')),
     fill('ice', 'landcover', '#d8ecf5', classes('ice')),
-    ...(isWinter
-      ? [
-          {
-            id: 'slope',
-            type: 'raster',
-            source: 'slope',
-            minzoom: 10,
-            paint: { 'raster-opacity': 0.62 },
-          } satisfies LayerSpecification,
-        ]
-      : []),
+    {
+      id: 'slope',
+      type: 'raster',
+      source: 'slope',
+      minzoom: 10,
+      paint: { 'raster-opacity': 0.62 },
+    },
     {
       id: 'relief',
       type: 'hillshade',
@@ -390,6 +393,14 @@ export function ownMapStyle(
         'hillshade-shadow-color': theme.shadow,
         'hillshade-accent-color': theme.shadow,
       },
+    },
+    {
+      // Over the shading, which turns its yellow into brown
+      id: 'avalanche',
+      type: 'raster',
+      source: 'avalanche',
+      minzoom: AVALANCHE_ZOOM,
+      paint: { 'raster-fade-duration': 0 },
     },
     {
       id: 'contour',
@@ -559,14 +570,22 @@ export function ownMapStyle(
       maxzoom: 13,
     },
     contours: { type: 'vector', maxzoom: 15, tiles: [contourTiles] },
-  };
-  if (isWinter) {
-    sources.slope = {
+    slope: {
       type: 'raster',
       tiles: [TERRAIN.replace('https', 'slope')],
       tileSize: 512,
       maxzoom: 13,
-    };
+    },
+    avalanche: {
+      type: 'raster',
+      // Empty until the bulletins are known
+      tiles: [avalancheTiles(0)],
+      tileSize: 512,
+      minzoom: AVALANCHE_ZOOM,
+      maxzoom: AVALANCHE_MAX_ZOOM,
+    },
+  };
+  if (isWinter) {
     sources.ski = {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [] },

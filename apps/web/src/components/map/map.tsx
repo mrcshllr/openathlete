@@ -5,7 +5,7 @@ import {
   type Polyline as LeafletPolyline,
 } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CircleMarker,
   MapContainer,
@@ -127,6 +127,7 @@ export function Map({
   altitude,
 }: P) {
   const line = useRef<LeafletPolyline>(null);
+  const [noteSlot, setNoteSlot] = useState<HTMLElement | null>(null);
   const track = useMemo(
     () => ({ polyline, time, timerPaused }),
     [polyline, time, timerPaused],
@@ -167,7 +168,7 @@ export function Map({
       zoomAnimation={false}
     >
       {mapSport ? (
-        <SportLayers sport={mapSport} polyline={polyline} />
+        <SportLayers sport={mapSport} polyline={polyline} noteSlot={noteSlot} />
       ) : (
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       )}
@@ -233,6 +234,10 @@ export function Map({
         without={altitude ? [] : ['gradient']}
         className="absolute top-2 right-2 z-10"
       />
+      <div
+        ref={setNoteSlot}
+        className="pointer-events-none absolute inset-x-2 bottom-8 z-10 *:pointer-events-auto"
+      />
     </div>
   );
 }
@@ -240,11 +245,19 @@ export function Map({
 function SportLayers({
   sport,
   polyline,
+  noteSlot,
 }: {
   sport: MapSport;
   polyline: number[][];
+  noteSlot: HTMLElement | null;
 }) {
-  return <OutdoorLayers choice={useMapChoice(sport).choice} track={polyline} />;
+  return (
+    <OutdoorLayers
+      choice={useMapChoice(sport).choice}
+      track={polyline}
+      noteSlot={noteSlot}
+    />
+  );
 }
 
 /** Over the track and its climbs, narrower than them */
