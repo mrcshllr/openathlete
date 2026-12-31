@@ -71,7 +71,7 @@ struct ProtobufReader {
 /// A tile of map data (Mapbox Vector Tile 2), only with what the style draws
 struct VectorTile {
   enum Layer: String, CaseIterable {
-    case land, water, waterway, contour, building, way, trail, boundary, poi, place
+    case land, water, waterway, contour, building, way, trail, cycle, boundary, poi, place
   }
 
   enum Shape: Int { case point = 1, line, area }
@@ -93,6 +93,12 @@ struct VectorTile {
     var use = ""
     /// Of a piste, as OpenStreetMap names it: easy, intermediate …
     var difficulty = ""
+    /// Of a way: paved, unpaved, or empty where nobody said
+    var surface = ""
+    /// Of a way: yes where it is made for bikes, no where they are forbidden
+    var bike = ""
+    /// The single trail scale, 0 to 6
+    var mtb: Int?
     /// 0 to 1 across the tile, a little beyond at its border
     var points: [SIMD2<Float>] = []
     /// Where each line or ring starts in `points`
@@ -227,6 +233,9 @@ extension VectorTile.Feature {
     case ("color", .text(let text)): color = text
     case ("type", .text(let text)): use = text
     case ("difficulty", .text(let text)): difficulty = text
+    case ("surface", .text(let text)): surface = text
+    case ("bike", .text(let text)): bike = text
+    case ("mtb", .number(let number)): mtb = Self.whole(number)
     case ("ele", .number(let number)): elevation = Self.whole(number)
     case ("ele", .text(let text)): elevation = Double(text).flatMap(Self.whole)
     case ("sac", .number(let number)): sac = Self.whole(number) ?? 0

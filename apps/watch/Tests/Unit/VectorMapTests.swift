@@ -131,6 +131,63 @@ final class VectorMapTests: XCTestCase {
     XCTAssertEqual(Set(kinds.map { colors($0, .summer) }).count, 1)
   }
 
+  func testDrawsBikeRoutesAndHidesLayers() {
+    func line(_ kind: String, _ change: (inout VectorTile.Feature) -> Void = { _ in })
+      -> VectorTile.Feature
+    {
+      var feature = VectorTile.Feature(shape: .line, kind: kind)
+      feature.points = [SIMD2(0.1, 0.1), SIMD2(0.9, 0.9)]
+      feature.starts = [0]
+      feature.low = feature.points[0]
+      feature.high = feature.points[1]
+      change(&feature)
+      return feature
+    }
+    let tile = VectorTile([
+      .cycle: [line("cycle") { $0.ref = "R1" }, line("mtb") { $0.ref = "5015" }],
+      .contour: [line("") { $0.elevation = 1200 }],
+      .trail: [line("") { $0.ref = "801" }],
+    ])
+    func count(_ setup: MapSetup) -> Int {
+      MapPainter(key: summit, source: summit, side: 192)
+        .strokes(MapStyle.lines(setup.season, hiding: setup.hidden), tile).count
+    }
+    XCTAssertEqual(count(MapSetup(season: .bike)), 3)
+    XCTAssertEqual(count(MapSetup(season: .bike, hidden: [.mtbRoutes])), 2)
+    XCTAssertEqual(count(MapSetup(season: .bike, hidden: [.mtbRoutes, .cycleRoutes, .contours])), 0)
+    // The contour line and the hiking route
+    XCTAssertEqual(count(MapSetup(season: .summer)), 2)
+    XCTAssertEqual(count(MapSetup(season: .summer, hidden: [.hikingRoutes])), 1)
+    XCTAssertEqual(count(MapSetup(season: .winter)), 1)
+
+    func words(_ setup: MapSetup) -> Set<String> {
+      Set(LabelPlacer.candidates(in: tile, of: summit, zoom: 15, setup: setup).map(\.label.text))
+    }
+    XCTAssertEqual(words(MapSetup(season: .bike)), ["R1", "5015", "1200"])
+    XCTAssertEqual(words(MapSetup(season: .bike, hidden: [.contours, .mtbRoutes])), ["R1"])
+    XCTAssertEqual(words(MapSetup(season: .summer)), ["801", "1200"])
+  }
+
+  func testTellsRoughTrailsFromCycleways() {
+    func pens(_ change: (inout VectorTile.Feature) -> Void) -> [MapStyle.Color] {
+      var feature = VectorTile.Feature(shape: .line, kind: "path")
+      feature.points = [SIMD2(0.1, 0.1), SIMD2(0.9, 0.9)]
+      feature.starts = [0]
+      feature.low = feature.points[0]
+      feature.high = feature.points[1]
+      change(&feature)
+      return MapPainter(key: summit, source: summit, side: 192)
+        .strokes(MapStyle.lines(.bike), VectorTile([.way: [feature]])).compactMap {
+          if case .line(let color, _, _) = $0.pen { return color } else { return nil }
+        }
+    }
+    let looks = [
+      pens { _ in }, pens { $0.mtb = 4 }, pens { $0.bike = "yes" }, pens { $0.bike = "no" },
+    ]
+    XCTAssertEqual(Set(looks.map(\.last)).count, looks.count)
+    XCTAssertFalse(looks.contains([]))
+  }
+
   func testShadesTheSideAwayFromTheLight() throws {
     // A ridge from the south-west to the north-east, 10 m a step
     let side = 8

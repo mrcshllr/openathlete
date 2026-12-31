@@ -177,7 +177,8 @@ export class RouteMapService {
    *
    *   u32  the number to ask for next, 0 at the end
    *   then for each picture: u8 zoom, u32 column, u32 row, u8 layer (the
-   *   higher one lies on top), u32 length, PNG
+   *   higher one lies on top), u32 length, the
+   *   picture (PNG or JPEG)
    *
    * all big-endian. Pictures, not a file format: the watch has no unzip.
    */

@@ -58,6 +58,11 @@ final class MapCamera {
       .onEnded { [self] _ in grip = nil }
   }
 
+  /// The pictures do not reach as close or as far as the vector map
+  func fit() {
+    if let first = zooms.first, let last = zooms.last { zoom = min(first, max(last, zoom)) }
+  }
+
   func zoom(in steps: Int) {
     zoom = zooms[min(zooms.count - 1, max(0, level - steps))]
     turns += 1
@@ -139,7 +144,7 @@ struct MapPageView: View {
       TileMapView(
         center: center, position: position, track: track.route, zoom: camera.zoom,
         heading: heading, course: track.course, route: track.mapRoute,
-        overlay: workout.settings.overlay, season: workout.settings.season
+        setup: workout.settings.mapSetup
       )
         .contentShape(Rectangle())
         // Before the pages' own swipe, which would turn the page instead
@@ -196,9 +201,11 @@ struct MapPageView: View {
 /// The map on the whole display, until the tick closes it
 struct LargeMapView: View {
   let camera: MapCamera
+  let onSetUp: () -> Void
+  /// Opens the avalanche bulletins
+  let onReadBulletin: () -> Void
   let onDone: () -> Void
   @Environment(WorkoutManager.self) private var workout
-  @State private var choosesOverlay = false
 
   /// Clear of the sources, which with a bulletin are two lines
   private var buttonsBottom: CGFloat { workout.settings.overlay == .avalanche ? 36 : 26 }
@@ -216,7 +223,7 @@ struct LargeMapView: View {
           TileMapView(
             center: center, position: position, track: workout.route, zoom: camera.zoom,
             heading: heading, course: workout.course, route: workout.mapRoute,
-            overlay: workout.settings.overlay, season: workout.settings.season
+            setup: workout.settings.mapSetup
           )
             .contentShape(Rectangle())
             .gesture(camera.drag(from: position, heading: heading))
@@ -245,10 +252,18 @@ struct LargeMapView: View {
             }
             // At the top: below, the buttons would lie over a warning
             .overlay(alignment: .top) {
-              OverlayNotes(center: center)
-                .padding(.leading, 50)
-                .padding(.trailing, 16)
-                .padding(.top, safe.safeAreaInsets.top * 0.5 + 14)
+              // The word about the bulletin leads to it
+              Button(action: onReadBulletin) {
+                OverlayNotes(center: center)
+                  .padding(.bottom, 24)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .allowsHitTesting(workout.settings.overlay == .avalanche)
+              .accessibilityHint("Öffnet den Lagebericht")
+              .padding(.leading, 50)
+              .padding(.trailing, 16)
+              .padding(.top, safe.safeAreaInsets.top * 0.5 + 14)
             }
         }
       }
@@ -271,16 +286,9 @@ struct LargeMapView: View {
           .padding(.bottom, buttonsBottom)
       }
       .overlay(alignment: .topLeading) {
-        OverlayButton(isActive: workout.settings.overlay != .none) { choosesOverlay = true }
+        OverlayButton(isActive: workout.settings.overlay != .none, action: onSetUp)
           .padding(.leading, 8)
           .padding(.top, safe.safeAreaInsets.top * 0.5 + 10)
-      }
-      .overlay {
-        if choosesOverlay {
-          OverlayChoice(
-            overlay: workout.settings.overlay, season: workout.settings.season,
-            choose: workout.choose, onDone: { choosesOverlay = false })
-        }
       }
       .ignoresSafeArea()
     }

@@ -14,6 +14,8 @@ struct WorkoutView: View {
   @State private var selection = Self.firstPage
   @State private var camera = MapCamera()
   @State private var isMapLarge = false
+  @State private var isSettingUpMap = false
+  @State private var isReadingBulletin = false
   @State private var isClimbZoomed = Self.startsZoomed
   @State private var isShowingSteps = false
 
@@ -80,7 +82,11 @@ struct WorkoutView: View {
   var body: some View {
     let settings = workout.settings
     TabView(selection: $selection) {
-      ControlsView(selection: $selection, mainPage: mainPage).tag(0)
+      ControlsView(
+        selection: $selection, mainPage: mainPage,
+        onSetUpMap: settings.showMap ? { isSettingUpMap = true } : nil,
+        onReadBulletin: hasBulletins ? { isReadingBulletin = true } : nil
+      ).tag(0)
       ForEach(Array(settings.pages.enumerated()), id: \.element.id) { index, page in
         DataPageView(page: page).environment(\.isPageShown, shows(index + 1)).tag(index + 1)
       }
@@ -118,7 +124,11 @@ struct WorkoutView: View {
     }
     // Over the pages, not among them: no swipe can turn it away
     .overlay {
-      if isMapLarge { LargeMapView(camera: camera) { isMapLarge = false } }
+      if isMapLarge {
+        LargeMapView(
+          camera: camera, onSetUp: { isSettingUpMap = true },
+          onReadBulletin: { isReadingBulletin = true }, onDone: { isMapLarge = false })
+      }
     }
     #if DEBUG
       // Tells the UI tests which page is shown
@@ -146,6 +156,27 @@ struct WorkoutView: View {
       }
     }
     .sheet(isPresented: $isShowingSteps, onDismiss: { hasCrown = true }) { StepListView() }
+    // Not from the large map itself: only here the crown comes back to it
+    .sheet(
+      isPresented: $isSettingUpMap,
+      onDismiss: {
+        hasCrown = true
+        camera.fit()
+      }
+    ) {
+      MapSetupView(
+        setup: workout.settings.mapSetup, change: workout.setUpMap,
+        turns: Binding(
+          get: { workout.settings.turnsMap },
+          set: { turns in
+            camera.follow()
+            workout.turnMap(turns)
+          }),
+        hasBulletins: hasBulletins)
+    }
+    .sheet(isPresented: $isReadingBulletin, onDismiss: { hasCrown = true }) {
+      NavigationStack { AvalancheListView() }
+    }
     .onAppear { showIntervalFirst() }
     // One listener for all pages, so that none of them can keep the crown
     .focusable()
@@ -166,7 +197,12 @@ struct WorkoutView: View {
 
   /// Only the page in front follows the values each second, see
   /// `WorkoutManager.pageValues`
-  private func shows(_ page: Int) -> Bool { selection == page && !isMapLarge }
+  private func shows(_ page: Int) -> Bool {
+    selection == page && !isMapLarge && !isSettingUpMap && !isReadingBulletin
+  }
+
+  /// Any bulletin on the watch can be read, whatever its age: its page says it
+  private var hasBulletins: Bool { AvalancheStore.shared.report?.regions.isEmpty == false }
 
   private func turnCrown(to value: Double) {
     let step = Int(value.rounded())
@@ -608,11 +644,14 @@ struct CountdownOverlay: View {
   }
 }
 
-/// Pause, lap, end, water lock
+/// Pause, lap, end, water lock, and beside them the map's settings and the
+/// avalanche bulletins, where there are any
 struct ControlsView: View {
   @Binding var selection: Int
   /// Where a tap on pause or lap leads back to
   let mainPage: Int
+  let onSetUpMap: (() -> Void)?
+  let onReadBulletin: (() -> Void)?
   @Environment(WorkoutManager.self) private var workout
   @State private var confirmEnd = false
 
@@ -634,11 +673,23 @@ struct ControlsView: View {
           workout.lap()
           selection = mainPage
         }
+        if let onSetUpMap {
+          control("Karte", symbol: "map.fill", tint: .green, action: onSetUpMap)
+        } else if onReadBulletin != nil {
+          // Keeps the buttons of both rows under each other
+          Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+        }
       }
       HStack(spacing: 8) {
         control("Beenden", symbol: "stop.fill", tint: .red) { confirmEnd = true }
-        control("Wassersperre", symbol: "drop.fill", tint: .cyan) {
+        control("Wassersperre", short: "Sperre", symbol: "drop.fill", tint: .cyan) {
           WKInterfaceDevice.current().enableWaterLock()
+        }
+        if let onReadBulletin {
+          control("Lawinen", symbol: "mountain.2.fill", tint: .orange, action: onReadBulletin)
+            .accessibilityHint("Öffnet den Lawinenlagebericht")
+        } else if onSetUpMap != nil {
+          Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
       }
       HStack(spacing: 12) { SensorStates(sport: workout.sport, isShort: true) }
@@ -652,14 +703,17 @@ struct ControlsView: View {
   }
 
   private func control(
-    _ title: String, symbol: String, tint: Color, action: @escaping () -> Void
+    _ title: String, short: String? = nil, symbol: String, tint: Color, action: @escaping () -> Void
   ) -> some View {
     VStack(spacing: 4) {
       Button(action: action) {
         Image(systemName: symbol).font(.title2).frame(maxWidth: .infinity, minHeight: 44)
       }
       .tint(tint)
-      Text(title).font(.caption2)
+      .accessibilityLabel(title)
+      // Three in a row leave no room for a long word
+      Text(short ?? title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+        .accessibilityHidden(true)
     }
   }
 }

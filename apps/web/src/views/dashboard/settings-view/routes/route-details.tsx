@@ -7,6 +7,7 @@ import {
 } from '@/api/route';
 import { ConfirmAction } from '@/components/confirm-action';
 import { Map } from '@/components/map/map';
+import { mapSportOfPlan } from '@/components/outdoor-map/map-sport-of-plan';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -127,9 +128,11 @@ function RouteLine({
 }) {
   const { distance, latlng } = route.profile;
   const step = Math.max(1, Math.ceil(latlng.length / MAP_POINTS));
-  const polyline = latlng.filter(
-    (_, index) => index % step === 0 || index === latlng.length - 1,
-  );
+  const [polyline, altitude] = useMemo(() => {
+    const drawn = (_: unknown, index: number) =>
+      index % step === 0 || index === latlng.length - 1;
+    return [latlng.filter(drawn), route.profile.altitude.filter(drawn)];
+  }, [latlng, route.profile.altitude, step]);
   const pins = route.waypoints.map((waypoint) => {
     const after = distance.findIndex((metres) => metres >= waypoint.distance);
     return latlng[after === -1 ? latlng.length - 1 : after];
@@ -145,11 +148,13 @@ function RouteLine({
     color: TERRAIN_COLORS[from],
   }));
   return (
-    <div role="img" aria-label={route.name}>
+    <div role="group" aria-label={route.name}>
       <Map
         polyline={polyline}
         pins={pins}
         highlights={steep}
+        sport={mapSportOfPlan(route.plan?.profile)}
+        altitude={altitude}
         className="h-60 w-full rounded-md"
       />
     </div>

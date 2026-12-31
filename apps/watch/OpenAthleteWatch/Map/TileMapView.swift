@@ -34,9 +34,8 @@ struct TileMapView: View {
   var course: Double?
   /// The route to follow, under the track
   var route: MapRoute?
-  /// Over the vector map
-  var overlay = MapOverlay.none
-  var season = MapSeason.summer
+  /// Of the vector map, and what lies over it
+  var setup = MapSetup()
   var store: TileStore = .shared
   /// With the wrist down the track stays, on black: the tiles are the
   /// brightest the app shows, and the dimmed display cannot be read as a map
@@ -69,7 +68,7 @@ struct TileMapView: View {
       let overlap: CGFloat = heading == 0 ? 0 : 0.8
 
       ZStack(alignment: .topLeading) {
-        isDimmed ? Color.black : store.vector == nil ? Color(white: 0.82) : MapStyle.ground(season).color
+        isDimmed ? Color.black : store.vector == nil ? Color(white: 0.82) : MapStyle.ground(setup.season).color
         ZStack(alignment: .topLeading) {
           // Under the missing tiles, the coarser ones already here, enlarged
           ForEach(coarserTiles(for: keys), id: \.self) { key in
@@ -100,7 +99,7 @@ struct TileMapView: View {
         .rotationEffect(.degrees(-heading))
         .position(x: size.width / 2, y: size.height / 2)
         if let vector = store.vector, !isDimmed {
-          VectorLabelLayer(map: vector, keys: keys, projection: projection)
+          VectorLabelLayer(map: vector, keys: keys, projection: projection, setup: setup)
             .allowsHitTesting(false)
         }
         if let route {
@@ -149,8 +148,8 @@ struct TileMapView: View {
     .onChange(of: look, initial: true) { store.show(look) }
     // Of the bulletins, only what may be shown at this time: one that ends
     // leaves the map without anyone's doing, also without a network
-    .task(id: overlay) {
-      guard overlay == .avalanche else { return }
+    .task(id: setup.overlay) {
+      guard setup.overlay == .avalanche else { return }
       while !Task.isCancelled {
         store.show(look)
         // Beside it: without a network the answer takes its time
@@ -162,8 +161,10 @@ struct TileMapView: View {
 
   private var look: MapLook {
     MapLook(
-      season: season, overlay: overlay,
-      avalanche: overlay == .avalanche ? AvalancheStore.shared.layer() : nil)
+      season: setup.season, overlay: setup.overlay,
+      // Of the other seasons' layers, none changes the squares
+      hidden: setup.hidden.intersection(setup.season.layers),
+      avalanche: setup.overlay == .avalanche ? AvalancheStore.shared.layer() : nil)
   }
 
   /// Into the circle of the position, pointing up at 0 degrees
@@ -214,11 +215,13 @@ private struct VectorLabelLayer: View {
   let map: VectorMap
   let keys: [TileKey]
   let projection: MapProjection
+  let setup: MapSetup
   @State private var labels: [VectorMap.Label] = []
 
   private struct Choice: Equatable {
     var keys: [TileKey]
     var heading: Double
+    var setup: MapSetup
   }
 
   /// Names stay upright, so which have room depends on how the map is turned.
@@ -236,11 +239,12 @@ private struct VectorLabelLayer: View {
         if box.intersects(display) { context.draw(Image(uiImage: label.image), in: box) }
       }
     }
-    .task(id: Choice(keys: keys, heading: Self.rounded(projection.heading))) {
+    .task(id: Choice(keys: keys, heading: Self.rounded(projection.heading), setup: setup)) {
       let covered = keys.filter(map.covers)
       let placed =
         covered.isEmpty
-        ? [] : await map.labels(for: covered, heading: Self.rounded(projection.heading))
+        ? [] : await map.labels(
+          for: covered, heading: Self.rounded(projection.heading), setup: setup)
       // The finger or the crown was faster: the next ones are on their way
       if !Task.isCancelled { labels = placed }
     }

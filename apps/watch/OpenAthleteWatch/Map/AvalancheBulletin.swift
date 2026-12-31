@@ -233,6 +233,7 @@ struct AvalancheLayer: Equatable {
 struct MapLook: Equatable {
   var season = MapSeason.summer
   var overlay = MapOverlay.none
+  var hidden: Set<MapLayer> = []
   /// What may be drawn of the bulletins now, while they are the overlay
   var avalanche: AvalancheLayer?
 }

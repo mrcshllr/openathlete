@@ -121,6 +121,8 @@ export function ActivityFeedbackDialog({ event, open, onClose }: P) {
                 distance={stream.distance}
                 time={stream.time}
                 timerPaused={stream.timerPaused}
+                altitude={stream.altitude}
+                sport={event.sport}
                 className="w-full h-full rounded-xl shadow-sm border"
               />
             </div>

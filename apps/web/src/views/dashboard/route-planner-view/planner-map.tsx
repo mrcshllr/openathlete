@@ -1,3 +1,6 @@
+import { OutdoorLayers } from '@/components/outdoor-map/outdoor-layers';
+import { outdoorMapsEnabled } from '@/components/outdoor-map/tile-maps';
+import { useMapChoice } from '@/components/outdoor-map/use-map-choice';
 import {
   DivIcon,
   DomEvent,
@@ -14,6 +17,8 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet';
+
+import type { MapSport } from '@openathlete/shared';
 
 import { PlanPoint, waypointNumbers } from './plan';
 import { pointLabel } from './point-label';
@@ -71,6 +76,7 @@ function lastView(): typeof FIRST_VIEW {
 /** The map to draw on: a tap adds a point, on the line one in between */
 export function PlannerMap({
   base,
+  sport,
   points,
   legs,
   selected,
@@ -80,7 +86,10 @@ export function PlannerMap({
   onMove,
   onSelect,
 }: {
+  /** Where the build has no outdoor maps */
   base: PlannerBase;
+  /** Whose map it is drawn on, where it has them */
+  sport: MapSport;
   points: PlanPoint[];
   legs: DrawnLeg[];
   selected: string | null;
@@ -117,13 +126,17 @@ export function PlannerMap({
       className="stat-map isolate size-full max-md:[&_.leaflet-control-zoom]:hidden"
       zoomAnimation={false}
     >
-      <TileLayer
-        key={base}
-        url={url}
-        attribution={attribution}
-        maxNativeZoom={maxNativeZoom}
-        maxZoom={19}
-      />
+      {outdoorMapsEnabled() ? (
+        <SportLayers sport={sport} />
+      ) : (
+        <TileLayer
+          key={base}
+          url={url}
+          attribution={attribution}
+          maxNativeZoom={maxNativeZoom}
+          maxZoom={19}
+        />
+      )}
       <MapHabits here={here} onAdd={onAdd} />
       {legs.map((leg) => (
         <Polyline
@@ -167,6 +180,10 @@ export function PlannerMap({
       ))}
     </MapContainer>
   );
+}
+
+function SportLayers({ sport }: { sport: MapSport }) {
+  return <OutdoorLayers choice={useMapChoice(sport).choice} />;
 }
 
 const HERE = new DivIcon({

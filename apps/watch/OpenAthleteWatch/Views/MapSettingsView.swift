@@ -127,10 +127,12 @@ struct MapRegionView: View {
   @State private var camera = MapCamera()
   @State private var crown = 0.0
   @State private var crownStep = 0
-  @State private var choosesOverlay = false
+  @State private var isSettingUp = false
   /// To look around with; each sport has its own for the recording
   @AppStorage("mapRegionOverlay") private var overlay = MapOverlay.none
   @AppStorage("mapRegionSeason") private var season = MapSeason.summer
+  @State private var hidden: Set<MapLayer> = []
+  @FocusState private var hasCrown: Bool
 
   var body: some View {
     Group {
@@ -150,8 +152,8 @@ struct MapRegionView: View {
   private func map(from start: CGPoint) -> some View {
     let center = camera.movedCenter ?? start
     return TileMapView(
-      center: center, position: nil, track: [], zoom: camera.zoom, overlay: overlay,
-      season: season
+      center: center, position: nil, track: [], zoom: camera.zoom,
+      setup: MapSetup(season: season, overlay: overlay, hidden: hidden)
     )
       .contentShape(Rectangle())
       .highPriorityGesture(camera.drag(from: start))
@@ -165,17 +167,27 @@ struct MapRegionView: View {
       }
       .overlay(alignment: .trailing) { ZoomLevels(camera: camera).padding(.trailing, 5) }
       .overlay(alignment: .leading) {
-        OverlayButton(isActive: overlay != .none) { choosesOverlay = true }.padding(.leading, 4)
-      }
-      .overlay {
-        if choosesOverlay {
-          OverlayChoice(
-            overlay: overlay, season: season,
-            choose: { overlay = $0; season = $1 }, onDone: { choosesOverlay = false })
-        }
+        OverlayButton(isActive: overlay != .none) { isSettingUp = true }.padding(.leading, 4)
       }
       .ignoresSafeArea()
+      .sheet(
+        isPresented: $isSettingUp,
+        onDismiss: {
+          hasCrown = true
+          camera.fit()
+        }
+      ) {
+        MapSetupView(
+          setup: MapSetup(season: season, overlay: overlay, hidden: hidden),
+          change: {
+            season = $0.season
+            overlay = $0.overlay
+            hidden = $0.hidden
+          })
+      }
       .focusable()
+      .focused($hasCrown)
+      .onAppear { hasCrown = true }
       .digitalCrownRotation(
         $crown, from: -100_000, through: 100_000, by: 1, sensitivity: .low,
         isContinuous: false, isHapticFeedbackEnabled: true

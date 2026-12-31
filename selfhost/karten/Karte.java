@@ -51,12 +51,19 @@ public class Karte implements Profile {
 
   private record Trail(long id, String color, String ref) implements OsmRelationInfo {}
 
+  private record Ride(long id, String kind, String ref) implements OsmRelationInfo {}
+
   private record Border(long id, int level) implements OsmRelationInfo {}
 
   @Override
   public List<OsmRelationInfo> preprocessOsmRelation(OsmElement.Relation relation) {
     if (relation.hasTag("type", "route") && relation.hasTag("route", "hiking", "foot")) {
       return List.of(new Trail(relation.id(), trailColor(relation), text(relation.getString("ref"))));
+    }
+    if (relation.hasTag("type", "route") && relation.hasTag("route", "bicycle", "mtb") &&
+      !relation.hasTag("state", "proposed")) {
+      String kind = relation.hasTag("route", "mtb") ? "mtb" : "cycle";
+      return List.of(new Ride(relation.id(), kind, text(relation.getString("ref"))));
     }
     if (relation.hasTag("boundary", "administrative") && relation.hasTag("admin_level", "2", "4")) {
       return List.of(new Border(relation.id(), Integer.parseInt(relation.getString("admin_level"))));
@@ -220,7 +227,11 @@ public class Karte implements Profile {
       zoom = f.hasTag("aerialway", "cable_car", "gondola") ? 11 : 12;
     }
     if (kind != null) {
-      line(f, out, kind, zoom).setAttr("sac", sac);
+      var line = line(f, out, kind, zoom).setAttr("sac", sac);
+      if (Set.of("minor", "service", "track", "path", "footway").contains(kind)) {
+        line.setAttrWithMinzoom("surface", surface(f), 13).setAttrWithMinzoom("bike", bike(f), 13)
+          .setAttrWithMinzoom("mtb", mtb(f.getString("mtb:scale", "")), 13);
+      }
     }
     if (f.hasTag("piste:type", "downhill", "nordic", "skitour", "sled")) {
       line(f, out, "piste", 12)
@@ -251,6 +262,28 @@ public class Karte implements Profile {
     };
   }
 
+  /** What matters to thin tyres; of a road or a track nobody described, only what its kind says */
+  private static String surface(SourceFeature f) {
+    return switch (f.getString("surface", "")) {
+      case "asphalt", "paved", "concrete", "concrete:plates", "concrete:lanes", "paving_stones", "chipseal" -> "paved";
+      case "" -> f.hasTag("tracktype", "grade1") ? "paved" :
+        f.hasTag("tracktype", "grade2", "grade3", "grade4", "grade5") ? "unpaved" : null;
+      default -> "unpaved";
+    };
+  }
+
+  private static String bike(SourceFeature f) {
+    if (f.hasTag("bicycle", "no", "private", "dismount", "use_sidepath")) {
+      return "no";
+    }
+    return f.hasTag("highway", "cycleway") || f.hasTag("bicycle", "designated") ? "yes" : null;
+  }
+
+  /** The single trail scale: "2", "2+" and "2-" are 2 */
+  private static Integer mtb(String scale) {
+    return scale.matches("[0-6][+-]?") ? Integer.valueOf(scale.substring(0, 1)) : null;
+  }
+
   private static void relations(SourceFeature f, FeatureCollector out) {
     // One line per colour, however many routes of that colour share the way
     Map<String, Set<String>> trails = new LinkedHashMap<>();
@@ -261,16 +294,30 @@ public class Karte implements Profile {
         refs.add(trail.ref());
       }
     }
-    trails.forEach((color, refs) -> out.line("trail")
-      .setAttr("color", color.isEmpty() ? null : color)
-      .setAttrWithMinzoom("ref", refs.isEmpty() ? null : String.join(" / ", refs.stream().limit(3).toList()), 13)
-      .setMinZoom(11).setBufferPixels(BUFFER).setMinPixelSize(0)
-      .setPixelTolerance(0.4).setPixelToleranceAtMaxZoom(0.1));
+    trails.forEach((color, refs) -> route(out, "trail", refs).setAttr("color", color.isEmpty() ? null : color));
+
+    // The same for those on wheels, by their kind
+    Map<String, Set<String>> rides = new LinkedHashMap<>();
+    for (var member : f.relationInfo(Ride.class)) {
+      Ride ride = member.relation();
+      var refs = rides.computeIfAbsent(ride.kind(), k -> new TreeSet<>());
+      if (ride.ref() != null) {
+        refs.add(ride.ref());
+      }
+    }
+    rides.forEach((kind, refs) -> route(out, "cycle", refs).setAttr("kind", kind));
 
     f.relationInfo(Border.class).stream().mapToInt(member -> member.relation().level()).min()
       .ifPresent(level -> out.line("boundary").setAttr("level", level)
         .setMinZoom(8).setBufferPixels(BUFFER).setMinPixelSize(0)
         .setPixelTolerance(0.4).setPixelToleranceAtMaxZoom(0.2));
+  }
+
+  private static FeatureCollector.Feature route(FeatureCollector out, String layer, Set<String> refs) {
+    return out.line(layer)
+      .setAttrWithMinzoom("ref", refs.isEmpty() ? null : String.join(" / ", refs.stream().limit(3).toList()), 13)
+      .setMinZoom(11).setBufferPixels(BUFFER).setMinPixelSize(0)
+      .setPixelTolerance(0.4).setPixelToleranceAtMaxZoom(0.1);
   }
 
   private static void poi(SourceFeature f, FeatureCollector out) {
@@ -385,7 +432,7 @@ public class Karte implements Profile {
     boolean last = zoom == MAX_ZOOM;
     return switch (layer) {
       case "contour" -> FeatureMerge.mergeLineStrings(items, last ? 4 : 8, last ? 0.2 : 0.4, BUFFER);
-      case "way", "waterway", "trail", "boundary" ->
+      case "way", "waterway", "trail", "cycle", "boundary" ->
         FeatureMerge.mergeLineStrings(items, last ? 0 : 1, last ? 0.1 : 0.4, BUFFER);
       case "land", "water" -> last ? FeatureMerge.mergeMultiPolygon(items) :
         FeatureMerge.mergeNearbyPolygons(items, 4, 4, 0.5, 0.5);

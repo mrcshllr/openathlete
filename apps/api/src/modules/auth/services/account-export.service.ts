@@ -51,6 +51,7 @@ export class AccountExportService {
         emailCoachWeekly: true,
         emailNewsConsentAt: true,
         unitSystem: true,
+        mapSettings: true,
         roles: true,
         onboardingCompleted: true,
         acquisitionSource: true,
@@ -364,6 +365,19 @@ export class AccountExportService {
         watchPresets: {
           select: { name: true, pages: true },
           orderBy: { watchPresetId: 'asc' },
+        },
+        watchMapSettings: { select: { kind: true, changedAt: true } },
+        // Not their files, which are cut out of public data
+        mapAreas: {
+          select: {
+            name: true,
+            pois: true,
+            bbox: true,
+            width: true,
+            line: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: 'asc' },
         },
         routes: {
           omit: { athleteId: true },

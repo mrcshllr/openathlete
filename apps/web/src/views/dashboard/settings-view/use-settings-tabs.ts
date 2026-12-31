@@ -1,5 +1,6 @@
 import { useAdminAccessQuery } from '@/api/admin';
 import { useCurrentSubscription } from '@/api/subscription';
+import { outdoorMapsEnabled } from '@/components/outdoor-map/tile-maps';
 import { useUserRoles } from '@/contexts/auth';
 import { useTaskNavigation } from '@/hooks/use-navigation-style';
 import { m } from '@/paraglide/messages';
@@ -13,6 +14,7 @@ import {
   Heart,
   type LucideIcon,
   Mail,
+  Map,
   Plug,
   Route,
   ServerCog,
@@ -30,6 +32,7 @@ export const SETTINGS_TAB_ICONS: Record<string, LucideIcon> = {
   import: Download,
   watch: Watch,
   routes: Route,
+  maps: Map,
   profile: UserRound,
   equipment: Bike,
   training_zones: Zap,
@@ -49,6 +52,7 @@ const TRAINING_TABS = [
   'import',
   'watch',
   'routes',
+  'maps',
   'training_zones',
   'equipment',
   'coaches',
@@ -61,7 +65,10 @@ const TRAINING_TABS = [
 // one trains with. The profile has its own card above the groups
 const TASK_GROUPS: { id: string; tabs: string[] }[] = [
   { id: 'account', tabs: ['subscription', 'contribute'] },
-  { id: 'training', tabs: ['training_zones', 'equipment', 'ai', 'agents'] },
+  {
+    id: 'training',
+    tabs: ['training_zones', 'equipment', 'maps', 'ai', 'agents'],
+  },
   { id: 'connections', tabs: ['connectors', 'import', 'watch', 'routes'] },
   { id: 'team', tabs: ['coaches', 'athletes', 'clubs', 'invitations'] },
   { id: 'administration', tabs: ['administration'] },
@@ -91,6 +98,8 @@ export function useSettingsTabs() {
     ...(byTask ? ['import'] : []),
     // Only an athlete records with a watch
     ...(roles?.includes('ATHLETE') ? ['watch', 'routes'] : []),
+    // Nothing to choose from on a build without them
+    ...(outdoorMapsEnabled() ? ['maps'] : []),
     'profile',
     'equipment',
     'training_zones',
@@ -110,6 +119,7 @@ export function useSettingsTabs() {
     import: m.settings_import(),
     watch: m.watch_tab(),
     routes: m.routes_tab(),
+    maps: m.maps_tab(),
     profile: m.profile(),
     equipment: m.equipment(),
     training_zones: m.training_zones(),
@@ -128,6 +138,7 @@ export function useSettingsTabs() {
     import: m.settings_import_description(),
     watch: m.watch_tab_description(),
     routes: m.routes_tab_description(),
+    maps: m.maps_tab_description(),
     profile: m.update_profile_information(),
     equipment: m.equipment_tab_description(),
     training_zones: m.training_zones_tab_description(),

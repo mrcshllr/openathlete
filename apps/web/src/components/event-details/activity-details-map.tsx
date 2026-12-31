@@ -2,7 +2,7 @@ import { useUnits } from '@/hooks/use-units';
 import { m } from '@/paraglide/messages';
 import { useMemo } from 'react';
 
-import { Climb } from '@openathlete/shared';
+import { Climb, SPORT_TYPE } from '@openathlete/shared';
 
 import { indexRange, xSeries } from '../activity-analysis/stream-range';
 import { Map, MapHighlight } from '../map/map';
@@ -18,6 +18,9 @@ type P = {
   /** Drawn over the track; picking one selects it on the charts */
   climbs?: Climb[];
   drawTrack?: boolean;
+  /** Which map it opens with */
+  sport: SPORT_TYPE;
+  altitude?: number[];
 };
 
 export function ActivityDetailsMap({
@@ -29,6 +32,8 @@ export function ActivityDetailsMap({
   timerPaused,
   climbs,
   drawTrack,
+  sport,
+  altitude,
 }: P) {
   const units = useUnits();
   const { domain, setDomain, xAxis } = useActivityDetailsSelection();
@@ -60,6 +65,8 @@ export function ActivityDetailsMap({
       pins={pins}
       highlights={highlights}
       drawTrack={drawTrack}
+      sport={sport}
+      altitude={altitude}
     />
   );
 }

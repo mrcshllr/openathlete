@@ -57,6 +57,7 @@ const EXPORTED_TABLES = [
   'garmin_personal_connection',
   'event_template',
   'lifecycle_email',
+  'map_area',
   'message',
   'provider_account',
   'questionnaire',
@@ -71,6 +72,7 @@ const EXPORTED_TABLES = [
   'training_zone',
   // The profile; the inviter (referred_by_id) is exported by first name only
   'user',
+  'watch_map_settings',
   'watch_sport_settings',
   'watch_preset',
   'route',
@@ -125,6 +127,8 @@ interface ExportDocument {
     trainingZones: { values: unknown[] }[];
     injuries: unknown[];
     cycles: { weeks: unknown[] }[];
+    mapAreas: { name: string }[];
+    watchMapSettings: { kind: string } | null;
     providerAccounts: unknown[];
   };
   coaching: { coaches: unknown[] };
@@ -217,6 +221,8 @@ describe('AccountExportService (PostgreSQL)', () => {
     expect(data.athlete.trainingZones[0].values).toHaveLength(1);
     expect(data.athlete.injuries).toHaveLength(1);
     expect(data.athlete.cycles[0].weeks).toHaveLength(1);
+    expect(data.athlete.mapAreas.map((area) => area.name)).toEqual(['Home']);
+    expect(data.athlete.watchMapSettings?.kind).toBe('VECTOR');
     expect(data.athlete.providerAccounts).toEqual([
       expect.objectContaining({ provider: 'GARMIN', status: 'active' }),
     ]);
