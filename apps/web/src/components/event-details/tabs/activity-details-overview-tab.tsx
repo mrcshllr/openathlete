@@ -171,6 +171,8 @@ export function ActivityDetailsOverviewTab({
       distance={mapStream?.distance}
       time={mapStream?.time}
       timerPaused={mapStream?.timerPaused}
+      altitude={mapStream?.altitude}
+      sport={event.sport}
       climbs={climbs}
       drawTrack={isMobile && firstView}
     />

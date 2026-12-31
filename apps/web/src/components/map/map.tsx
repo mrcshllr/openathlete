@@ -15,7 +15,19 @@ import {
   useMap,
 } from 'react-leaflet';
 
-import { isValidGpsPoint } from '@openathlete/shared';
+import {
+  type MapSport,
+  OVERLAYS_OF_MAP,
+  SPORT_TYPE,
+  isValidGpsPoint,
+  mapSportOf,
+} from '@openathlete/shared';
+
+import { MapPicker } from '../outdoor-map/map-picker';
+import { OutdoorLayers } from '../outdoor-map/outdoor-layers';
+import { GRADIENT_COLORS, gradientParts } from '../outdoor-map/route-gradient';
+import { outdoorMapsEnabled } from '../outdoor-map/tile-maps';
+import { useMapChoice } from '../outdoor-map/use-map-choice';
 
 /** A part of the track drawn over it, such as a climb, that can be picked */
 export interface MapHighlight {
@@ -40,6 +52,13 @@ interface P extends Track {
   highlights?: MapHighlight[];
   /** Draws the track from its start to its end on arrival */
   drawTrack?: boolean;
+  /**
+   * With it, the map is that of the sport and can be switched, where the
+   * build has the outdoor maps
+   */
+  sport?: SPORT_TYPE | MapSport;
+  /** Along the polyline, for the colours of its gradient */
+  altitude?: number[];
 }
 
 const MAX_GPS_GAP_SECONDS = 10;
@@ -104,6 +123,8 @@ export function Map({
   pins,
   highlights,
   drawTrack,
+  sport,
+  altitude,
 }: P) {
   const line = useRef<LeafletPolyline>(null);
   const track = useMemo(
@@ -128,18 +149,28 @@ export function Map({
     polylineBounds.getNorth() - polylineBounds.getSouth(),
     polylineBounds.getEast() - polylineBounds.getWest(),
   );
-  return (
+  const mapSport =
+    sport === undefined || !outdoorMapsEnabled()
+      ? null
+      : sport in SPORT_TYPE
+        ? mapSportOf(sport as SPORT_TYPE)
+        : (sport as MapSport);
+  const map = (
     <MapContainer
       center={polylineBounds.getCenter()}
       zoom={Math.min(18, Math.floor(Math.log2(360 / span)))}
       // Leaflet stacks its panes up to z-index 1000: without a stacking
       // context of its own the map covers the sticky headers
-      className={cn('isolate', className)}
+      className={cn('isolate', mapSport ? 'absolute inset-0' : className)}
       // Unmounted mid-zoom, the animation reads panes already gone
       // (`_leaflet_pos`); lists of maps unmount them while they settle
       zoomAnimation={false}
     >
-      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      {mapSport ? (
+        <SportLayers sport={mapSport} polyline={polyline} />
+      ) : (
+        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      )}
       <FitToSelection
         polylineBounds={polylineBounds}
         focusPolyline={focusPoints}
@@ -168,6 +199,9 @@ export function Map({
           <Tooltip sticky>{highlight.label}</Tooltip>
         </Polyline>
       ))}
+      {mapSport && (
+        <Gradient sport={mapSport} track={track} altitude={altitude} />
+      )}
       {convertedFocusPolyline && (
         <Polyline
           positions={convertedFocusPolyline}
@@ -190,6 +224,62 @@ export function Map({
         ))}
     </MapContainer>
   );
+  if (!mapSport) return map;
+  return (
+    <div className={cn('relative overflow-hidden', className)}>
+      {map}
+      <MapPicker
+        sport={mapSport}
+        without={altitude ? [] : ['gradient']}
+        className="absolute top-2 right-2 z-10"
+      />
+    </div>
+  );
+}
+
+function SportLayers({
+  sport,
+  polyline,
+}: {
+  sport: MapSport;
+  polyline: number[][];
+}) {
+  return <OutdoorLayers choice={useMapChoice(sport).choice} track={polyline} />;
+}
+
+/** Over the track and its climbs, narrower than them */
+function Gradient({
+  sport,
+  track,
+  altitude,
+}: {
+  sport: MapSport;
+  track: Track;
+  altitude?: number[];
+}) {
+  const { choice } = useMapChoice(sport);
+  const shown =
+    choice.overlays.includes('gradient') &&
+    OVERLAYS_OF_MAP[choice.map].includes('gradient');
+  const parts = useMemo(
+    () =>
+      shown
+        ? gradientParts(track.polyline, altitude).map(({ level, range }) => ({
+            key: `${range[0]}-${level}`,
+            color: GRADIENT_COLORS[level],
+            path: toLeafletPath(track, range),
+          }))
+        : [],
+    [shown, track, altitude],
+  );
+  return parts.map(({ key, color, path }) => (
+    <Polyline
+      key={key}
+      positions={path}
+      pathOptions={{ color, weight: 3.5, opacity: 1 }}
+      interactive={false}
+    />
+  ));
 }
 
 /** After FitToSelection: the length to draw is the one on screen */

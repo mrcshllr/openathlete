@@ -10,6 +10,7 @@ export const ACTIVITY_ROUTE_KEYS = [
   'time',
   'distance',
   'timerPaused',
+  'altitude',
 ];
 
 export const ACTIVITY_STREAM_KEYS = [

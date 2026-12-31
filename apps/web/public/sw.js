@@ -95,7 +95,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith(navigate(event));
-  } else if (url.pathname.startsWith('/assets/')) {
+  } else if (
+    url.pathname.startsWith('/assets/') &&
+    // A part of a file (the maps' ski runs) cannot be cached
+    !request.headers.has('range')
+  ) {
     event.respondWith(asset(event));
   }
 });
