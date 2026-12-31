@@ -29,8 +29,9 @@ Was die Uhr liest, prüft `check.py` vor jeder Veröffentlichung. `name` ist
 | `waterway` | `kind`: river, stream; `name` |
 | `contour` | `ele` in Metern: alle 100 m ab Zoom 11, alle 20 m ab Zoom 13 |
 | `building` (Flächen, Zoom 14) | |
-| `way` | `kind`: motorway, major, minor, service, track, path, footway (Geh- und Radwege ohne Bergwegskala), via_ferrata, rail, lift, piste; `sac` 1 bis 6; `name`, `ref`, `tunnel`; bei Pisten `type` (downhill, nordic, skitour, sled) und `difficulty` |
+| `way` | `kind`: motorway, major, minor, service, track, path, footway (Geh- und Radwege ohne Bergwegskala), via_ferrata, rail, lift, piste; `sac` 1 bis 6; `name`, `ref`, `tunnel`; für Räder `surface` (paved, unpaved), `bike` (yes: Radweg oder dafür ausgewiesen, no: verboten) und `mtb` 0 bis 6 (`mtb:scale`); bei Pisten `type` (downhill, nordic, skitour, sled) und `difficulty` |
 | `trail` | markierte Wanderrouten: `color` (Name oder `#rrggbb`), `ref` |
+| `cycle` | markierte Radrouten: `kind`: cycle, mtb; `ref` |
 | `boundary` | `level`: 2 Staat, 4 Land |
 | `poi` (Punkte) | `kind`: peak, saddle, hut, shelter, water, spring, parking, viewpoint, food, shop (Lebensmittel), station, tram, bus, lift, camp, toilets, hospital; `name`, `ele`, `rank` |
 | `place` (Punkte) | `kind`: city, town, village, hamlet, locality, lake, glacier; `name`, `rank` |

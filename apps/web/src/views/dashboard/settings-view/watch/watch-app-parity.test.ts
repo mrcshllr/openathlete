@@ -7,6 +7,7 @@ import {
   WATCH_DEFAULT_MAP_FIELDS,
   WATCH_DEFAULT_WAYPOINT_RADIUS,
   WATCH_FIELDS,
+  WATCH_MAP_LAYERS,
   WATCH_MAP_OVERLAYS,
   WATCH_MAP_SEASONS,
   WATCH_MAX_INTERVAL_FIELDS,
@@ -87,6 +88,16 @@ describe('watch app sources', () => {
     expect(cases(swift('MapStyle.swift', 'Map'), 'MapSeason')).toEqual([
       ...WATCH_MAP_SEASONS,
     ]);
+    const layers = [
+      ...swift('MapStyle.swift', 'Map')
+        .split('var layers: [MapLayer] {')[1]
+        .split('/// What the vector map shows')[0]
+        .matchAll(/case \.(\w+): return \[([^\]]+)\]/g),
+    ].map(([, season, list]) => [
+      season,
+      [...list.matchAll(/\.(\w+)/g)].map((m) => m[1]),
+    ]);
+    expect(Object.fromEntries(layers)).toEqual(WATCH_MAP_LAYERS);
   });
 
   it('offers the radii of a waypoint of the watch', () => {

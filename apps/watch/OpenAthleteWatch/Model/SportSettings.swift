@@ -117,11 +117,30 @@ struct SportSettings: Codable, Hashable {
     set { mapOverlay = newValue.rawValue }
   }
 
-  /// The vector map in its summer or winter look, stored as the overlay
+  /// The vector map's look for summer, winter or the bike, stored as the overlay
   var mapSeason: String?
   var season: MapSeason {
     get { mapSeason.flatMap(MapSeason.init) ?? .summer }
     set { mapSeason = newValue.rawValue }
+  }
+
+  /// What the vector map leaves out, by the layers' names
+  var mapHiddenLayers: [String]?
+
+  var mapSetup: MapSetup {
+    get {
+      MapSetup(
+        season: season, overlay: overlay,
+        hidden: Set((mapHiddenLayers ?? []).compactMap(MapLayer.init)))
+    }
+    set {
+      if newValue.season != season { season = newValue.season }
+      if newValue.overlay != overlay { overlay = newValue.overlay }
+      // Those only a newer version knows stay
+      let unknown = (mapHiddenLayers ?? []).filter { MapLayer(rawValue: $0) == nil }
+      mapHiddenLayers =
+        MapLayer.allCases.filter(newValue.hidden.contains).map(\.rawValue) + unknown
+    }
   }
 
   /// Whether the recording shows how steep the ground is
@@ -193,8 +212,23 @@ struct SportSettings: Codable, Hashable {
     }
   }
 
-  /// Pages like a Suunto or Garmin default for the sport
+  /// The map that suits the sport, until another is chosen
+  static func defaultSeason(for sport: Sport) -> MapSeason {
+    switch sport.kind {
+    case .bike: return .bike
+    case .ski: return .winter
+    case .run, .walk: return .summer
+    }
+  }
+
   static func defaults(for sport: Sport) -> SportSettings {
+    var settings = defaultPages(for: sport)
+    settings.season = defaultSeason(for: sport)
+    return settings
+  }
+
+  /// Pages like a Suunto or Garmin default for the sport
+  private static func defaultPages(for sport: Sport) -> SportSettings {
     switch sport.kind {
     case .run:
       return SportSettings(
@@ -271,6 +305,10 @@ final class SettingsStore {
     // its pages new ids, and the page editor finds its page by id
     for sport in Sport.allCases where settings[sport] == nil {
       settings[sport] = .defaults(for: sport)
+    }
+    // Settings from before the choice of a map
+    for sport in Sport.allCases where settings[sport]?.mapSeason == nil {
+      settings[sport]?.season = SportSettings.defaultSeason(for: sport)
     }
     for (raw, date) in defaults.dictionary(forKey: unsentKey) as? [String: Date] ?? [:] {
       if let sport = Sport(rawValue: raw) { unsent[sport] = date }

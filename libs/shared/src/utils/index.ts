@@ -91,3 +91,4 @@ export * from './route-map';
 export * from './route-terrain';
 export * from './map-area';
 export * from './course-line';
+export * from './region-shape';

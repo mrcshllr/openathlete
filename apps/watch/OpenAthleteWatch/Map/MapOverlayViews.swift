@@ -1,84 +1,150 @@
 import SwiftUI
 
-/// Opens the choice of what lies over the map
+/// Opens the map's settings
 struct OverlayButton: View {
   let isActive: Bool
   let action: () -> Void
 
   var body: some View {
     MapButton(
-      symbol: "square.3.layers.3d", label: "Kartenebenen",
+      symbol: "square.3.layers.3d", label: "Karte einstellen",
       tint: isActive ? .blue : .black.opacity(0.7), size: 32, action: action)
   }
 }
 
-/// What can lie over the map. In the map's own view, not a sheet: the Digital
-/// Crown would not come back to the map after one.
-struct OverlayChoice: View {
-  let overlay: MapOverlay
-  let season: MapSeason
-  let choose: (MapOverlay, MapSeason) -> Void
-  let onDone: () -> Void
+/// The map's look, its layers and what lies over it, as a sheet. Each choice
+/// counts at once, for the next time too; it stays open until it is closed.
+struct MapSetupView: View {
+  let setup: MapSetup
+  let change: (MapSetup) -> Void
+  /// North up or turned with the athlete; nil where nobody moves
+  var turns: Binding<Bool>?
+  /// The avalanche bulletins can be read from here
+  var hasBulletins = false
+  @Environment(\.dismiss) private var dismiss
+  private let store = VectorMapStore.shared
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 6) {
-        HStack {
-          Text("Ebenen").font(.headline)
-          Spacer()
-          MapButton(
-            symbol: "xmark", label: "Schließen", tint: .gray.opacity(0.4), size: 28, action: onDone)
+    NavigationStack {
+      List {
+        if store.map != nil {
+          Section("Kartenart") {
+            row("Vektorkarte", isChosen: store.isChosen) { store.choose(true) }
+            row("Bildkarte", isChosen: !store.isChosen) { store.choose(false) }
+          }
         }
-        ForEach(MapOverlay.allCases) { entry in
-          row(entry.title, isChosen: entry == overlay) { choose(entry, season) }
-        }
-        Text("Kartenbild").font(.headline).padding(.top, 6)
-        ForEach(MapSeason.allCases) { entry in
-          row(entry.title, isChosen: entry == season) { choose(overlay, entry) }
-        }
-        Text(
-          "Winter: Skitouren violett, Loipen türkis, Rodelbahnen orange, Pisten in der Farbe ihrer "
-            + "Schwierigkeit. Nur auf der Vektorkarte. Eine eingezeichnete Tour sagt nichts über die "
-            + "Lawinengefahr.")
-          .font(.caption2)
-          .foregroundStyle(.secondary)
-        Group {
+        if store.active != nil {
+          looks
+          layers
+          overlays
+        } else {
           Text(
-            "Rot schraffiert: Höhe und Richtung, die der Lagebericht nennt, ab 30°. Blass: andere Hänge "
-              + "ab 30°. Auch sie sind nicht sicher.")
-          Text("Grau schraffiert: Der Bericht ist abgelaufen, höchstens von vorgestern.")
-          Text(
-            "Aus Höhen im Abstand von etwa 13 m: Kleine Stufen fehlen. "
-              + "Ersetzt weder den Lawinenlagebericht noch deinen Blick ins Gelände.")
+            "Kartenbild, Ebenen und Hangneigung gibt es auf der Vektorkarte. Gebiete dafür wählst "
+              + "du in der OpenAthlete-App: Einstellungen, Apple Watch, Karten.")
+            .font(.footnote).foregroundStyle(.secondary)
         }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
+        if hasBulletins {
+          NavigationLink {
+            AvalancheListView()
+          } label: {
+            Label("Lawinenlagebericht", systemImage: "mountain.2")
+          }
+        }
+        if let turns {
+          Section("Ausrichtung") {
+            Toggle("In Gehrichtung", isOn: turns)
+          }
+        }
       }
-      .padding(.horizontal, 12)
-      .padding(.top, 34)
-      .padding(.bottom, 30)
+      .navigationTitle("Karte")
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button {
+            dismiss()
+          } label: {
+            Image(systemName: "checkmark")
+          }
+          .accessibilityLabel("Karte übernehmen")
+        }
+      }
     }
-    .background(.black)
   }
 
-  /// Chosen, the map shows at once
+  private var looks: some View {
+    Section {
+      ForEach(MapSeason.allCases) { season in
+        row(season.title, isChosen: season == setup.season) { change(\.season, season) }
+      }
+    } header: {
+      Text("Kartenbild")
+    } footer: {
+      switch setup.season {
+      case .summer: EmptyView()
+      case .winter:
+        Text(
+          "Skitouren violett, Loipen türkis, Rodelbahnen orange, Pisten in der Farbe ihrer "
+            + "Schwierigkeit. Eine eingezeichnete Tour sagt nichts über die Lawinengefahr.")
+      case .bike:
+        Text(
+          "Radrouten und Radwege pink, MTB-Routen orange, unbefestigte Wege gestrichelt, schwere "
+            + "Trails ab S3 gepunktet. Fehlen die Routen, tippe beim Gebiet in der App auf „Karte aktualisieren“.")
+      }
+    }
+  }
+
+  private var layers: some View {
+    Section("Auf der Karte") { MapLayerToggles(setup: setup, change: change) }
+  }
+
+  private var overlays: some View {
+    Section {
+      ForEach(MapOverlay.allCases) { overlay in
+        row(overlay.title, isChosen: overlay == setup.overlay) { change(\.overlay, overlay) }
+      }
+    } header: {
+      Text("Hänge")
+    } footer: {
+      VStack(alignment: .leading, spacing: 6) {
+        Text(
+          "Rot schraffiert: Höhe und Richtung, die der Lagebericht nennt, ab 30°. Blass: andere "
+            + "Hänge ab 30°. Auch sie sind nicht sicher.")
+        Text("Grau schraffiert: Der Bericht ist abgelaufen, höchstens von vorgestern.")
+        Text(
+          "Aus Höhen im Abstand von etwa 13 m: Kleine Stufen fehlen. "
+            + "Ersetzt weder den Lawinenlagebericht noch deinen Blick ins Gelände.")
+      }
+    }
+  }
+
+  private func change<Value>(_ part: WritableKeyPath<MapSetup, Value>, _ value: Value) {
+    var new = setup
+    new[keyPath: part] = value
+    change(new)
+  }
+
   private func row(_ title: String, isChosen: Bool, choose: @escaping () -> Void) -> some View {
-    Button {
-      choose()
-      onDone()
-    } label: {
+    Button(action: choose) {
       HStack {
         Text(title)
         Spacer()
         if isChosen { Image(systemName: "checkmark").foregroundStyle(.green) }
       }
-      .padding(.horizontal, 12)
-      .frame(maxWidth: .infinity, minHeight: 44)
-      .background(.gray.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
-      .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
     .accessibilityAddTraits(isChosen ? .isSelected : [])
+  }
+}
+
+/// What the vector map shows in the look that is chosen
+struct MapLayerToggles: View {
+  let setup: MapSetup
+  let change: (MapSetup) -> Void
+
+  var body: some View {
+    ForEach(setup.season.layers) { layer in
+      Toggle(
+        layer.title,
+        isOn: Binding(get: { setup.shows(layer) }, set: { change(setup.showing(layer, $0)) }))
+    }
   }
 }
 

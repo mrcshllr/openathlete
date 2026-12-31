@@ -5,6 +5,9 @@ import {
   useSavePlannedRouteMutation,
 } from '@/api/route';
 import { ConfirmAction } from '@/components/confirm-action';
+import { MapPicker } from '@/components/outdoor-map/map-picker';
+import { mapSportOfPlan } from '@/components/outdoor-map/map-sport-of-plan';
+import { outdoorMapsEnabled } from '@/components/outdoor-map/tile-maps';
 import { Button } from '@/components/ui/button';
 import { PageLoader } from '@/components/ui/loader';
 import { PageTitle } from '@/components/ui/page-title';
@@ -137,6 +140,7 @@ function Planner({
   const { plan, canUndo, draw, write, undo } = usePlan(initial, draftKey);
   const save = useSavePlannedRouteMutation(routeId);
   const [base, setBase] = useState<PlannerBase>('topo');
+  const sport = mapSportOfPlan(plan.profile);
   const [selected, setSelected] = useState<string | null>(null);
   const [straight, setStraight] = useState(false);
   const [here, setHere] = useState<[number, number] | null>(null);
@@ -262,6 +266,7 @@ function Planner({
         <div className="relative min-h-0 flex-[11] md:flex-1">
           <PlannerMap
             base={base}
+            sport={sport}
             points={points}
             legs={drawn}
             selected={selected}
@@ -313,12 +318,16 @@ function Planner({
               label={m.route_planner_locate()}
               onClick={locate}
             />
-            <Tool
-              icon={Mountain}
-              label={m.route_planner_topo()}
-              pressed={base === 'topo'}
-              onClick={() => setBase(base === 'topo' ? 'streets' : 'topo')}
-            />
+            {outdoorMapsEnabled() ? (
+              <MapPicker sport={sport} without={['gradient']} />
+            ) : (
+              <Tool
+                icon={Mountain}
+                label={m.route_planner_topo()}
+                pressed={base === 'topo'}
+                onClick={() => setBase(base === 'topo' ? 'streets' : 'topo')}
+              />
+            )}
             <Tool
               icon={Eraser}
               label={m.route_planner_clear()}

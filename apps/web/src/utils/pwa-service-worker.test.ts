@@ -91,7 +91,13 @@ function setup() {
   };
   const fetchEvent = (path: string, extra: Record<string, unknown> = {}) =>
     dispatch('fetch', {
-      request: { method: 'GET', url: ORIGIN + path, mode: 'cors', ...extra },
+      request: {
+        method: 'GET',
+        url: ORIGIN + path,
+        mode: 'cors',
+        headers: new Headers(),
+        ...extra,
+      },
     });
   return {
     stores,
@@ -131,6 +137,15 @@ describe('service worker', () => {
       mode: 'navigate',
     });
     expect(offline?.body).toBe('network:/index.html');
+  });
+
+  it('leaves parts of a file to the browser', async () => {
+    const sw = setup();
+    const answer = await sw.fetchEvent('/assets/ski-runs-1a2b.bin', {
+      headers: new Headers({ range: 'bytes=0-7' }),
+    });
+    expect(answer).toBeUndefined();
+    expect(sw.requests).toEqual([]);
   });
 
   it('fetches hashed build files once, then serves them from the cache', async () => {

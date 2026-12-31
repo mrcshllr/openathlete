@@ -82,7 +82,7 @@ main() {
 
   step "Oberfläche bauen (dauert ein paar Minuten)"
   cd apps/web
-  VITE_SATELLITE_MAP=true CAPACITOR=true NODE_OPTIONS=--max-old-space-size=4096 pnpm build
+  VITE_SATELLITE_MAP=true VITE_OUTDOOR_MAPS=true CAPACITOR=true NODE_OPTIONS=--max-old-space-size=4096 pnpm build
 
   # The project names this file, but it is never in the repository. The stand-in
   # has no Firebase project: the app runs with it, without push notifications.

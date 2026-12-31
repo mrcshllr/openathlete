@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { ChoiceChip } from '@/components/ui/choice-chip';
 import { m } from '@/paraglide/messages';
 import { Plus, Trash2 } from 'lucide-react';
 import { ReactNode, useState } from 'react';
@@ -8,6 +9,7 @@ import {
   WATCH_DEFAULT_INTERVAL_FIELDS,
   WATCH_DEFAULT_MAP_FIELDS,
   WATCH_DEFAULT_WAYPOINT_RADIUS,
+  WATCH_MAP_LAYERS,
   WATCH_MAP_OVERLAYS,
   WATCH_MAP_SEASONS,
   WATCH_MAX_FIELDS,
@@ -16,11 +18,16 @@ import {
   WATCH_MAX_PAGES,
   WATCH_NGP_WINDOWS,
   WATCH_WAYPOINT_RADII,
+  WatchMapLayer,
   WatchSportSettings,
   resizeWatchPage,
 } from '@openathlete/shared';
 
-import { SettingsPanel, SettingsSection } from '../settings-section';
+import {
+  SettingsPanel,
+  SettingsRow,
+  SettingsSection,
+} from '../settings-section';
 import { WatchFieldDialog } from './watch-field-dialog';
 import { lapLabel } from './watch-labels';
 import { WatchLimitInput } from './watch-limit-input';
@@ -61,10 +68,29 @@ const seasonLabel = (season: string): string => {
       return m.watch_map_season_summer();
     case 'winter':
       return m.watch_map_season_winter();
+    case 'bike':
+      return m.watch_map_season_bike();
     default:
       return season;
   }
 };
+
+const LAYER_LABELS: Record<WatchMapLayer, () => string> = {
+  contours: () => m.map_layer_contours(),
+  hikingRoutes: () => m.watch_map_layer_hiking_routes(),
+  cycleRoutes: () => m.map_layer_cycle_routes(),
+  mtbRoutes: () => m.map_layer_mtb_routes(),
+  skiTours: () => m.map_layer_ski_tours(),
+  pistes: () => m.map_layer_pistes(),
+  nordic: () => m.map_layer_nordic(),
+  pois: () => m.watch_map_layer_pois(),
+};
+
+/** A look only a newer watch app knows has layers this app does not */
+const layersOf = (season: string): readonly WatchMapLayer[] =>
+  WATCH_MAP_SEASONS.flatMap((known) =>
+    known === season ? [...WATCH_MAP_LAYERS[known]] : [],
+  );
 
 export function PagesPage({ settings, update }: SportPageProps) {
   return (
@@ -93,11 +119,13 @@ export function MapPage({ settings, update }: SportPageProps) {
       turns={settings.mapHeadingUp ?? false}
       season={settings.mapSeason ?? 'summer'}
       overlay={settings.mapOverlay ?? 'none'}
+      hidden={settings.mapHiddenLayers ?? []}
       fields={settings.mapFields ?? [...WATCH_DEFAULT_MAP_FIELDS]}
       onShow={(showMap) => update({ showMap })}
       onTurn={(mapHeadingUp) => update({ mapHeadingUp })}
       onSeason={(mapSeason) => update({ mapSeason })}
       onOverlay={(mapOverlay) => update({ mapOverlay })}
+      onHidden={(mapHiddenLayers) => update({ mapHiddenLayers })}
       onChange={(mapFields) => update({ mapFields })}
     />
   );
@@ -396,22 +424,26 @@ function MapSection({
   turns,
   season,
   overlay,
+  hidden,
   fields,
   onShow,
   onTurn,
   onSeason,
   onOverlay,
+  onHidden,
   onChange,
 }: {
   shown: boolean;
   turns: boolean;
   season: string;
   overlay: string;
+  hidden: string[];
   fields: string[];
   onShow: (shown: boolean) => void;
   onTurn: (turns: boolean) => void;
   onSeason: (season: string) => void;
   onOverlay: (overlay: string) => void;
+  onHidden: (hidden: string[]) => void;
   onChange: (fields: string[]) => void;
 }) {
   const [slot, setSlot] = useState<number | null>(null);
@@ -443,6 +475,35 @@ function MapSection({
               label={seasonLabel}
               onChange={onSeason}
             />
+            {layersOf(season).length > 0 && (
+              <SettingsRow
+                stacked
+                className="sm:flex-col sm:items-stretch"
+                title={m.watch_map_layers()}
+                description={m.watch_map_layers_hint()}
+              >
+                <div
+                  role="group"
+                  aria-label={m.watch_map_layers()}
+                  className="flex flex-wrap gap-2"
+                >
+                  {layersOf(season).map((layer) => (
+                    <ChoiceChip
+                      key={layer}
+                      label={LAYER_LABELS[layer]()}
+                      selected={!hidden.includes(layer)}
+                      onToggle={() =>
+                        onHidden(
+                          hidden.includes(layer)
+                            ? hidden.filter((other) => other !== layer)
+                            : [...hidden, layer],
+                        )
+                      }
+                    />
+                  ))}
+                </div>
+              </SettingsRow>
+            )}
             <ChoiceRow
               id="watch-map-overlay"
               title={m.watch_map_overlay()}

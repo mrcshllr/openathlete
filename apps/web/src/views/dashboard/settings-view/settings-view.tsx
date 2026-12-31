@@ -19,6 +19,7 @@ import { ContributeTab } from './contribute-tab';
 import { EquipmentTab } from './equipment-tab';
 import { ImportTab } from './import-tab';
 import { InvitationsTab } from './invitations-tab';
+import { MapsTab } from './maps-tab';
 import { ProfileTab } from './profile-tab';
 import { RoutesTab } from './routes/routes-tab';
 import { SettingsNav } from './settings-nav';
@@ -32,6 +33,7 @@ const TAB_PAGES: Record<string, ComponentType> = {
   import: ImportTab,
   watch: WatchTab,
   routes: RoutesTab,
+  maps: MapsTab,
   profile: ProfileTab,
   equipment: EquipmentTab,
   training_zones: TrainingZonesTab,

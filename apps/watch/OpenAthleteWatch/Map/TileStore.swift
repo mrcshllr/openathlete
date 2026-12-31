@@ -195,7 +195,7 @@ final class TileStore {
   }
 
   /// The official maps the server builds the offline maps from (MAP_SOURCES)
-  private static let offlineAttribution = "© Bayer. Vermessungsverwaltung · BKG\nDatenquelle: basemap.at"
+  private static let offlineAttribution = "© Bayer. Vermessungsverwaltung · BKG · IGN · swisstopo\nDatenquelle: basemap.at · Autonome Provinz Bozen"
 
   /// A map was loaded or removed: what is in memory is looked up again
   func offlineMapsChanged() {

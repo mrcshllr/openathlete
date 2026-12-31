@@ -67,8 +67,9 @@ final class OfflineMaps {
     directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("Maps", isDirectory: true))
 
-  /// The server's map sources lie on each other in these layers (MAP_SOURCES)
-  static let layers = 0...1
+  /// The layers of the server's map sources (MAP_SOURCES), the lowest first:
+  /// where two maps meet at a border, those see-through beyond it lie on top
+  static let layers = [4, 3, 2, 0, 1]
   /// The zoom every map reaches; only the fine ones have one more
   /// (ROUTE_MAP_ZOOMS)
   static let closest = 16

@@ -46,6 +46,9 @@ ARG VITE_FIREBASE_APP_ID
 # "true" offers Esri's satellite images on the statistics maps. Unset, the
 # app never contacts that host.
 ARG VITE_SATELLITE_MAP
+# "true" offers the outdoor and official maps by sport. Unset, the app never
+# contacts their hosts.
+ARG VITE_OUTDOOR_MAPS
 
 WORKDIR /app/apps/web
 # Node's default heap (about 2 GB on a small builder) runs out on World's bundle

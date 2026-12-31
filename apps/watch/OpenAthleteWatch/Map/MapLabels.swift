@@ -30,6 +30,8 @@ struct MapLabel: Hashable {
     case poi(kind: String)
     case road
     case trail(color: String)
+    /// A bike route's number
+    case ride(kind: String)
     case contour
   }
 
@@ -116,7 +118,7 @@ struct LabelPlacer {
   /// The labels a tile of the data offers at a zoom
   static func candidates(
     in tile: VectorTile, of key: TileKey, zoom: Int,
-    places: Set<MapPlace> = Set(MapPlace.allCases)
+    places: Set<MapPlace> = Set(MapPlace.allCases), setup: MapSetup = MapSetup()
   ) -> [Candidate] {
     let count = CGFloat(1 << key.z)
     func world(_ point: SIMD2<Float>) -> CGPoint {
@@ -140,7 +142,7 @@ struct LabelPlacer {
         MapLabel(look: isWater ? .water : .place(size: size), text: place.name), point,
         20 - size + place.rank)
     }
-    for poi in tile[.poi] {
+    for poi in tile[.poi] where setup.shows(.pois) {
       guard let point = poi.points.first, let (from, priority) = poiZooms[poi.kind],
         zoom >= from + max(0, min(2, poi.rank - 1)) || zoom >= 16,
         places.contains(MapPlace(kind: poi.kind))
@@ -154,13 +156,18 @@ struct LabelPlacer {
         point, priority + poi.rank)
     }
     if zoom >= 14 {
-      for trail in tile[.trail] where !trail.ref.isEmpty && trail.ref.count <= 5 {
+      for ride in tile[.cycle] where !ride.ref.isEmpty && ride.ref.count <= 5 {
+        guard setup.shows(ride.kind == "mtb" ? .mtbRoutes : .cycleRoutes) else { continue }
+        middle(of: ride).map { add(MapLabel(look: .ride(kind: ride.kind), text: ride.ref), $0, 30) }
+      }
+      for trail in tile[.trail]
+      where setup.shows(.hikingRoutes) && !trail.ref.isEmpty && trail.ref.count <= 5 {
         middle(of: trail).map {
           add(
             MapLabel(look: .trail(color: MapStyle.trailName(trail.color)), text: trail.ref), $0, 30)
         }
       }
-      for line in tile[.contour] {
+      for line in tile[.contour] where setup.shows(.contours) {
         guard let height = line.elevation, height % 100 == 0 else { continue }
         middle(of: line).map { add(MapLabel(look: .contour, text: String(height)), $0, 50) }
       }
