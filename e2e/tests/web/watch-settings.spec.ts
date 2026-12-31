@@ -20,15 +20,20 @@ test('sets up the data fields of the watch, which reads them back', async ({
   await page.getByRole('option', { name: 'Trail Running' }).click();
   await page.getByRole('link', { name: /^Data pages/ }).click();
 
-  await page.locator('#watch-field-count').click();
-  await page.getByRole('option', { name: '5', exact: true }).click();
+  await page.locator('[data-watch-page="1"]').click();
+  // The last row: the altitude in a picture, across the page
+  const row = page.locator('[data-watch-row="3"]');
+  await row.getByRole('button', { name: '1', exact: true }).click();
+  await row.getByRole('button', { name: 'Large' }).click();
   await page.locator('[data-watch-slot="4"]').click();
   const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Change field' }).click();
   await dialog.getByPlaceholder('Search fields').fill('altitude profile');
   await dialog
     .getByRole('option', { name: 'Altitude profile' })
     .first()
     .click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-watch-slot]')).toHaveCount(5);
   await expect(page.locator('[data-watch-slot="4"]')).toHaveAccessibleName(
@@ -59,6 +64,11 @@ test('sets up the data fields of the watch, which reads them back', async ({
       'distance',
       'time',
       'altitudeProfile',
+    ]);
+    expect(pages[0].rows).toEqual([
+      { count: 2, height: 'S' },
+      { count: 2, height: 'S' },
+      { count: 1, height: 'L' },
     ]);
   }).toPass({ timeout: 10_000 });
   expect(problems).toEqual([]);
