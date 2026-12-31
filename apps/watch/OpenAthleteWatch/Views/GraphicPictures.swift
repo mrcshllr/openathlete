@@ -19,14 +19,14 @@ struct GraphicPainter {
 
   // MARK: - Parts
 
-  private func bar(
+  func bar(
     _ context: GraphicsContext, _ rect: CGRect, _ color: Color, radius: CGFloat = 3
   ) {
     context.fill(
       Path(roundedRect: rect, cornerRadius: min(radius, rect.height / 2)), with: .color(color))
   }
 
-  private func text(
+  func text(
     _ context: GraphicsContext, _ words: String, at point: CGPoint, size: CGFloat = 11,
     color: Color = .white, anchor: UnitPoint = .center
   ) {
@@ -35,7 +35,7 @@ struct GraphicPainter {
       at: point, anchor: anchor)
   }
 
-  private func stroke(_ context: GraphicsContext, _ points: [CGPoint], _ color: Color) {
+  func stroke(_ context: GraphicsContext, _ points: [CGPoint], _ color: Color) {
     var line = Path()
     line.addLines(points)
     context.stroke(
@@ -455,7 +455,7 @@ struct GraphicPainter {
     }
   }
 
-  private func dot(_ context: GraphicsContext, at point: CGPoint, color: Color = .white) {
+  func dot(_ context: GraphicsContext, at point: CGPoint, color: Color = .white) {
     let radius: CGFloat = compact ? 2 : 4.5
     for (size, fill) in [(radius + 2, Color.black), (radius, color)] {
       context.fill(

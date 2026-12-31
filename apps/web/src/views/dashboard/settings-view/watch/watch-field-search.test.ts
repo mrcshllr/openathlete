@@ -30,6 +30,11 @@ describe('search for a field of the watch, in German', () => {
     ['steigungsbereinigt', 'gradeAdjustedPace'],
     ['Schrittfrequenz', 'cadence'],
     ['Uhrzeit', 'clock'],
+    ['Temperatur', 'temperature'],
+    ['Windchill', 'feelsLike'],
+    ['Regen', 'precipitationStart'],
+    ['Böen', 'gusts'],
+    ['Windrichtung', 'windCompass'],
     // Typos
     ['Kadnez', 'cadence'],
     ['Kaloren', 'calories'],

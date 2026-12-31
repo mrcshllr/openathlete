@@ -115,6 +115,20 @@ describe('watch settings', () => {
     );
   });
 
+  it('takes settings of a watch older than the weather', () => {
+    const { weatherPage, weatherAlerts, ...older } =
+      defaultWatchSportSettings('hiking');
+    expect([weatherPage, weatherAlerts]).toEqual([true, true]);
+    expect(watchSportSettingsSchema.parse(older)).toEqual(older);
+    expect(
+      watchSportSettingsSchema.parse({
+        ...older,
+        weatherPage: false,
+        weatherAlerts: false,
+      }),
+    ).toMatchObject({ weatherPage: false, weatherAlerts: false });
+  });
+
   it('lays the values under the map and of the interval page out in one row or two', () => {
     const rows = [1, 2, 3, 4, 5, 6].map((count) =>
       watchMapRows(Array<string>(count).fill('time')).map((row) => row.length),

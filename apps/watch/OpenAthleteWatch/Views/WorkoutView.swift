@@ -16,6 +16,7 @@ struct WorkoutView: View {
   @State private var isMapLarge = false
   @State private var isSettingUpMap = false
   @State private var isReadingBulletin = false
+  @State private var isReadingWeather = false
   @State private var isClimbZoomed = Self.startsZoomed
   @State private var isShowingSteps = false
 
@@ -29,11 +30,15 @@ struct WorkoutView: View {
   private static let mapPage = 200
   private static let profilePage = 300
   private static let climbPage = 301
+  private static let weatherPage = 400
 
   /// The first data page; the UI tests start on the one they look at
   private static var firstPage: Int {
     #if DEBUG
-      if WorkoutManager.isDemo { return max(1, UserDefaults.standard.integer(forKey: "demoPage")) }
+      if WorkoutManager.isDemo {
+        let demo = UserDefaults.standard
+        return demo.object(forKey: "demoPage") == nil ? 1 : demo.integer(forKey: "demoPage")
+      }
     #endif
     return 1
   }
@@ -69,6 +74,7 @@ struct WorkoutView: View {
       tags.append(Self.profilePage)
       if !profile.heights.climbs.isEmpty { tags.append(Self.climbPage) }
     }
+    if workout.settings.showsWeather { tags.append(Self.weatherPage) }
     // The last one: the crown zooms the map, and does not turn on from it
     if workout.settings.showMap { tags.append(Self.mapPage) }
     return tags
@@ -85,8 +91,11 @@ struct WorkoutView: View {
       ControlsView(
         selection: $selection, mainPage: mainPage,
         onSetUpMap: settings.showMap ? { isSettingUpMap = true } : nil,
-        onReadBulletin: hasBulletins ? { isReadingBulletin = true } : nil
-      ).tag(0)
+        onReadBulletin: hasBulletins ? { isReadingBulletin = true } : nil,
+        onReadWeather: settings.showsWeather ? { isReadingWeather = true } : nil
+      )
+      .environment(\.isPageShown, shows(0))
+      .tag(0)
       ForEach(Array(settings.pages.enumerated()), id: \.element.id) { index, page in
         DataPageView(page: page).environment(\.isPageShown, shows(index + 1)).tag(index + 1)
       }
@@ -104,6 +113,11 @@ struct WorkoutView: View {
             .environment(\.isPageShown, shows(Self.climbPage))
             .tag(Self.climbPage)
         }
+      }
+      if settings.showsWeather {
+        WeatherPage { isReadingWeather = true }
+          .environment(\.isPageShown, shows(Self.weatherPage))
+          .tag(Self.weatherPage)
       }
       if settings.showMap {
         MapPageView(camera: camera, isCovered: isMapLarge) { isMapLarge = true }
@@ -177,6 +191,7 @@ struct WorkoutView: View {
     .sheet(isPresented: $isReadingBulletin, onDismiss: { hasCrown = true }) {
       NavigationStack { AvalancheListView() }
     }
+    .sheet(isPresented: $isReadingWeather, onDismiss: { hasCrown = true }) { WeatherSheet() }
     .onAppear { showIntervalFirst() }
     // One listener for all pages, so that none of them can keep the crown
     .focusable()
@@ -199,6 +214,7 @@ struct WorkoutView: View {
   /// `WorkoutManager.pageValues`
   private func shows(_ page: Int) -> Bool {
     selection == page && !isMapLarge && !isSettingUpMap && !isReadingBulletin
+      && !isReadingWeather
   }
 
   /// Any bulletin on the watch can be read, whatever its age: its page says it
@@ -420,6 +436,8 @@ struct DataPageGrid: View {
 
   /// The field's own choice before the sport's
   private func tint(_ field: DataField, style: FieldStyle?) -> Color {
+    // An old forecast must not look like today's
+    if field.categories.contains(.weather), snapshot.weather?.age == .old { return .gray }
     switch style?.colour {
     case "white": return .primary
     case "quantity": return field.tint
@@ -645,19 +663,20 @@ struct CountdownOverlay: View {
 }
 
 /// Pause, lap, end, water lock, and beside them the map's settings and the
-/// avalanche bulletins, where there are any
+/// avalanche bulletins, where there are any; below them the weather in a line
 struct ControlsView: View {
   @Binding var selection: Int
   /// Where a tap on pause or lap leads back to
   let mainPage: Int
   let onSetUpMap: (() -> Void)?
   let onReadBulletin: (() -> Void)?
+  let onReadWeather: (() -> Void)?
   @Environment(WorkoutManager.self) private var workout
   @State private var confirmEnd = false
 
   var body: some View {
     // Not in a scroll view: it would take the crown from the pages
-    VStack(spacing: 8) {
+    VStack(spacing: isTight ? 5 : 8) {
       HStack(spacing: 8) {
         control(
           workout.state == .paused ? "Weiter" : "Pause",
@@ -692,6 +711,9 @@ struct ControlsView: View {
           Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
       }
+      if let onReadWeather {
+        WeatherLine(action: onReadWeather)
+      }
       HStack(spacing: 12) { SensorStates(sport: workout.sport, isShort: true) }
     }
     .padding(.top, 4)
@@ -702,18 +724,28 @@ struct ControlsView: View {
     }
   }
 
+  /// With the weather's line, the buttons leave it the room
+  private var isTight: Bool { onReadWeather != nil }
+  /// On the small watches, the symbols have to say it
+  private var hasCaptions: Bool {
+    !isTight || WKInterfaceDevice.current().screenBounds.height >= 220
+  }
+
   private func control(
     _ title: String, short: String? = nil, symbol: String, tint: Color, action: @escaping () -> Void
   ) -> some View {
-    VStack(spacing: 4) {
+    VStack(spacing: isTight ? 1 : 4) {
       Button(action: action) {
-        Image(systemName: symbol).font(.title2).frame(maxWidth: .infinity, minHeight: 44)
+        Image(systemName: symbol).font(isTight ? .title3 : .title2)
+          .frame(maxWidth: .infinity, minHeight: isTight ? 34 : 44)
       }
       .tint(tint)
       .accessibilityLabel(title)
       // Three in a row leave no room for a long word
-      Text(short ?? title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
-        .accessibilityHidden(true)
+      if hasCaptions {
+        Text(short ?? title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+          .accessibilityHidden(true)
+      }
     }
   }
 }

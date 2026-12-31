@@ -125,6 +125,9 @@ struct RecordingState: Codable {
   var follower: RouteFollower.State?
   var barometer: Barometer
   var altitudeLevel: AltitudeLevel
+  /// Both missing from a recording an older version began
+  var pressure: PressureTrend?
+  var weatherWatch: WeatherWatch?
 }
 
 /// A recording found on the watch that nobody ended

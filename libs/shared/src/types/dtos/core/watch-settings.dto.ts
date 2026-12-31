@@ -36,6 +36,7 @@ export const WATCH_FIELD_CATEGORIES = [
   'lap',
   'session',
   'route',
+  'weather',
   'other',
 ] as const;
 
@@ -137,6 +138,13 @@ export const WATCH_FIELDS = {
   lapRace: ['graphic', 'lap', 'distance'],
   goalRings: ['graphic', 'session'],
   paceHeartRate: ['graphic', 'heartRate', 'pace'],
+  temperature: ['weather'],
+  feelsLike: ['weather'],
+  gusts: ['weather'],
+  precipitationStart: ['weather'],
+  precipitationBars: ['graphic', 'weather'],
+  weatherProfile: ['graphic', 'weather', 'route'],
+  windCompass: ['graphic', 'weather'],
 } as const satisfies Record<string, readonly WatchFieldCategory[]>;
 
 export type WatchField = keyof typeof WATCH_FIELDS;
@@ -291,6 +299,13 @@ export const watchSportSettingsSchema = z.object({
   climbAlerts: z.boolean().optional(),
   /** Vibrate before a route passes ground of 35 degrees and more */
   steepAlerts: z.boolean().optional(),
+  /**
+   * The page with the weather, and its line under the controls. Left out, like
+   * the next one, by a watch app older than them.
+   */
+  weatherPage: z.boolean().optional(),
+  /** Vibrate before rain, snow, strong gusts and thunderstorms */
+  weatherAlerts: z.boolean().optional(),
   showMap: z.boolean(),
   /**
    * The map turns with the athlete, else north stays up. Left out by a watch
@@ -481,6 +496,8 @@ export function defaultWatchSportSettings(
     routeProfile: true,
     climbAlerts: true,
     steepAlerts: false,
+    weatherPage: true,
+    weatherAlerts: true,
     showMap: true,
     mapHeadingUp: false,
     mapOverlay: 'none',

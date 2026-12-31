@@ -43,6 +43,9 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
   // Graphic fields, added later
   case lapHeartRateBars, paceTarget, kilometerBars, climbRateBars, routeProgress
   case routeWaypoints, bestPower, cadenceTarget, lapRace, goalRings, paceHeartRate
+  // Weather
+  case temperature, feelsLike, gusts, precipitationStart
+  case precipitationBars, weatherProfile, windCompass
 
   var id: String { rawValue }
 
@@ -61,6 +64,7 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case lap = "Runde"
     case session = "Intervall"
     case route = "Route"
+    case weather = "Wetter"
     case other = "Sonstiges"
     var id: String { rawValue }
   }
@@ -118,6 +122,9 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lapRace: return [.graphic, .lap, .distance]
     case .goalRings: return [.graphic, .session]
     case .paceHeartRate: return [.graphic, .heartRate, .pace]
+    case .temperature, .feelsLike, .gusts, .precipitationStart: return [.weather]
+    case .precipitationBars, .windCompass: return [.graphic, .weather]
+    case .weatherProfile: return [.graphic, .weather, .route]
     }
   }
 
@@ -224,6 +231,13 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lapRace: return "Rennen gegen letzte Runde"
     case .goalRings: return "Zielringe"
     case .paceHeartRate: return "Puls und Pace"
+    case .temperature: return "Temperatur"
+    case .feelsLike: return "Gefühlte Temperatur"
+    case .gusts: return "Böen"
+    case .precipitationStart: return "Regen oder Schnee ab"
+    case .precipitationBars: return "Niederschlag 2 Stunden"
+    case .weatherProfile: return "Wetter im Höhenprofil"
+    case .windCompass: return "Wind zur Laufrichtung"
     }
   }
 
@@ -324,6 +338,14 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
     case .lapRace: return "GEGEN LR"
     case .goalRings: return "ZIELE"
     case .paceHeartRate: return "ENTKOPPLUNG"
+    case .temperature: return "TEMPERATUR"
+    case .feelsLike: return "GEFÜHLT"
+    case .gusts: return "BÖEN"
+    // SCHNEE AB, REGEN BIS …, by what is foreseen
+    case .precipitationStart: return "NIEDERSCHLAG"
+    case .precipitationBars: return "NIEDERSCHL."
+    case .weatherProfile: return "NULL GRAD"
+    case .windCompass: return "BÖEN"
     }
   }
 
@@ -351,6 +373,12 @@ enum DataField: String, CaseIterable, Codable, Identifiable, Hashable {
       return "Beste Watt über 5 s, 1, 5 und 20 min, daneben deine Bestmarke"
     case .paceHeartRate:
       return "Gehen die Linien auseinander, kostet die gleiche Pace mehr Puls"
+    case .temperature, .feelsLike:
+      return "Vorhersage für deine Höhe, nicht gemessen"
+    case .weatherProfile:
+      return "Wo dich auf der Route Regen oder Schnee trifft, und die Nullgradgrenze"
+    case .windCompass:
+      return "Oben ist deine Richtung, der Pfeil zeigt, wohin der Wind bläst"
     default: return nil
     }
   }
@@ -553,6 +581,24 @@ extension DataField {
       return FieldValue(text: f.integer(part.done / part.goal * 100), unit: "%")
     case .paceHeartRate:
       return FieldValue(text: f.decimal(m.history?.decoupling, digits: 1), unit: "%")
+    case .temperature:
+      return FieldValue(text: WeatherStatus.degrees(m.weather?.now?.temperature))
+    case .feelsLike: return FieldValue(text: WeatherStatus.degrees(m.weather?.now?.feelsLike))
+    case .gusts, .windCompass:
+      return FieldValue(text: f.integer(m.weather?.now?.gusts), unit: "km/h")
+    case .precipitationStart:
+      guard let weather = m.weather, weather.now != nil else { return FieldValue(text: "--") }
+      guard let falling = weather.falling else { return FieldValue(text: "keiner") }
+      let name = falling.kind.title.uppercased()
+      return falling.isNow
+        ? FieldValue(text: falling.until.map(f.clock) ?? "jetzt", label: falling.until == nil ? name : "\(name) BIS")
+        : FieldValue(text: f.clock(falling.from), label: "\(name) AB")
+    case .precipitationBars:
+      guard let weather = m.weather, weather.now != nil else { return FieldValue(text: "--") }
+      guard let falling = weather.falling else { return FieldValue(text: "trocken") }
+      return FieldValue(text: falling.isNow ? "jetzt" : f.clock(falling.from))
+    case .weatherProfile:
+      return FieldValue(text: f.integer(m.weather?.now?.freezingLevel), unit: "m")
     }
   }
 

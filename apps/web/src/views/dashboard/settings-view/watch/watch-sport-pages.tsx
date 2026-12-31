@@ -200,6 +200,17 @@ export function AlertsPage(range: SportPageProps) {
           />
         </SettingsPanel>
       </SettingsSection>
+      <SettingsSection title={m.weather()}>
+        <SettingsPanel>
+          <SwitchRow
+            id="watch-weather-alerts"
+            title={m.watch_weather_alerts()}
+            description={m.watch_weather_alerts_description()}
+            checked={settings.weatherAlerts ?? true}
+            onChange={(weatherAlerts) => update({ weatherAlerts })}
+          />
+        </SettingsPanel>
+      </SettingsSection>
       <SettingsSection title={m.watch_alerts_in_session()}>
         <SettingsPanel>
           <SwitchRow

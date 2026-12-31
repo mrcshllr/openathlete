@@ -14,7 +14,8 @@ Nur in diesem Fork: das Hauptprojekt hat eine eigene Watch-App vorerst zurückge
 - **Datenseiten:** 1 bis 5 Seiten je Sportart, jede mit 1 bis 8 Feldern. Eingestellt
   werden sie auf der Uhr unter „Datenseiten“: Seite antippen, dann ein Feld in der Vorschau
   lange drücken. Die Auswahl ist nach Rubriken gruppiert (Grafik, Zeit, Distanz, Pace,
-  Geschwindigkeit, Höhe, Puls, Leistung, Kadenz & Laufstil, Runde, Intervall, Route, Sonstiges).
+  Geschwindigkeit, Höhe, Puls, Leistung, Kadenz & Laufstil, Runde, Intervall, Route, Wetter,
+  Sonstiges).
   Ein Feld, das zu mehreren Rubriken passt (VAM etwa zu Höhe und Geschwindigkeit), steht
   in jeder davon. Die Ziffern werden so groß gezeichnet, wie es die Zahl der Felder zulässt;
   bei 5 und 7 Feldern steht das einzelne Feld groß unten in der Mitte.
@@ -220,6 +221,33 @@ Server, der sie aus den amtlichen Karten baut: Bayern (DTK, Bayerische
 Vermessungsverwaltung, CC BY 4.0) und Österreich (basemap.at, CC BY 4.0), an der Grenze
 zusammengesetzt. Woanders gibt es keine. Beim Laden muss die App offen bleiben; unterbrochen
 macht sie beim nächsten Öffnen weiter. Wo die Offline-Karte liegt, zeigt die Uhr immer sie.
+
+### Wetter
+
+Während der Aufzeichnung holt die Uhr alle 30 Minuten das Wetter für deinen Ort, deine Höhe und die
+nächsten Wegpunkte der Route (nach 5 km oder 400 Höhenmetern schon früher). Es kommt über deinen
+Server (`weather-forecast`) von [Open-Meteo](https://open-meteo.com) (CC BY 4.0, nur für nicht
+kommerzielle Nutzung frei), amtliche Warnungen des Deutschen Wetterdienstes über Bright Sky. Die gibt
+es nur für Deutschland; anderswo zählt für Gewitter allein die Vorhersage. Der Server braucht dafür
+den Stand, der diese Schnittstelle kennt.
+
+- **Zeile auf der Steuerungsseite:** Temperatur, wann es regnet oder schneit, Böen. Antippen öffnet
+  die nächsten Stunden, daneben das Wetter an den Wegpunkten zu deiner Ankunftszeit und die Warnungen.
+- **Wetterseite** vor der Karte: jetzt und die nächsten 2 Stunden in Schritten von 15 Minuten.
+  Je Sportart abschaltbar („Wetterseite“), dann entfällt auch die Zeile.
+- **Felder:** Temperatur, gefühlte Temperatur, Böen, Beginn des Niederschlags; als Bild Niederschlag,
+  Wetter im Höhenprofil mit Nullgradgrenze und Wind zur Laufrichtung. Alle Werte sind Vorhersagen,
+  die Uhr misst nur den Luftdruck.
+- **Meldungen** (je Sportart „Wetterumschwung und Gewitter“): 20 Minuten vor Regen oder Schnee, vor
+  Böen ab 60 km/h und bis 3 Stunden vor einem Gewitter, mit dem Vergleich zu deiner Ankunft. Jede
+  Änderung wird einmal gemeldet. Ohne Netz kann eine Meldung ausbleiben.
+- **Alter:** Nach 1 Stunde wird alles grau und trägt seine Uhrzeit, nach 6 Stunden erscheint kein
+  Wetter mehr, nur noch der Trend des Luftdrucks der Uhr. Dafür rechnet sie die Höhe heraus; nach
+  vielen Höhenmetern sagt sie „unklar“, statt zu raten.
+
+`Weather/WeatherForecast.swift` rechnet aus der Vorhersage, was die Seiten zeigen,
+`Weather/WeatherStore.swift` holt und behält sie, `Weather/WeatherNotice.swift` entscheidet, was
+gemeldet wird, `Weather/PressureTrend.swift` wertet das Barometer aus.
 
 ### Karte
 
