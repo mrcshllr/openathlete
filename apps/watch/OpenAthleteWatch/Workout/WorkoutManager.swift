@@ -739,8 +739,11 @@ final class WorkoutManager: NSObject {
       WeatherStore.Place(coordinate: $0.coordinate, altitude: $0.altitude)
     }
     weather = WeatherStore.shared.usable(at: place).map { stored in
-      WeatherStatus(
-        stored.forecast, stops: stored.stops, at: now, altitude: currentAltitude, course: course,
+      // Until it is asked for again, it may hold the places of another route
+      let isOfRoute = stored.stops.allSatisfy(weatherStops.contains)
+      return WeatherStatus(
+        stored.forecast, stops: isOfRoute ? stored.stops : [], at: now, altitude: currentAltitude,
+        course: course,
         progress: follower?.progress, routeEnd: weatherStops.last?.distance
       ) { [follower] metres in follower?.time(to: metres).map { now + $0 } }
     }
