@@ -146,6 +146,10 @@ final class WorkoutManager: NSObject {
   // MARK: - Permissions
 
   func requestAuthorization() async {
+    #if DEBUG
+      // The dialogs outlive the app and would cover the next test's pictures
+      if Self.isUnderTest { return }
+    #endif
     guard HKHealthStore.isHealthDataAvailable() else { return }
     var identifiers: [HKQuantityTypeIdentifier] = [
       .heartRate, .activeEnergyBurned, .distanceWalkingRunning, .distanceCycling, .stepCount,
@@ -1367,6 +1371,8 @@ final class WorkoutManager: NSObject {
     /// The UI tests' recording: fixed figures and a line on the map, without
     /// Apple Health, the GPS or their permission dialogs
     static let isDemo = ProcessInfo.processInfo.arguments.contains("-demoRecording")
+    /// Any of the UI tests' views, without a recording too
+    static let isUnderTest = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-demo") }
 
     /// Metres above sea level along the demo route: level to the first
     /// waypoint, up to the second ever steeper, down, and up to the third

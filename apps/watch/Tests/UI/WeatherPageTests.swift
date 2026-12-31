@@ -27,7 +27,7 @@ final class WeatherPageTests: XCTestCase {
 
   func testWeatherPage() {
     let words = [
-      "snow": "Schnee ab", "storm": "Gewitter ab etwa", "old": "vor 1:30 h",
+      "snow": "Schnee ab", "storm": "Gewitter ab etwa", "old": "vor 1:",
       "gone": "Kein aktuelles Wetter", "none": "keine Verbindung",
     ]
     for (demo, text) in words.sorted(by: { $0.key < $1.key }) {

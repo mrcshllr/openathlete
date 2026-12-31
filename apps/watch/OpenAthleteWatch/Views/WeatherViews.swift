@@ -356,7 +356,7 @@ private struct WeatherHours: View {
     .font(.system(size: 10))
     .foregroundStyle(.secondary)
     .padding(.top, 6)
-    .padding(.bottom, 14)
+    .padding(.bottom, 26)
   }
 }
 
@@ -377,7 +377,7 @@ private struct WeatherOnRoute: View {
                 ? GraphicPainter.warning : .secondary)
         }
         Text("Wetter: \(weather.sourceName), \(Format.clock(weather.asOf))")
-          .font(.system(size: 10)).foregroundStyle(.secondary).padding(.bottom, 14)
+          .font(.system(size: 10)).foregroundStyle(.secondary).padding(.bottom, 26)
       }
     }
     .accessibilityIdentifier("Wetter Route")
@@ -437,7 +437,7 @@ private struct WeatherWarnings: View {
           .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
         }
         Text("Quelle: Deutscher Wetterdienst, für dein Gebiet am Ort der Abfrage")
-          .font(.system(size: 10)).foregroundStyle(.secondary).padding(.bottom, 14)
+          .font(.system(size: 10)).foregroundStyle(.secondary).padding(.bottom, 26)
       }
     }
     .accessibilityIdentifier("Wetter Warnungen")
