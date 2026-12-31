@@ -299,14 +299,19 @@ final class MapPageTests: XCTestCase {
     close.tap()
   }
 
-  /// In steps shorter than a row: a list holds only the rows in sight, and a
-  /// swipe goes past them
+  /// A list holds only the rows in sight, and a drag carries on after the
+  /// finger is gone: in small steps, and back up when it went past the row
   private func scroll(to element: XCUIElement) {
-    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-    for _ in 0..<30 where !(element.exists && element.isHittable) {
-      start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -70)))
+    let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+    for step: CGFloat in [-45, 45] {
+      for _ in 0..<30 {
+        if element.exists, element.isHittable { return }
+        middle.press(
+          forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: step)))
+        usleep(400_000)
+      }
     }
-    if !element.exists { keep("Nicht gefunden: \(element)") }
+    keep("Nicht gefunden: \(element)")
   }
 
   private func page(_ tag: Int) -> XCUIElement { app.staticTexts["page-\(tag)"] }
