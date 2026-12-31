@@ -6,7 +6,7 @@ import { mapBoundsSchema } from './map-area.dto';
 export const AVALANCHE_BULLETIN_DAYS = 5;
 
 export const avalancheBulletinQuerySchema = z.object({
-  /** The warning services write each bulletin in both */
+  /** Most services write in both; some of the neighbours only come in English */
   lang: z.enum(['de', 'en']).default('de'),
   /** west,south,east,north: a map on the watch the server does not know */
   bbox: z

@@ -18,7 +18,7 @@ import {
   AVALANCHE_SERVICES,
   AvalancheService,
   ParsedBulletin,
-  bulletinUrl,
+  bulletinUrls,
   readBulletins,
 } from '../../helpers/avalanche-bulletin';
 import {
@@ -240,12 +240,25 @@ export class AvalancheBulletinService {
     return response.json();
   }
 
+  /** From the next place only when one does not answer, not when it has none */
+  private async loadFirst([url, ...others]: string[]): Promise<unknown | null> {
+    try {
+      return await this.load(url);
+    } catch (error) {
+      if (!others.length) throw error;
+      const file = await this.loadFirst(others).catch(() => null);
+      // "None" there does not tell that there is none here
+      if (file === null) throw error;
+      return file;
+    }
+  }
+
   private async loadBulletins(
     service: AvalancheService,
     day: string,
     lang: string,
   ) {
-    const file = await this.load(bulletinUrl(service, day, lang));
+    const file = await this.loadFirst(bulletinUrls(service, day, lang));
     if (file === null) return { value: [] };
     const { bulletins, isWhole } = readBulletins(file, service);
     if (!isWhole)
