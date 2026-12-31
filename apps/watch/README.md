@@ -260,11 +260,21 @@ keine Daten“ auf der Karte. Die Felder „Hang hier“ und „Hang Umkreis 50 
 Standort und die steilste Stelle ringsum. Die Höhen liegen etwa 13 m auseinander: Kleine Stufen und
 Felsbänder fehlen. Die Ebene ersetzt weder den Lawinenlagebericht noch den Blick ins Gelände.
 
-Die Vektorkarte gibt es als **Sommer- und Winterkarte**. Im Winter ist sie hell wie Schnee und zeigt
+Die Vektorkarte gibt es als **Sommer-, Winter- und Bikekarte**. Jede Sportart beginnt mit der Karte, die
+zu ihr passt. Im Winter ist sie hell wie Schnee und zeigt
 Skitouren (violett), Pisten in der Farbe ihrer Schwierigkeit, Loipen (türkis), Rodelbahnen (orange) und
 Lifte; Sommerwege treten zurück. Du wählst sie je Sportart an denselben Stellen wie die Ebenen, die auch
 über der Winterkarte liegen können. Neu laden musst du die Gebiete dafür nicht. Winterwanderwege,
 Schutzgebiete und Sperrungen sind in den Kartenpaketen noch nicht enthalten.
+
+Die Bikekarte zeigt markierte Radrouten und Radwege (pink) und MTB-Routen (orange) mit ihrer Nummer,
+unbefestigte Wege gestrichelt, schwere Trails ab S3 gepunktet und Wege mit Radverbot blass. Gebiete, die
+vor dem 31.12.2026 erstellt wurden, enthalten die Routen nicht: Erstelle sie in der App neu.
+
+**Während der Aktivität** stellst du die Karte über „Karte“ auf der Steuerungsseite (ganz links) oder mit
+dem Ebenen-Knopf auf der großen Karte ein: Kartenart, Kartenbild, was darauf zu sehen ist (Höhenlinien,
+Routen, Skitouren, Pisten, Loipen, Orte), Hangneigung oder Lawinenhänge und die Ausrichtung. Jede Änderung
+gilt sofort und auch für die nächste Aktivität dieser Sportart; sie steht danach auch in der App.
 
 Die Ebene **Lawinenhänge** schraffiert die Hänge ab 30°, deren Höhe und Richtung der Lawinenlagebericht
 nennt; die übrigen Hänge ab 30° sind blass. Eine Waldgrenze zählt vorsichtig ab 1600 m. Dein Server holt
@@ -284,7 +294,8 @@ Ob ein Bericht noch gilt, prüft die Uhr selbst:
 - Älter, noch nicht gültig oder keiner: nichts, und „Kein aktueller Lagebericht“ auf der Karte.
 
 „Lawinenlagebericht“ auf der Startseite zeigt je Region die letzten 5 Berichte zum Nachlesen, abgelaufene
-als solche.
+als solche. Während der Aktivität öffnest du sie mit „Lawinen“ auf der Steuerungsseite, in den
+Einstellungen der Karte oder durch Antippen der Lawinenstufe auf der großen Karte.
 
 Unter „Karten“ auf der Startseite der Uhr stehen die Gebiete mit ihrem Stand, Antippen zeigt eines
 auch ohne Aufzeichnung. Dort (und in der App) wählst du zwischen Vektorkarte und Bildkarte; die
