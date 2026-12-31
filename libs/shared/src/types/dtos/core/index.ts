@@ -43,6 +43,7 @@ export * from './instance.dto';
 export * from './calendar-display.dto';
 export * from './unit-system.dto';
 export * from './hidden-activity-tracks.dto';
+export * from './map-settings.dto';
 export * from './calendar-day.dto';
 export * from './season.dto';
 export * from './garmin-personal.dto';

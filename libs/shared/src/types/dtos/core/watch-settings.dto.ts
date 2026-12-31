@@ -177,8 +177,16 @@ export const WATCH_MAP_OVERLAYS = ['none', 'slope', 'avalanche'] as const;
 export type WatchMapOverlay = (typeof WATCH_MAP_OVERLAYS)[number];
 
 /** How the watch's vector map looks */
-export const WATCH_MAP_SEASONS = ['summer', 'winter'] as const;
+export const WATCH_MAP_SEASONS = ['summer', 'winter', 'bike'] as const;
 export type WatchMapSeason = (typeof WATCH_MAP_SEASONS)[number];
+
+/** What each look of the vector map can leave out */
+export const WATCH_MAP_LAYERS = {
+  summer: ['contours', 'hikingRoutes', 'pois'],
+  winter: ['contours', 'skiTours', 'pistes', 'nordic', 'pois'],
+  bike: ['contours', 'cycleRoutes', 'mtbRoutes', 'pois'],
+} as const satisfies Record<WatchMapSeason, readonly string[]>;
+export type WatchMapLayer = (typeof WATCH_MAP_LAYERS)[WatchMapSeason][number];
 
 /** Any name passes: a watch newer than the server may know fields it does not */
 const watchFieldNameSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
@@ -228,6 +236,11 @@ export const watchSportSettingsSchema = z.object({
   mapOverlay: watchFieldNameSchema.optional(),
   /** The look of the vector map (WATCH_MAP_SEASONS), as the overlay */
   mapSeason: watchFieldNameSchema.optional(),
+  /**
+   * What the vector map leaves out (WATCH_MAP_LAYERS), any name as with the
+   * fields. Left out by a watch app older than it.
+   */
+  mapHiddenLayers: z.array(watchFieldNameSchema).max(20).optional(),
   /** The values under the map; left out by a watch app older than them */
   mapFields: z
     .array(watchFieldNameSchema)
@@ -369,7 +382,8 @@ export function defaultWatchSportSettings(
     showMap: true,
     mapHeadingUp: false,
     mapOverlay: 'none',
-    mapSeason: 'summer',
+    mapSeason: kind === 'bike' ? 'bike' : kind === 'ski' ? 'winter' : 'summer',
+    mapHiddenLayers: [],
     mapFields: [...WATCH_DEFAULT_MAP_FIELDS],
     intervalFields: [...WATCH_DEFAULT_INTERVAL_FIELDS],
     intervalAlerts: true,

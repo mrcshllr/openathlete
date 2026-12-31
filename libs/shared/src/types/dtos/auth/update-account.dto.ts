@@ -5,6 +5,7 @@ import { accentThemeSchema } from '../../accent-themes';
 import { calendarDisplaySchema } from '../core/calendar-display.dto';
 import { coachDashboardSettingsSchema } from '../core/coach-dashboard-settings.dto';
 import { hiddenActivityTracksSchema } from '../core/hidden-activity-tracks.dto';
+import { mapSettingsSchema } from '../core/map-settings.dto';
 import { unitSystemSchema } from '../core/unit-system.dto';
 import { personNameSchema } from './person-name';
 import { trainingProfileSchema } from './training-profile.dto';
@@ -24,6 +25,8 @@ export const updateAccountDtoSchema = trainingProfileSchema.extend({
   coachDashboard: coachDashboardSettingsSchema.optional(),
   /** Tracks hidden from activity charts, per sport */
   hiddenActivityTracks: hiddenActivityTracksSchema.optional(),
+  /** The map and its overlays, per sport */
+  mapSettings: mapSettingsSchema.optional(),
   /** Onboarding tips and alerts about the account, by email */
   emailTips: z.boolean().optional(),
   /** Monthly recap by email */
