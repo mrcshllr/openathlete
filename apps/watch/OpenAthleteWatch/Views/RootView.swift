@@ -17,6 +17,7 @@ struct RootView: View {
     else { return }
     lastSync = Date()
     Task { await account.syncSettings() }
+    Task { await Outbox.shared.send() }
     Task { await RouteStore.shared.refresh() }
     Task {
       await VectorMapStore.shared.refresh()

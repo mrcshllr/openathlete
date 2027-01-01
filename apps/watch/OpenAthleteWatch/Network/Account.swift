@@ -299,6 +299,11 @@ final class Account {
     corrections.append(Correction(start: start, sport: sport.serverSport, name: name))
   }
 
+  /// The server has the recording from the watch itself
+  func dropCorrection(start: Date) {
+    corrections.removeAll { abs($0.start.timeIntervalSince(start)) < 1 }
+  }
+
   private struct ServerEvent: Decodable {
     var eventId: Int
     var type: String
@@ -315,7 +320,8 @@ final class Account {
     let parser = ISO8601DateFormatter()
     parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     let plain = ISO8601DateFormatter()
-    for correction in corrections {
+    let tried = corrections
+    for correction in tried {
       if Date().timeIntervalSince(correction.start) > 14 * 86400 { continue }
       do {
         let from = parser.string(from: correction.start.addingTimeInterval(-3600))
@@ -343,7 +349,9 @@ final class Account {
         waiting.append(correction)
       }
     }
-    corrections = waiting
+    // Some can have been added or dropped meanwhile
+    let done = Set(tried).subtracting(waiting)
+    corrections = corrections.filter { !done.contains($0) }
   }
 
   private static func escape(_ value: String) -> String {

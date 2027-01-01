@@ -755,6 +755,18 @@ struct SummaryView: View {
   let summary: WorkoutSummary
   @Environment(WorkoutManager.self) private var workout
 
+  private var delivery: String {
+    if !Account.shared.isSignedIn {
+      return "Nicht angemeldet: Die OpenAthlete-App auf dem iPhone holt das Training aus Apple Health."
+    }
+    if Outbox.shared.wasRefused {
+      return "Der Server nahm das Training nicht an. Die OpenAthlete-App auf dem iPhone holt es aus Apple Health."
+    }
+    return Outbox.shared.waiting.isEmpty
+      ? "In OpenAthlete angekommen."
+      : "Wird an OpenAthlete gesendet. Ohne Netz holt die Uhr das später nach."
+  }
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 6) {
@@ -799,7 +811,7 @@ struct SummaryView: View {
             .font(.caption2)
           }
         }
-        Text("Die OpenAthlete-App auf dem iPhone holt das Training aus Apple Health.")
+        Text(delivery)
           .font(.footnote).foregroundStyle(.secondary)
         Button("Fertig") { workout.reset() }.padding(.top, 4)
       }
