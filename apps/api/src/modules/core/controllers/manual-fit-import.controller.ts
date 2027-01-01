@@ -184,4 +184,38 @@ export class ManualFitImportController {
       body.workoutId,
     );
   }
+
+  @Post('watch-app')
+  @ApiOperation({
+    summary: 'Import a workout from the OpenAthlete Apple Watch app',
+    description:
+      'Sent by the watch app itself after a recording, without Apple Health and the iPhone. Same fields as Apple Health workouts; the laps of the TCX become the laps of the activity. The same workout again returns the existing activity. A copy from another source (Suunto, Garmin, Apple Health...) never refuses it: it is replaced in the background, its comments, answers and planned session move over.',
+  })
+  @ApiResponse({ status: 201, description: 'Imported, or already imported' })
+  @ApiResponse({
+    status: 400,
+    description: 'TCX_INVALID, TCX_NO_TIME or TCX_LIMIT',
+  })
+  @ApiResponse({ status: 403, description: 'No athlete profile' })
+  @ApiResponse({ status: 413, description: 'TCX_LIMIT: file too large' })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_MANUAL_FIT_BYTES, files: 1, fields: 3, parts: 5 },
+    }),
+  )
+  importWatchApp(
+    @JwtUser() user: AuthUser,
+    @UploadedFile() file: ManualFitFile | undefined,
+    @Body(new ZodValidationPipe(importAppleHealthWorkoutDtoSchema))
+    body: ImportAppleHealthWorkoutDto,
+  ) {
+    return this.service.importWatchApp(
+      user,
+      file,
+      body.name,
+      body.sport,
+      body.workoutId,
+    );
+  }
 }

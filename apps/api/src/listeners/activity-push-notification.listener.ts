@@ -25,9 +25,10 @@ export class ActivityPushNotificationListener {
 
   @OnEvent(ActivityImportedEvent.SLUG, { async: true })
   async handleActivityImported(event: ActivityImportedEvent) {
-    const { eventActivityId, eventId, bulkImport } = event.payload;
+    const { eventActivityId, eventId, bulkImport, replacesCopy } =
+      event.payload;
 
-    if (bulkImport) {
+    if (bulkImport || replacesCopy) {
       return;
     }
 

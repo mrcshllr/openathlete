@@ -34,11 +34,14 @@ function setup(
   {
     known = false,
     copy = null,
+    replaces = false,
     provider = ConnectorProvider.STRAVA,
     excludedSports = [],
   }: {
     known?: boolean;
     copy?: { eventId: number; eventActivityId: number } | null;
+    /** Apple Health's copy was saved before */
+    replaces?: boolean;
     provider?: ConnectorProvider;
     excludedSports?: SportType[];
   } = {},
@@ -63,7 +66,10 @@ function setup(
         .mockResolvedValue({ stream: {} }),
     },
   };
-  const duplicates = { findDuplicate: jest.fn().mockResolvedValue(copy) };
+  const duplicates = {
+    findDuplicate: jest.fn().mockResolvedValue(copy),
+    replacesCopy: jest.fn().mockResolvedValue(replaces),
+  };
   const strava = {
     importActivity: jest.fn().mockResolvedValue({ activity: saved, created }),
   };
@@ -138,6 +144,16 @@ describe('ActivityImportProcessor', () => {
     const { processor, emitter } = setup(true);
     await processor.process(job(true));
     expect(emitter.emit).not.toHaveBeenCalled();
+  });
+
+  it('tells the coach nothing new when it replaces a copy', async () => {
+    const { processor, emitter, queue } = setup(true, {
+      replaces: true,
+      provider: ConnectorProvider.STRAVA,
+    });
+    await processor.process(job());
+    expect(emitter.emit).not.toHaveBeenCalled();
+    expect(queue.addActivityProcessingJob).toHaveBeenCalledWith(31, 30, false);
   });
 
   it('skips an activity another source already saved', async () => {

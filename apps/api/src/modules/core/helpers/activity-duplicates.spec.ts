@@ -6,6 +6,7 @@ import {
   activitySource,
   findDuplicateGroups,
   isSameWorkout,
+  outranks,
   pickActivityToKeep,
 } from './activity-duplicates';
 
@@ -176,5 +177,33 @@ describe('pickActivityToKeep', () => {
       createdAt: new Date('2026-03-01T00:00:00Z'),
     });
     expect(pickActivityToKeep([later, first])).toBe(first);
+  });
+});
+
+describe('outranks', () => {
+  it("puts OpenAthlete's watch app first, then the watch brands, then Apple Health", () => {
+    for (const brand of ['SUUNTO', 'COROS', 'GARMIN', 'POLAR'] as const) {
+      expect(outranks('WATCH_APP', brand)).toBe(true);
+      expect(outranks(brand, 'WATCH_APP')).toBe(false);
+      expect(outranks(brand, 'APPLE_HEALTH')).toBe(true);
+      expect(outranks('APPLE_HEALTH', brand)).toBe(false);
+    }
+    expect(outranks('WATCH_APP', 'APPLE_HEALTH')).toBe(true);
+    expect(outranks('WATCH_APP', 'STRAVA')).toBe(true);
+    expect(outranks('WATCH_APP', 'FILE')).toBe(true);
+  });
+
+  it('leaves the first one between the others, and what was typed in', () => {
+    expect(outranks('SUUNTO', 'GARMIN')).toBe(false);
+    expect(outranks('SUUNTO', 'STRAVA')).toBe(false);
+    expect(outranks('STRAVA', 'APPLE_HEALTH')).toBe(false);
+    expect(outranks('WATCH_APP', 'WATCH_APP')).toBe(false);
+    expect(outranks('WATCH_APP', 'MANUAL')).toBe(false);
+  });
+
+  it('recognises the watch app by its external id', () => {
+    expect(
+      activitySource({ provider: null, externalId: 'openathlete-watch:1:a' }),
+    ).toBe('WATCH_APP');
   });
 });

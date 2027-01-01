@@ -11,6 +11,7 @@ import {
   activitySource,
   findDuplicateGroups,
   isSameWorkout,
+  outranks,
   pickActivityToKeep,
 } from '../helpers/activity-duplicates';
 import { EventService } from './event.service';
@@ -41,15 +42,39 @@ export class ActivityDuplicateService {
 
   /**
    * The athlete's activity from another source that records the same
-   * workout as `candidate`, if one is saved.
+   * workout as `candidate`, if one is saved that `candidate` does not replace.
    */
   async findDuplicate(
     athleteId: number,
     candidate: DuplicateCandidate,
     db: Db = this.prisma,
   ): Promise<{ eventId: number; eventActivityId: number } | null> {
+    const copies = await this.findCopies(athleteId, candidate, db);
+    const copy = copies.find(
+      ({ source }) => !outranks(candidate.source, source),
+    );
+    return copy
+      ? { eventId: copy.eventId, eventActivityId: copy.eventActivityId }
+      : null;
+  }
+
+  /** Whether `candidate` takes the place of a recording saved before it */
+  async replacesCopy(
+    athleteId: number,
+    candidate: DuplicateCandidate,
+    db: Db = this.prisma,
+  ): Promise<boolean> {
+    const copies = await this.findCopies(athleteId, candidate, db);
+    return copies.some(({ source }) => outranks(candidate.source, source));
+  }
+
+  private async findCopies(
+    athleteId: number,
+    candidate: DuplicateCandidate,
+    db: Db,
+  ) {
     const start = candidate.startDate.getTime();
-    if (!Number.isFinite(start)) return null;
+    if (!Number.isFinite(start)) return [];
     const nearby = await db.event.findMany({
       where: {
         athleteId,
@@ -74,22 +99,78 @@ export class ActivityDuplicateService {
       },
       orderBy: { eventId: 'asc' },
     });
-    for (const event of nearby) {
-      if (!event.activity) continue;
-      const saved: DuplicateCandidate = {
+    return nearby.flatMap((event) => {
+      if (!event.activity) return [];
+      const saved = {
         source: activitySource(event.activity),
         startDate: event.startDate,
         endDate: event.endDate,
         movingTime: event.activity.movingTime,
+        eventId: event.eventId,
+        eventActivityId: event.activity.eventActivityId,
       };
-      if (isSameWorkout(candidate, saved)) {
-        return {
-          eventId: event.eventId,
-          eventActivityId: event.activity.eventActivityId,
-        };
-      }
+      return isSameWorkout(candidate, saved) ? [saved] : [];
+    });
+  }
+
+  /**
+   * Removes the copies of a saved activity that it outranks. Comments, answers
+   * and links to planned sessions move to it. Called once its
+   * series are there: Garmin sends them after the summary, and until then the
+   * other copy is the better one. Returns how many were removed.
+   */
+  async replaceCopies(eventActivityId: number): Promise<number> {
+    const activity = await this.prisma.eventActivity.findUnique({
+      where: { eventActivityId },
+      select: {
+        provider: true,
+        externalId: true,
+        movingTime: true,
+        event: { select: { athleteId: true, startDate: true, endDate: true } },
+      },
+    });
+    const athleteId = activity?.event.athleteId;
+    if (!activity || !athleteId) return 0;
+    const source = activitySource(activity);
+    const copies = (
+      await this.findCopies(
+        athleteId,
+        {
+          source,
+          startDate: activity.event.startDate,
+          endDate: activity.event.endDate,
+          movingTime: activity.movingTime,
+        },
+        this.prisma,
+      )
+    ).filter((copy) => outranks(source, copy.source));
+    let removed = 0;
+    for (const copy of copies) {
+      if (
+        !(await this.hasSeries(eventActivityId)) &&
+        (await this.hasSeries(copy.eventActivityId))
+      )
+        continue;
+      await this.moveAdditions(eventActivityId, copy.eventActivityId);
+      await this.events.removeEvent(copy.eventId, { notify: false });
+      removed++;
+      this.logger.log(
+        `Athlete ${athleteId}: activity ${eventActivityId} (${source}) replaced ${copy.eventActivityId} (${copy.source})`,
+      );
     }
-    return null;
+    if (removed > 0)
+      this.calendarWebSocketService?.notifyWeeklyLoadUpdated(athleteId, {
+        reason: 'event_deleted',
+      });
+    return removed;
+  }
+
+  private async hasSeries(eventActivityId: number): Promise<boolean> {
+    const activity = await this.prisma.eventActivity.findUnique({
+      where: { eventActivityId },
+      select: { stream: true },
+    });
+    return Object.values((activity?.stream ?? {}) as object).some(Boolean);
   }
 
   /**
@@ -157,8 +238,11 @@ export class ActivityDuplicateService {
     for (const group of groups) {
       const kept = pickActivityToKeep(group);
       const others = group.filter((activity) => activity !== kept);
-      await this.moveLinks(kept, others);
       for (const activity of others) {
+        await this.moveAdditions(
+          kept.eventActivityId,
+          activity.eventActivityId,
+        );
         await this.events.removeEvent(activity.eventId, { notify: false });
         removed++;
       }
@@ -178,29 +262,140 @@ export class ActivityDuplicateService {
   }
 
   /**
-   * The planned session a deleted copy was linked to stays done: its link
-   * moves to the kept copy when that one has none.
+   * What the athlete and their coach added to a copy about to be deleted
+   * moves to the kept one, unless that has its own: the link to the planned
+   * session (which stays done) or race, comments, answers and notes.
    */
-  private async moveLinks(kept: GroupedActivity, others: GroupedActivity[]) {
-    if (kept.relatedTrainingId === null) {
-      const linked = others.find((other) => other.relatedTrainingId !== null);
-      if (linked?.relatedTrainingId) {
-        await this.prisma.eventTraining.update({
-          where: { eventTrainingId: linked.relatedTrainingId },
-          data: { relatedActivityId: kept.eventActivityId },
+  private async moveAdditions(keptId: number, copyId: number) {
+    await this.prisma.$transaction(async (tx) => {
+      const read = (eventActivityId: number) =>
+        tx.eventActivity.findUniqueOrThrow({
+          where: { eventActivityId },
+          select: {
+            description: true,
+            rpe: true,
+            carbsPerHour: true,
+            stomachTrouble: true,
+            isRace: true,
+            equipmentId: true,
+            feedbackSkipped: true,
+            feedbackAnalyzedAt: true,
+            strengthLog: true,
+            relatedTraining: { select: { eventTrainingId: true } },
+            relatedCompetition: { select: { eventCompetitionId: true } },
+            messageThread: { select: { messageThreadId: true } },
+            feedbackEmbedding: {
+              select: { activityFeedbackEmbeddingId: true },
+            },
+            feedbackQuestions: { select: { answerText: true } },
+          },
         });
-      }
-    }
-    if (kept.relatedCompetitionId === null) {
-      const linked = others.find(
-        (other) => other.relatedCompetitionId !== null,
-      );
-      if (linked?.relatedCompetitionId) {
-        await this.prisma.eventCompetition.update({
-          where: { eventCompetitionId: linked.relatedCompetitionId },
-          data: { relatedActivityId: kept.eventActivityId },
+      const kept = await read(keptId);
+      const copy = await read(copyId);
+
+      if (copy.relatedTraining && !kept.relatedTraining)
+        await tx.eventTraining.update({
+          where: { eventTrainingId: copy.relatedTraining.eventTrainingId },
+          data: { relatedActivityId: keptId },
         });
+      if (copy.relatedCompetition && !kept.relatedCompetition)
+        await tx.eventCompetition.update({
+          where: {
+            eventCompetitionId: copy.relatedCompetition.eventCompetitionId,
+          },
+          data: { relatedActivityId: keptId },
+        });
+
+      if (copy.messageThread && !kept.messageThread)
+        await tx.messageThread.update({
+          where: { messageThreadId: copy.messageThread.messageThreadId },
+          data: { eventActivityId: keptId },
+        });
+      else if (copy.messageThread && kept.messageThread)
+        await this.mergeThreads(
+          tx,
+          kept.messageThread.messageThreadId,
+          copy.messageThread.messageThreadId,
+        );
+
+      const answered = (activity: typeof kept) =>
+        activity.feedbackQuestions.some(({ answerText }) => answerText);
+      const takesAnswers =
+        copy.feedbackQuestions.length > 0 &&
+        (kept.feedbackQuestions.length === 0 ||
+          (answered(copy) && !answered(kept)));
+      if (takesAnswers) {
+        await tx.activityFeedbackQuestion.deleteMany({
+          where: { eventActivityId: keptId },
+        });
+        await tx.activityFeedbackQuestion.updateMany({
+          where: { eventActivityId: copyId },
+          data: { eventActivityId: keptId },
+        });
+        if (copy.feedbackEmbedding && !kept.feedbackEmbedding)
+          await tx.activityFeedbackEmbedding.update({
+            where: {
+              activityFeedbackEmbeddingId:
+                copy.feedbackEmbedding.activityFeedbackEmbeddingId,
+            },
+            data: { eventActivityId: keptId },
+          });
       }
-    }
+      await tx.athleteInjury.updateMany({
+        where: { sourceActivityId: copyId },
+        data: { sourceActivityId: keptId },
+      });
+      await tx.garminPersonalItem.updateMany({
+        where: { eventActivityId: copyId },
+        data: { eventActivityId: keptId },
+      });
+
+      await tx.eventActivity.update({
+        where: { eventActivityId: keptId },
+        data: {
+          description: kept.description || copy.description,
+          rpe: kept.rpe ?? copy.rpe,
+          carbsPerHour: kept.carbsPerHour ?? copy.carbsPerHour,
+          stomachTrouble: kept.stomachTrouble ?? copy.stomachTrouble,
+          isRace: kept.isRace || copy.isRace,
+          equipmentId: kept.equipmentId ?? copy.equipmentId,
+          feedbackSkipped: kept.feedbackSkipped || copy.feedbackSkipped,
+          ...(takesAnswers
+            ? { feedbackAnalyzedAt: copy.feedbackAnalyzedAt }
+            : {}),
+          ...(kept.strengthLog === null && copy.strengthLog !== null
+            ? { strengthLog: copy.strengthLog as Prisma.InputJsonValue }
+            : {}),
+        },
+      });
+    });
+  }
+
+  /** Both copies have comments: one conversation, with everyone in it */
+  private async mergeThreads(
+    tx: Prisma.TransactionClient,
+    keptId: number,
+    copyId: number,
+  ) {
+    const participants = await tx.messageThreadParticipant.findMany({
+      where: { messageThreadId: copyId },
+      select: { userId: true, lastReadAt: true, lastNotificationAt: true },
+    });
+    await tx.messageThreadParticipant.createMany({
+      data: participants.map((participant) => ({
+        ...participant,
+        messageThreadId: keptId,
+      })),
+      skipDuplicates: true,
+    });
+    await tx.message.updateMany({
+      where: { messageThreadId: copyId },
+      data: { messageThreadId: keptId },
+    });
+    await tx.storedFile.updateMany({
+      where: { messageThreadId: copyId },
+      data: { messageThreadId: keptId },
+    });
+    await tx.messageThread.delete({ where: { messageThreadId: copyId } });
   }
 }

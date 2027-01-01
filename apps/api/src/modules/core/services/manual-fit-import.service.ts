@@ -23,6 +23,10 @@ import { CoachActivityNoticeEvent } from '../../../events/coach-activity-notice.
 import { AuthUser } from '../../auth/decorators/user.decorator';
 import { PrismaService } from '../../prisma/services/prisma.service';
 import { QueueService } from '../../queue/queue.service';
+import {
+  DuplicateCandidate,
+  WATCH_APP_ID_PREFIX,
+} from '../helpers/activity-duplicates';
 import { uncompressActivityStream } from '../helpers/activity-stream';
 import {
   MAX_MANUAL_FIT_BYTES,
@@ -171,6 +175,36 @@ export class ManualFitImportService {
   }
 
   /**
+   * A workout this fork's Apple Watch app sends itself, as TCX with its laps.
+   * It takes the place of the same workout from any other source, before or
+   * after: see `outranks`.
+   */
+  async importWatchApp(
+    user: AuthUser,
+    file: ManualFitFile | undefined,
+    name: string,
+    sport: SPORT_TYPE,
+    workoutId: string,
+  ) {
+    const athlete = await this.ownAthlete(user);
+    this.checkFile(file, 'TCX');
+    let tcx: ReturnType<typeof prepareManualTcx>;
+    try {
+      tcx = prepareManualTcx(file.buffer, sport);
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      throw new BadRequestException('TCX_INVALID');
+    }
+    return this.save(athlete, tcx, file, name, 'TCX', {
+      source: {
+        provider: null,
+        externalId: `${WATCH_APP_ID_PREFIX}${athlete.athleteId}:${workoutId.toLowerCase()}`,
+      },
+      fromWatchApp: true,
+    });
+  }
+
+  /**
    * A recorded file brought by an import from another platform, for an
    * athlete the caller may already write to. Handled as history: no coach
    * notice, processed with the bulk priority. A multisport FIT becomes one
@@ -308,7 +342,8 @@ export class ManualFitImportService {
       /** Which sport of a multisport file: each has an id of its own */
       part?: number;
       /** A connector's own id, instead of the file's hash */
-      source?: { provider: ConnectorProvider; externalId: string };
+      source?: { provider: ConnectorProvider | null; externalId: string };
+      fromWatchApp?: boolean;
     } = {},
   ) {
     const externalId =
@@ -354,31 +389,44 @@ export class ManualFitImportService {
                 },
               });
             }
-            return { activity: existing, alreadyImported: true };
+            return {
+              activity: existing,
+              alreadyImported: true,
+              replaces: false,
+            };
           }
-          const sameStart = await tx.event.findFirst({
-            where: {
-              athleteId: athlete.athleteId,
-              type: 'ACTIVITY',
-              startDate: fit.startDate,
-            },
-          });
+          const candidate: DuplicateCandidate = {
+            source: options.fromWatchApp ? 'WATCH_APP' : (provider ?? 'FILE'),
+            startDate: fit.startDate,
+            endDate: fit.endDate,
+            movingTime: fit.activity.movingTime,
+          };
+          // The watch app's recording is never refused for another one's sake
+          const sameStart = options.fromWatchApp
+            ? null
+            : await tx.event.findFirst({
+                where: {
+                  athleteId: athlete.athleteId,
+                  type: 'ACTIVITY',
+                  startDate: fit.startDate,
+                },
+              });
           // The same workout synced from a provider, which started within
           // minutes of the file and lasted as long, is refused too
           const syncedCopy =
             sameStart ??
             (await this.duplicates.findDuplicate(
               athlete.athleteId,
-              {
-                source: provider ?? 'FILE',
-                startDate: fit.startDate,
-                endDate: fit.endDate,
-                movingTime: fit.activity.movingTime,
-              },
+              candidate,
               tx,
             ));
           if (syncedCopy)
             throw new ConflictException(`${format}_DUPLICATE_TIME`);
+          const replaces = await this.duplicates.replacesCopy(
+            athlete.athleteId,
+            candidate,
+            tx,
+          );
           const event = await tx.event.create({
             data: {
               athleteId: athlete.athleteId,
@@ -394,6 +442,9 @@ export class ManualFitImportService {
                     : {}),
                   externalId,
                   provider,
+                  ...(options.fromWatchApp
+                    ? { deviceName: 'Apple Watch' }
+                    : {}),
                   stream: fit.details
                     .stream as unknown as Prisma.InputJsonObject,
                   segments: { create: fit.details.segments },
@@ -405,6 +456,7 @@ export class ManualFitImportService {
           return {
             activity: { ...event.activity!, event },
             alreadyImported: false,
+            replaces,
           };
         },
         { timeout: 15000 },
@@ -421,7 +473,7 @@ export class ManualFitImportService {
         throw error;
       const existing = await findExisting();
       if (!existing) throw new ConflictException(`${format}_CONFLICT`);
-      saved = { activity: existing, alreadyImported: true };
+      saved = { activity: existing, alreadyImported: true, replaces: false };
     }
     // Apps send activities as they are recorded, as provider webhooks do: the
     // same age rule tells them from an archive uploaded at once
@@ -429,7 +481,8 @@ export class ManualFitImportService {
       !options.history &&
       !saved.alreadyImported &&
       isRecentActivity(saved.activity.event.startDate);
-    if (isNew)
+    // The coach was told when the copy it replaces came
+    if (isNew && !saved.replaces)
       this.emitter?.emit(
         CoachActivityNoticeEvent.SLUG,
         new CoachActivityNoticeEvent({

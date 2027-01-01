@@ -209,7 +209,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = OpenAthlete;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "OpenAthlete verbindet deinen Laufsensor, deinen HF-Gurt und deinen Radsensor.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "OpenAthlete liest Puls, Leistung und Distanz während der Aufzeichnung.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "OpenAthlete speichert deine Aufzeichnungen als Training in Apple Health, von dort holt sie die OpenAthlete-App auf dem iPhone.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "OpenAthlete speichert deine Aufzeichnungen als Training in Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "OpenAthlete zeichnet deine Strecke auf und zeigt sie auf der Karte.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "OpenAthlete misst mit dem Höhenmesser Auf- und Abstieg.";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(PRODUCT_BUNDLE_IDENTIFIER:base)";
@@ -245,7 +245,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = OpenAthlete;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "OpenAthlete verbindet deinen Laufsensor, deinen HF-Gurt und deinen Radsensor.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "OpenAthlete liest Puls, Leistung und Distanz während der Aufzeichnung.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "OpenAthlete speichert deine Aufzeichnungen als Training in Apple Health, von dort holt sie die OpenAthlete-App auf dem iPhone.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "OpenAthlete speichert deine Aufzeichnungen als Training in Apple Health.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "OpenAthlete zeichnet deine Strecke auf und zeigt sie auf der Karte.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "OpenAthlete misst mit dem Höhenmesser Auf- und Abstieg.";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(PRODUCT_BUNDLE_IDENTIFIER:base)";

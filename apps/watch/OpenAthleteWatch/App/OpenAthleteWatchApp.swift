@@ -32,6 +32,9 @@ final class AppDelegate: NSObject, WKApplicationDelegate {
       case let task as WKURLSessionRefreshBackgroundTask
       where task.sessionIdentifier == MapDownloads.sessionId:
         takeMaps(of: task)
+      case let task as WKURLSessionRefreshBackgroundTask
+      where task.sessionIdentifier == Outbox.sessionId:
+        takeAnswers(of: task)
       case let task as WKSnapshotRefreshBackgroundTask:
         task.setTaskCompleted(
           restoredDefaultState: true, estimatedSnapshotExpiration: .distantFuture, userInfo: nil)
@@ -57,6 +60,18 @@ final class AppDelegate: NSObject, WKApplicationDelegate {
         finish()
       }
     }
+  }
+
+  /// The server answered to a recording while the app was closed
+  private func takeAnswers(of task: WKURLSessionRefreshBackgroundTask) {
+    var isDone = false
+    let finish = {
+      guard !isDone else { return }
+      isDone = true
+      task.setTaskCompletedWithSnapshot(false)
+    }
+    task.expirationHandler = { DispatchQueue.main.async(execute: finish) }
+    Outbox.shared.whenTold(finish)
   }
 
   private func recover() {

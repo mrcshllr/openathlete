@@ -357,8 +357,15 @@ lange die Uhr für eine Kachel braucht.
 ## Wie die Aufzeichnung nach OpenAthlete kommt
 
 1. Die Uhr speichert das Training mit Spur in Apple Health.
-2. Die OpenAthlete-App auf dem iPhone importiert es von dort (Apple-Health-Synchronisierung).
-3. Apple Health kennt kein Trailrunning, keine Skitour, kein Skating, kein Gravel und kein
+2. Sie schickt es gleich danach selbst an den Server (`POST /activity-import/watch-app`), als TCX mit
+   Runden und Intervallschritten, Sportart und Titel (`Workout/WorkoutFile.swift`,
+   `Network/Outbox.swift`). Das läuft im Hintergrund weiter. Ohne Netz bleibt es auf der Uhr, bis
+   der Server es hat, höchstens zwei Wochen; versucht wird es bei jedem Öffnen der App.
+3. Dasselbe Training aus mehreren Quellen behält der Server einmal, egal was zuerst ankommt:
+   **Watch-App vor Suunto, Coros, Garmin und Polar vor Apple Health**. Kommentare, Antworten und die geplante
+   Einheit ziehen zur besseren Fassung um (`outranks` und `replaceCopies` im Server).
+4. Als Reserve importiert die OpenAthlete-App auf dem iPhone das Training aus Apple Health, etwa bei
+   einem Server ohne diese Schnittstelle. Apple Health kennt kein Trailrunning, keine Skitour, kein Skating, kein Gravel und kein
    MTB. Deshalb setzt die Uhr nach dem Import Sportart und Titel auf dem Server selbst.
    Das versucht sie bei jedem Öffnen erneut, bis zu zwei Wochen lang.
 

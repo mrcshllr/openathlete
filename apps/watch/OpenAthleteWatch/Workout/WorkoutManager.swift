@@ -22,8 +22,9 @@ struct WorkoutSummary {
 
 /// Records a workout: Apple Health's session and builder for pulse, energy,
 /// distance and power, the GPS for the route, the barometer for altitude.
-/// The workout is saved to Apple Health with its route; the iPhone app
-/// imports it into OpenAthlete from there.
+/// The workout is saved to Apple Health with its route, and sent to
+/// OpenAthlete from there (Outbox). Should that fail, the iPhone app imports
+/// it from Apple Health.
 @Observable
 final class WorkoutManager: NSObject {
   static let shared = WorkoutManager()
@@ -1051,11 +1052,15 @@ final class WorkoutManager: NSObject {
   @MainActor
   private func saved(_ workout: HKWorkout, _ routeBuilder: HKWorkoutRouteBuilder?) async {
     _ = try? await routeBuilder?.finishRoute(with: workout, metadata: nil)
-    Account.shared.queueCorrection(
-      start: workout.startDate, sport: sport,
-      name: plannedName ?? sport.recordingName(at: workout.startDate))
+    let name = plannedName ?? sport.recordingName(at: workout.startDate)
+    Outbox.shared.add(
+      OutgoingWorkout(
+        id: workout.uuid, start: workout.startDate, sport: sport.serverSport, name: name))
+    // For the iPhone's import, should it be the first
+    Account.shared.queueCorrection(start: workout.startDate, sport: sport, name: name)
     file?.delete()
     file = nil
+    Task { await Outbox.shared.send() }
   }
 
   /// This app's workout that began at a moment, if Apple Health has it
