@@ -189,12 +189,12 @@ struct MapRegionView: View {
       .focused($hasCrown)
       .onAppear { hasCrown = true }
       .digitalCrownRotation(
-        $crown, from: -100_000, through: 100_000, by: MapCamera.crownStep, sensitivity: .low,
-        isContinuous: false, isHapticFeedbackEnabled: true
+        $crown, from: -CrownTurn.range, through: CrownTurn.range, by: MapZoom.crownStep,
+        sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true
       )
       .digitalCrownAccessory(.hidden)
       .onChange(of: crown) { _, value in
-        let steps = crownTurn.steps(to: value, of: MapCamera.crownStep)
+        let steps = crownTurn.steps(to: value, of: MapZoom.crownStep)
         if steps != 0 { camera.zoom(in: steps) }
       }
   }

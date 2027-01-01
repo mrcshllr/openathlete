@@ -36,9 +36,11 @@ final class MapZoomTests: XCTestCase {
     XCTAssertEqual(crown.steps(to: 1.25, of: 0.25), 1)
     XCTAssertEqual(crown.steps(to: 1.25, of: 0.25), 0)
     XCTAssertEqual(crown.steps(to: 0.25, of: 0.25), -4)
-    // Off the map again, a page needs about a whole step
-    XCTAssertEqual(crown.steps(to: 0.5), 0)
+    // Off the map again, a page takes three clicks, and two back from there
+    XCTAssertEqual(crown.steps(to: 0.75), 0)
     XCTAssertEqual(crown.steps(to: 1), 1)
-    XCTAssertEqual(crown.steps(to: -1), -2)
+    XCTAssertEqual(crown.steps(to: 0.75), 0)
+    XCTAssertEqual(crown.steps(to: 0.5), -1)
+    XCTAssertEqual(crown.steps(to: 2.25), 2)
   }
 }

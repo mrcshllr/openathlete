@@ -83,6 +83,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - name: Build the app's own project
+        run: |
+          xcodebuild -project apps/watch/OpenAthleteWatch.xcodeproj -scheme OpenAthleteWatch \
+            -configuration Release -destination 'generic/platform=watchOS' \
+            CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Test in the simulator
         # With pipefail: grep must not hide failed tests
         shell: bash
@@ -92,9 +97,7 @@ jobs:
           device=$(xcrun simctl list devices available -j | jq -r \
             '[.devices | to_entries[] | select(.key | contains("watchOS")) | .value[]
               | select(.name | contains("Ultra"))] | last | .udid')
-          (while sleep 20; do p=$(pgrep -f 'OpenAthleteWatch.app/OpenAthleteWatch' | head -1)
-            [ -n "$p" ] && [ "$(ps -o %cpu= -p $p | cut -d. -f1)" -gt 85 ] && { mkdir -p "$RUNNER_TEMP/screenshots2"; sample $p 3 -file "$RUNNER_TEMP/screenshots2/$(date +%H%M%S).txt"; } >/dev/null 2>&1; done) &
-          xcodebuild test -only-testing:UITests/CrownTrial -project WatchTests.xcodeproj -scheme WatchTests \
+          xcodebuild test -project WatchTests.xcodeproj -scheme WatchTests \
             -destination "id=$device" -resultBundlePath "$RUNNER_TEMP/watch.xcresult" \
             | grep -E "error:|warning: var|Test Case|even:|\*\*|Executed"
       - name: Take out the screenshots
@@ -106,7 +109,7 @@ jobs:
         if: always()
         with:
           name: watch-screenshots
-          path: ${{ runner.temp }}/screenshots*
+          path: ${{ runner.temp }}/screenshots
 
   # On request, Macs are scarce: after a change to either Xcode project
   iphone:

@@ -23,10 +23,6 @@ final class MapCamera {
 
   init(tiles: TileStore = .shared) { self.tiles = tiles }
 
-  /// Of the crown's value, for one step: a whole level takes as much turning
-  /// as a page
-  static let crownStep = 1 / Double(MapZoom.stepsPerLevel)
-
   /// Counts the crown's steps, also those at either end: each shows the scale
   private(set) var turns = 0
 

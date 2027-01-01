@@ -197,7 +197,7 @@ struct WorkoutView: View {
     .focusable()
     .focused($hasCrown)
     .digitalCrownRotation(
-      detent: $crown, from: -crownRange, through: crownRange, by: crownStride, sensitivity: .low,
+      detent: $crown, from: -CrownTurn.range, through: CrownTurn.range, by: MapZoom.crownStep, sensitivity: .low,
       isContinuous: false, isHapticFeedbackEnabled: true, onIdle: { crownRests = false }
     )
     .digitalCrownAccessory(.hidden)
@@ -220,18 +220,11 @@ struct WorkoutView: View {
   /// Any bulletin on the watch can be read, whatever its age: its page says it
   private var hasBulletins: Bool { AvalancheStore.shared.report?.regions.isEmpty == false }
 
-  private var crownZooms: Bool { isMapLarge || selection == Self.mapPage }
-  private var crownStep: Double { crownZooms ? MapCamera.crownStep : 1 }
-
-  private var crownRange: Double { UserDefaults.standard.double(forKey: "xRange") }
-  private var crownStride: Double {
-    UserDefaults.standard.bool(forKey: "xFixed") ? MapCamera.crownStep : crownStep
-  }
-
   private func turnCrown(to value: Double) {
-    let steps = crownTurn.steps(to: value, of: crownStep)
+    let zooms = isMapLarge || selection == Self.mapPage
+    let steps = crownTurn.steps(to: value, of: zooms ? MapZoom.crownStep : 1)
     guard steps != 0 else { return }
-    if crownZooms {
+    if zooms {
       if !crownRests { camera.zoom(in: steps) }
     } else if let shown = pages.firstIndex(of: selection) {
       // The stretch of a climb to its next waypoint lies behind the whole
