@@ -43,9 +43,9 @@ final class VectorMap {
     }
   }
 
-  /// Close to far. Drawn from data, the map stays sharp beyond the pictures'
-  /// closest zoom.
-  static let zooms = [18, 17, 16, 15, 14, 13, 12]
+  /// Drawn from data, the map stays sharp beyond the pictures' closest
+  /// zoom.
+  static let levels = 12...18
 
   /// Short, as the sources allow beside the map; all of them are listed in
   /// the settings
@@ -90,14 +90,17 @@ final class VectorMap {
     }
   }
 
-  /// The labels of the squares, on a map with that direction up
+  /// The labels of the squares, on a map with so many points across the world
+  /// and that direction up
   func labels(
-    for keys: [TileKey], heading: Double = 0, setup: MapSetup = MapSetup()
+    for keys: [TileKey], scale: CGFloat, heading: Double = 0, setup: MapSetup = MapSetup()
   ) async -> [Label] {
     await withCheckedContinuation { continuation in
       queue.async { [self] in
         continuation.resume(
-          returning: autoreleasepool { placedLabels(for: keys, heading: heading, setup: setup) })
+          returning: autoreleasepool {
+            placedLabels(for: keys, scale: scale, heading: heading, setup: setup)
+          })
       }
     }
   }
@@ -245,7 +248,7 @@ final class VectorMap {
       grid: grid, column: (key.x - source.x << step) * count,
       row: (key.y - source.y << step) * count, count: count,
       metres: WebMercator.metresPerPoint(
-        latitude: latitude, zoom: source.z, tileSize: CGFloat(grid.side)))
+        latitude: latitude, zoom: Double(source.z), tileSize: CGFloat(grid.side)))
   }
 
   private func measuredSlope(
@@ -257,7 +260,7 @@ final class VectorMap {
     guard let middle = grid(source, from: heights) else { return nil }
     let count = Double(1 << source.z)
     let metres = WebMercator.metresPerPoint(
-      latitude: WebMercator.latitude(ofWorldY: world.y), zoom: source.z,
+      latitude: WebMercator.latitude(ofWorldY: world.y), zoom: Double(source.z),
       tileSize: CGFloat(middle.side))
     let (x, y) = (world.x * count, world.y * count)
     // The circle can reach into the squares beside
@@ -288,7 +291,9 @@ final class VectorMap {
     return grid
   }
 
-  private func placedLabels(for keys: [TileKey], heading: Double, setup: MapSetup) -> [Label] {
+  private func placedLabels(
+    for keys: [TileKey], scale: CGFloat, heading: Double, setup: MapSetup
+  ) -> [Label] {
     guard let zoom = keys.first?.z else { return [] }
     // One square more all around: a label just outside takes its room, and
     // those inside stay when the map moves on
@@ -313,9 +318,7 @@ final class VectorMap {
       return LabelPlacer.candidates(
         in: tile(source), of: source, zoom: zoom, places: places, setup: setup)
     }.filter { area.contains($0.world) }
-    let placer = LabelPlacer(
-      zoom: zoom, scale: count * TileMapView.tileSize, heading: heading
-    ) { [self] label in
+    let placer = LabelPlacer(zoom: zoom, scale: scale, heading: heading) { [self] label in
       if let size = labelSizes[label] { return size }
       let size = label.size
       labelSizes[label] = size

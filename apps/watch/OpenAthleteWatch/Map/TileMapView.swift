@@ -15,8 +15,8 @@ enum WebMercator {
   }
 
   /// Metres one map point covers at a latitude and zoom
-  static func metresPerPoint(latitude: Double, zoom: Int, tileSize: CGFloat) -> Double {
-    40_075_016.686 * cos(latitude * .pi / 180) / (pow(2, Double(zoom)) * Double(tileSize))
+  static func metresPerPoint(latitude: Double, zoom: Double, tileSize: CGFloat) -> Double {
+    40_075_016.686 * cos(latitude * .pi / 180) / (pow(2, zoom) * Double(tileSize))
   }
 }
 
@@ -27,7 +27,7 @@ struct TileMapView: View {
   /// nil shows a place without the athlete
   let position: CGPoint?
   let track: [CGPoint]
-  let zoom: Int
+  let zoom: Double
   /// The direction that points up, in degrees: 0 is north
   var heading: Double = 0
   /// Where the athlete is heading; nil until it is known
@@ -45,15 +45,19 @@ struct TileMapView: View {
   /// so that the labels stay readable on the wrist
   static let tileSize: CGFloat = 192
 
+  /// Points across the world
+  static func scale(_ zoom: Double) -> CGFloat { CGFloat(pow(2, zoom)) * tileSize }
+
   var body: some View {
     GeometryReader { geometry in
       let size = geometry.size
       // Turned, the tiles fill the circle around the display
       let side = hypot(size.width, size.height)
       let turned = heading == 0 ? size : CGSize(width: side, height: side)
-      let tile = Self.tileSize
-      let count = 1 << zoom
-      let scale = CGFloat(count) * tile
+      let level = MapZoom.tiles(for: zoom)
+      let scale = Self.scale(zoom)
+      // Between two levels the tiles are drawn larger or smaller
+      let tile = scale / CGFloat(1 << level)
       let projection = MapProjection(center: center, scale: scale, size: size, heading: heading)
       // The map point of the unturned tiles' top left corner
       let origin = CGPoint(
@@ -61,11 +65,11 @@ struct TileMapView: View {
       let keys =
         isDimmed
         ? []
-        : visibleTiles(origin: origin, size: turned, count: count)
-          .filter { heading == 0 || shows($0, projection) }
-      // Turned, the edges are smoothed: without an overlap the ground would
-      // show between the tiles
-      let overlap: CGFloat = heading == 0 ? 0 : 0.8
+        : visibleTiles(origin: origin, size: turned, level: level, tile: tile)
+          .filter { heading == 0 || shows($0, projection, tile: tile) }
+      // Turned or scaled, the edges are smoothed: without an overlap the
+      // ground would show between the tiles
+      let overlap: CGFloat = heading == 0 && zoom == Double(level) ? 0 : 0.8
 
       ZStack(alignment: .topLeading) {
         isDimmed ? Color.black : store.vector == nil ? Color(white: 0.82) : MapStyle.ground(setup.season).color
@@ -73,7 +77,7 @@ struct TileMapView: View {
           // Under the missing tiles, the coarser ones already here, enlarged
           ForEach(coarserTiles(for: keys), id: \.self) { key in
             if let image = store.images[key] {
-              let side = tile * CGFloat(1 << (zoom - key.z))
+              let side = tile * CGFloat(1 << (level - key.z))
               Image(uiImage: image)
                 .resizable()
                 .interpolation(.medium)
@@ -180,11 +184,11 @@ struct TileMapView: View {
 
   /// Whether a tile can reach into the turned display: those in the corners
   /// of the circle's square need no loading
-  private func shows(_ key: TileKey, _ projection: MapProjection) -> Bool {
+  private func shows(_ key: TileKey, _ projection: MapProjection, tile: CGFloat) -> Bool {
     let count = CGFloat(1 << key.z)
     let middle = projection.place(
       CGPoint(x: (CGFloat(key.x) + 0.5) / count, y: (CGFloat(key.y) + 0.5) / count))
-    let reach = Self.tileSize * 0.71
+    let reach = tile * 0.71
     return CGRect(origin: .zero, size: projection.size).insetBy(dx: -reach, dy: -reach)
       .contains(middle)
   }
@@ -194,8 +198,8 @@ struct TileMapView: View {
     return Set(coarser).sorted { ($0.z, $0.x, $0.y) < ($1.z, $1.x, $1.y) }
   }
 
-  private func visibleTiles(origin: CGPoint, size: CGSize, count: Int) -> [TileKey] {
-    let tile = Self.tileSize
+  private func visibleTiles(origin: CGPoint, size: CGSize, level: Int, tile: CGFloat) -> [TileKey] {
+    let count = 1 << level
     let firstX = max(0, Int(floor(origin.x / tile)))
     let lastX = min(count - 1, Int(floor((origin.x + size.width) / tile)))
     let firstY = max(0, Int(floor(origin.y / tile)))
@@ -203,14 +207,15 @@ struct TileMapView: View {
     guard firstY <= lastY, firstX <= lastX else { return [] }
     var keys: [TileKey] = []
     for y in firstY...lastY {
-      for x in firstX...lastX { keys.append(TileKey(z: zoom, x: x, y: y)) }
+      for x in firstX...lastX { keys.append(TileKey(z: level, x: x, y: y)) }
     }
     return keys
   }
 }
 
 /// The vector map's names and signs, upright over its squares. Chosen anew
-/// only when other squares show, so a finger moves finished pictures.
+/// only when other squares show or at another scale, so a finger moves
+/// finished pictures.
 private struct VectorLabelLayer: View {
   let map: VectorMap
   let keys: [TileKey]
@@ -220,6 +225,7 @@ private struct VectorLabelLayer: View {
 
   private struct Choice: Equatable {
     var keys: [TileKey]
+    var scale: CGFloat
     var heading: Double
     var setup: MapSetup
   }
@@ -239,12 +245,20 @@ private struct VectorLabelLayer: View {
         if box.intersects(display) { context.draw(Image(uiImage: label.image), in: box) }
       }
     }
-    .task(id: Choice(keys: keys, heading: Self.rounded(projection.heading), setup: setup)) {
+    .task(
+      id: Choice(
+        keys: keys, scale: projection.scale, heading: Self.rounded(projection.heading),
+        setup: setup)
+    ) {
+      // A turn of the crown passes many steps: only where it rests are the
+      // names chosen anew, until then the old ones move along
+      do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
       let covered = keys.filter(map.covers)
       let placed =
         covered.isEmpty
         ? [] : await map.labels(
-          for: covered, heading: Self.rounded(projection.heading), setup: setup)
+          for: covered, scale: projection.scale, heading: Self.rounded(projection.heading),
+          setup: setup)
       // The finger or the crown was faster: the next ones are on their way
       if !Task.isCancelled { labels = placed }
     }

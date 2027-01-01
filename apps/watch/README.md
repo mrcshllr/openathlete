@@ -262,8 +262,8 @@ Standort ist ein schwarzer Kreis mit einem weißen Pfeil, der immer zeigt, wohin
 Richtung kommt vom GPS: Im Stehen bleibt die letzte. Namen der Vektorkarte bleiben beim Drehen
 aufrecht, die der Bildkarte sind Teil des Bildes und drehen sich mit.
 
-Die Digital Crown zoomt zwischen fünf Stufen (etwa 200 m bis 3,4 km Bildbreite); dabei
-erscheinen kurz Maßstab und Zoomstufe. Mit dem Finger verschiebst du die Karte in alle
+Die Digital Crown zoomt in kleinen Stufen von etwa 200 m bis 3,4 km Bildbreite; vier Stufen
+verdoppeln den Maßstab. Dabei erscheinen kurz Maßstab und Zoomstufe. Mit dem Finger verschiebst du die Karte in alle
 Richtungen, der Pfeil führt zur eigenen Position zurück. Deshalb blättert ein Wisch hier nur
 über den Werten unter der Karte. Antippen vergrößert die Karte auf das ganze Display, der
 Haken schließt sie wieder. Apples Karte nimmt auf der Uhr keine
@@ -281,7 +281,7 @@ es die Offline-Karte einer Route.
 ### Vektorkarte und Gebiete
 
 Die Vektorkarte zeichnet die Uhr selbst aus Daten von OpenStreetMap: Wege, Höhenlinien,
-Schummerung und Zeichen, scharf auf sieben Zoomstufen (etwa 100 m bis 6,8 km Bildbreite). Namen und
+Schummerung und Zeichen, von etwa 100 m bis 6,8 km Bildbreite. Namen und
 Zeichen liegen aufrecht über der Karte und überdecken sich nicht. Trinkwasser erscheint schon ab
 etwa 3,5 km Bildbreite, Quellen ohne Angabe zur Trinkbarkeit ab etwa 1,8 km.
 

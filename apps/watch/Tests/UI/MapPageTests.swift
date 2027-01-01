@@ -22,13 +22,13 @@ final class MapPageTests: XCTestCase {
     sleep(8)
     keep("2 Karte")
 
-    turn("the map smaller", by: -0.5) { self.map.value as? String != "Zoomstufe 5 von 5" }
+    turn("the map smaller", by: -0.5) { self.map.value as? String != "Zoomstufe 17 von 17" }
     let level = app.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH 'Zoomstufe'")).firstMatch
     XCTAssertTrue(level.waitForExistence(timeout: 5), "Zooming did not show the scale")
     keep("3 Karte gezoomt")
     XCTAssertTrue(page(200).exists, "The crown left the map instead of zooming it")
-    turn("the map larger", by: 0.5) { self.map.value as? String == "Zoomstufe 5 von 5" }
+    turn("the map larger", by: 0.5) { self.map.value as? String == "Zoomstufe 17 von 17" }
 
     // A finger moves the map, sideways too, and must not turn the page
     let recenter = app.buttons["Zu meiner Position"]
@@ -126,13 +126,13 @@ final class MapPageTests: XCTestCase {
     XCTAssertTrue(page(1).waitForExistence(timeout: 60))
     turn("to the map", by: 1) { self.page(200).exists }
     sleep(4)
-    XCTAssertEqual(self.map.value as? String, "Zoomstufe 6 von 7", "Not the vector map")
+    XCTAssertEqual(self.map.value as? String, "Zoomstufe 21 von 25", "Not the vector map")
     keep("Vektor 17")
     // A short turn of the simulator's crown springs back, a long one passes
-    // several levels at once: as far as the first that zooms
-    var levels: Set<String> = ["Zoomstufe 6 von 7"]
+    // several steps at once: as far as the first that zooms
+    var levels: Set<String> = ["Zoomstufe 21 von 25"]
     var delta: CGFloat = -0.12
-    for _ in 0..<12 {
+    for _ in 0..<30 {
       XCUIDevice.shared.rotateDigitalCrown(delta: delta)
       sleep(2)
       guard let level = self.map.value as? String, levels.insert(level).inserted else {
@@ -143,6 +143,9 @@ final class MapPageTests: XCTestCase {
       if level.hasPrefix("Zoomstufe 1 ") { break }
     }
     XCTAssertGreaterThan(levels.count, 1, "The crown did not zoom")
+    // 1, 5, 9 … are the whole levels
+    let steps = levels.compactMap { $0.split(separator: " ").dropFirst().first.flatMap { Int($0) } }
+    XCTAssertTrue(steps.contains { $0 % 4 != 1 }, "The crown zoomed in whole levels only: \(steps)")
     dragMap(app.buttons["Zu meiner Position"])
     sleep(2)
     keep("Vektor verschoben")

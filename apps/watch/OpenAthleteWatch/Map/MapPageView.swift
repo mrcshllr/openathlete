@@ -5,13 +5,20 @@ import SwiftUI
 /// middle, moved by a finger. The map page and the large map share it.
 @Observable
 final class MapCamera {
-  /// Close to far, each half the scale of the one before: from about 200 m
-  /// to 3.4 km across the display at 47° north, the vector map from 100 m to
-  /// 6.8 km
-  var zooms: [Int] { tiles.vector == nil ? [17, 16, 15, 14, 13] : VectorMap.zooms }
+  /// Far to close, each twice the scale of the one before: from about 3.4 km
+  /// to 200 m across the display at 47° north, the vector map from 6.8 km to
+  /// 100 m
+  var levels: ClosedRange<Int> { tiles.vector == nil ? 13...17 : VectorMap.levels }
 
-  private(set) var zoom = 17
-  var level: Int { zooms.firstIndex(of: zoom) ?? 0 }
+  private var step = MapZoom(level: 17)
+  /// Between two levels too: 16.5 is halfway from 16 to 17
+  var zoom: Double { step.value }
+  /// Points across the world
+  var scale: CGFloat { TileMapView.scale(zoom) }
+  /// For VoiceOver, 1 is the farthest
+  var title: String {
+    "Zoomstufe \(step.number(within: levels)) von \(MapZoom.count(within: levels))"
+  }
   private let tiles: TileStore
 
   init(tiles: TileStore = .shared) { self.tiles = tiles }
@@ -49,7 +56,6 @@ final class MapCamera {
         }
         if movedCenter == nil { movedHeading = heading }
         let start = grip?.center ?? position
-        let scale = CGFloat(1 << zoom) * TileMapView.tileSize
         let way = MapProjection.unturned(value.translation, heading: heading)
         movedCenter = CGPoint(
           x: min(1, max(0, start.x - way.width / scale)),
@@ -60,11 +66,11 @@ final class MapCamera {
 
   /// The pictures do not reach as close or as far as the vector map
   func fit() {
-    if let first = zooms.first, let last = zooms.last { zoom = min(first, max(last, zoom)) }
+    step.move(by: 0, within: levels)
   }
 
   func zoom(in steps: Int) {
-    zoom = zooms[min(zooms.count - 1, max(0, level - steps))]
+    step.move(by: steps, within: levels)
     turns += 1
   }
 }
@@ -134,12 +140,11 @@ struct MapPageView: View {
     if let position = track.position ?? track.route.last {
       // The clock's band covers the top: the position is in the middle of
       // what is left
-      let scale = CGFloat(1 << camera.zoom) * TileMapView.tileSize
       let turns = workout.settings.turnsMap
       let heading = camera.heading(course: track.course, turns: turns)
       // Turned, more of what lies ahead
       let center = MapProjection.center(
-        showing: camera.movedCenter ?? position, below: turns ? 32 : 16, scale: scale,
+        showing: camera.movedCenter ?? position, below: turns ? 32 : 16, scale: camera.scale,
         heading: heading)
       TileMapView(
         center: center, position: position, track: track.route, zoom: camera.zoom,
@@ -153,7 +158,7 @@ struct MapPageView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Karte vergrößern")
-        .accessibilityValue("Zoomstufe \(camera.zooms.count - camera.level) von \(camera.zooms.count)")
+        .accessibilityValue(camera.title)
         .overlay(alignment: .top) { ClockBand() }
         .overlay(alignment: .topLeading) {
           MapStatus().offset(x: 30, y: clockLine - 9)
@@ -219,7 +224,7 @@ struct LargeMapView: View {
           let heading = camera.heading(course: workout.course, turns: turns)
           let center = MapProjection.center(
             showing: camera.movedCenter ?? position, below: turns ? 36 : 0,
-            scale: CGFloat(1 << camera.zoom) * TileMapView.tileSize, heading: heading)
+            scale: camera.scale, heading: heading)
           TileMapView(
             center: center, position: position, track: workout.route, zoom: camera.zoom,
             heading: heading, course: workout.course, route: workout.mapRoute,
@@ -410,25 +415,33 @@ private struct MapStatus: View {
   }
 }
 
-/// A dot for each zoom level beside the crown, the current one lit, close at
-/// the top
+/// A dot for each whole zoom level beside the crown, close at the top, and a
+/// lit mark that runs along them in the crown's finer steps
 struct ZoomLevels: View {
   let camera: MapCamera
 
+  private static let dot: CGFloat = 5
+  private static let gap: CGFloat = 3
+  private static let mark: CGFloat = 11
+
   var body: some View {
-    VStack(spacing: 3) {
-      ForEach(camera.zooms.indices, id: \.self) { index in
-        Capsule()
-          .fill(index == camera.level ? Color.green : Color.white.opacity(0.5))
-          .frame(width: 5, height: index == camera.level ? 13 : 5)
+    let fromTop = CGFloat(Double(camera.levels.upperBound) - camera.zoom)
+    VStack(spacing: Self.gap) {
+      ForEach(camera.levels, id: \.self) { _ in
+        Circle().fill(.white.opacity(0.5)).frame(width: Self.dot, height: Self.dot)
       }
     }
+    .overlay(alignment: .top) {
+      Capsule().fill(.green)
+        .frame(width: Self.dot, height: Self.mark)
+        .offset(y: fromTop * (Self.dot + Self.gap) - (Self.mark - Self.dot) / 2)
+    }
     .padding(.horizontal, 3)
-    .padding(.vertical, 5)
+    .padding(.vertical, 8)
     .background(.black.opacity(0.7), in: Capsule())
-    .animation(.easeOut(duration: 0.15), value: camera.level)
+    .animation(.easeOut(duration: 0.15), value: camera.zoom)
     .accessibilityElement()
-    .accessibilityLabel("Zoomstufe \(camera.zooms.count - camera.level) von \(camera.zooms.count)")
+    .accessibilityLabel(camera.title)
     .allowsHitTesting(false)
   }
 }
@@ -505,7 +518,7 @@ struct MapButton: View {
 /// A round length and the bar it takes on the map
 struct ScaleBar: View {
   let center: CGPoint
-  let zoom: Int
+  let zoom: Double
 
   var body: some View {
     let metres = WebMercator.metresPerPoint(
