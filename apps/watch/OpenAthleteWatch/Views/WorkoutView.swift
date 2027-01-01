@@ -197,7 +197,7 @@ struct WorkoutView: View {
     .focusable()
     .focused($hasCrown)
     .digitalCrownRotation(
-      detent: $crown, from: -100_000, through: 100_000, by: crownStep, sensitivity: .low,
+      detent: $crown, from: -crownRange, through: crownRange, by: crownStride, sensitivity: .low,
       isContinuous: false, isHapticFeedbackEnabled: true, onIdle: { crownRests = false }
     )
     .digitalCrownAccessory(.hidden)
@@ -222,6 +222,11 @@ struct WorkoutView: View {
 
   private var crownZooms: Bool { isMapLarge || selection == Self.mapPage }
   private var crownStep: Double { crownZooms ? MapCamera.crownStep : 1 }
+
+  private var crownRange: Double { UserDefaults.standard.double(forKey: "xRange") }
+  private var crownStride: Double {
+    UserDefaults.standard.bool(forKey: "xFixed") ? MapCamera.crownStep : crownStep
+  }
 
   private func turnCrown(to value: Double) {
     let steps = crownTurn.steps(to: value, of: crownStep)
