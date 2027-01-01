@@ -233,16 +233,18 @@ final class VectorMapTests: XCTestCase {
     let around = (0..<4).flatMap { x in
       (0..<4).map { TileKey(z: 16, x: summit.x << 2 + x, y: summit.y << 2 + $0) }
     }
-    let labels = await map.labels(for: around)
+    let scale = TileMapView.scale(16)
+    let labels = await map.labels(for: around, scale: scale)
     XCTAssertTrue(labels.contains { $0.id.label.text == "Zugspitze" })
 
     // Two areas over each other: what is marked on either
     func region(_ places: Set<MapPlace>) throws -> VectorMap.Region {
       try VectorMap.Region(map: fixture("zugspitze-map"), heights: nil, places: places)
     }
-    let bare = await VectorMap([try region([.water])]).labels(for: around)
+    let bare = await VectorMap([try region([.water])]).labels(for: around, scale: scale)
     XCTAssertFalse(bare.contains { $0.id.label.look == .poi(kind: "peak") })
-    let both = await VectorMap([try region([.water]), try region([.summit])]).labels(for: around)
+    let both = await VectorMap([try region([.water]), try region([.summit])])
+      .labels(for: around, scale: scale)
     XCTAssertTrue(both.contains { $0.id.label.look == .poi(kind: "peak") })
   }
 

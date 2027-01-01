@@ -126,7 +126,7 @@ struct MapRegionView: View {
   @State private var start: CGPoint?
   @State private var camera = MapCamera()
   @State private var crown = 0.0
-  @State private var crownStep = 0
+  @State private var crownTurn = CrownTurn()
   @State private var isSettingUp = false
   /// To look around with; each sport has its own for the recording
   @AppStorage("mapRegionOverlay") private var overlay = MapOverlay.none
@@ -145,7 +145,7 @@ struct MapRegionView: View {
     .onAppear {
       if start == nil { start = VectorMapStore.shared.middle(of: areaId) }
       // The whole area's middle is seen best from a little higher
-      if camera.turns == 0 { camera.zoom(in: -3) }
+      if camera.turns == 0 { camera.zoom(in: -3 * MapZoom.stepsPerLevel) }
     }
   }
 
@@ -189,15 +189,13 @@ struct MapRegionView: View {
       .focused($hasCrown)
       .onAppear { hasCrown = true }
       .digitalCrownRotation(
-        $crown, from: -100_000, through: 100_000, by: 1, sensitivity: .low,
+        $crown, from: -100_000, through: 100_000, by: MapCamera.crownStep, sensitivity: .low,
         isContinuous: false, isHapticFeedbackEnabled: true
       )
       .digitalCrownAccessory(.hidden)
       .onChange(of: crown) { _, value in
-        let step = Int(value.rounded())
-        guard step != crownStep else { return }
-        camera.zoom(in: step - crownStep)
-        crownStep = step
+        let steps = crownTurn.steps(to: value, of: MapCamera.crownStep)
+        if steps != 0 { camera.zoom(in: steps) }
       }
   }
 }
