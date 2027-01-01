@@ -80,7 +80,10 @@ describe('ActivityImportProcessor sport filter (PostgreSQL)', () => {
       {} as never,
       {} as never,
       queue as never,
-      { findDuplicate: jest.fn().mockResolvedValue(null) } as never,
+      {
+        findDuplicate: jest.fn().mockResolvedValue(null),
+        replacesCopy: async () => false,
+      } as never,
     );
   });
 
