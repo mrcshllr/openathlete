@@ -96,22 +96,18 @@ export class ActivityImportProcessor extends WorkerHost {
     );
   }
 
-  /**
-   * The athlete's activity from another source (another provider, an
-   * uploaded file) recording the same workout. An activity this source saved
-   * before goes on to its provider, which updates or returns it as today.
-   */
-  private async savedCopy(
-    account: { athleteId: number; provider: ConnectorProvider },
+  /** What tells whether another source recorded the same workout */
+  private candidate(
+    account: { provider: ConnectorProvider },
     activity: ImportedActivity,
   ) {
-    return this.duplicates.findDuplicate(account.athleteId, {
+    return {
       source: account.provider,
       // A queued activity comes back with its dates as strings
       startDate: new Date(activity.startDate),
       endDate: new Date(activity.endDate),
       movingTime: activity.duration ?? null,
-    });
+    };
   }
 
   async process(job: Job<ActivityImportJobData>, token?: string) {
@@ -191,7 +187,12 @@ export class ActivityImportProcessor extends WorkerHost {
 
       // Skipped rather than saved twice: a later sync or webhook of the same
       // activity comes here again and is skipped again
-      const copy = known ? null : await this.savedCopy(account, activity);
+      const copy = known
+        ? null
+        : await this.duplicates.findDuplicate(
+            account.athleteId,
+            this.candidate(account, activity),
+          );
       if (copy) {
         this.logger.debug(
           `Skipping ${account.provider} activity ${activity.externalId}: event ${copy.eventId} from another source records the same workout`,
@@ -221,6 +222,15 @@ export class ActivityImportProcessor extends WorkerHost {
       }
 
       await job.updateProgress(30);
+
+      // An Apple Health copy saved first is replaced once the activity is
+      // processed; the coach was told when it came
+      const replaces =
+        !known &&
+        (await this.duplicates.replacesCopy(
+          account.athleteId,
+          this.candidate(account, activity),
+        ));
 
       let result: ImportResult;
       if (account.provider === ConnectorProvider.STRAVA) {
@@ -258,7 +268,7 @@ export class ActivityImportProcessor extends WorkerHost {
 
       // Only the import that saved the activity announces it: a webhook
       // retry or a later sync of the same activity finds it already there
-      if (!bulkImport && created && this.emitter) {
+      if (!bulkImport && created && !replaces && this.emitter) {
         this.emitter.emit(
           CoachActivityNoticeEvent.SLUG,
           new CoachActivityNoticeEvent({

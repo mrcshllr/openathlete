@@ -1,6 +1,8 @@
 type ActivityImportedPayload = {
   eventActivityId: number;
   eventId: number;
+  /** The workout was there already, from another source: no second push */
+  replacesCopy?: boolean;
   bulkImport?: boolean; // Skip weather enrichment for bulk imports
 };
 

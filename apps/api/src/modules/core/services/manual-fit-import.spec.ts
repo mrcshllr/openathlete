@@ -159,7 +159,10 @@ function setup() {
     addActivityProcessingJob: jest.fn().mockResolvedValue(undefined),
   };
   const emitter = { emit: jest.fn() };
-  const duplicates = { findDuplicate: jest.fn().mockResolvedValue(null) };
+  const duplicates = {
+    findDuplicate: jest.fn().mockResolvedValue(null),
+    replacesCopy: jest.fn().mockResolvedValue(false),
+  };
   return {
     db,
     queue,

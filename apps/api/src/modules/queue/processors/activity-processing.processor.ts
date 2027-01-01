@@ -9,6 +9,7 @@ import { AnalyticsService } from 'src/modules/analytics/analytics.service';
 import { reportJobFailure } from 'src/modules/analytics/job-failure';
 
 import { CalendarWebSocketService } from '../../calendar/services/calendar-websocket.service';
+import { ActivityDuplicateService } from '../../core/services/activity-duplicate.service';
 import { ActivityPipelineService } from '../../core/services/pipeline/activity-pipeline.service';
 import { PrismaService } from '../../prisma/services/prisma.service';
 import { ActivityDescriptionService } from '../../providers-sync/activity-description/activity-description.service';
@@ -24,6 +25,8 @@ export class ActivityProcessingProcessor extends WorkerHost {
     private readonly pipeline: ActivityPipelineService,
     private readonly eventEmitter: EventEmitter2,
     private readonly prisma: PrismaService,
+    @Inject(forwardRef(() => ActivityDuplicateService))
+    private readonly duplicates: ActivityDuplicateService,
     @Optional()
     @Inject(forwardRef(() => CalendarWebSocketService))
     private readonly calendarWebSocketService?: CalendarWebSocketService,
@@ -52,6 +55,10 @@ export class ActivityProcessingProcessor extends WorkerHost {
 
       const athleteId = event?.athleteId;
 
+      // Every import comes through here once its series are saved. Before the
+      // pipeline, which would link the planned session a copy still holds
+      const replaced = await this.duplicates.replaceCopies(eventActivityId);
+
       await this.pipeline.run({
         eventActivityId,
         eventId,
@@ -64,6 +71,7 @@ export class ActivityProcessingProcessor extends WorkerHost {
           eventActivityId,
           eventId,
           bulkImport,
+          replacesCopy: replaced > 0,
         }),
       );
 

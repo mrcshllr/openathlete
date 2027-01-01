@@ -13,7 +13,11 @@ export const DUPLICATE_DURATION_TOLERANCE = 0.2;
  * Where an activity comes from. Activities typed in by hand are left out of
  * duplicate matching: a recording of the same workout is worth keeping.
  */
-export type ActivitySource = ConnectorProvider | 'FILE' | 'MANUAL';
+export type ActivitySource =
+  ConnectorProvider | 'WATCH_APP' | 'FILE' | 'MANUAL';
+
+/** Begins the external id of what this fork's Apple Watch app sent itself */
+export const WATCH_APP_ID_PREFIX = 'openathlete-watch:';
 
 export function activitySource(activity: {
   provider: ConnectorProvider | null;
@@ -22,8 +26,22 @@ export function activitySource(activity: {
   if (activity.provider) return activity.provider;
   // Logged in OpenAthlete (manual-activity.service.ts)
   if (activity.externalId.startsWith('manual-')) return 'MANUAL';
+  if (activity.externalId.startsWith(WATCH_APP_ID_PREFIX)) return 'WATCH_APP';
   // FIT, GPX or TCX files uploaded by the athlete
   return 'FILE';
+}
+
+const WATCH_BRANDS: ActivitySource[] = ['GARMIN', 'POLAR', 'SUUNTO', 'COROS'];
+
+/**
+ * Whether a recording takes the place of another one of the same workout,
+ * whichever arrived first: OpenAthlete's own watch app before everything, the
+ * watch brands before Apple Health. Between the others the first one stays.
+ */
+export function outranks(a: ActivitySource, b: ActivitySource): boolean {
+  if (b === 'MANUAL' || a === b) return false;
+  if (a === 'WATCH_APP') return true;
+  return WATCH_BRANDS.includes(a) && b === ConnectorProvider.APPLE_HEALTH;
 }
 
 export interface DuplicateCandidate {
@@ -111,14 +129,14 @@ export function findDuplicateGroups<T extends SavedActivity>(
 }
 
 /**
- * The copy to keep: the one the athlete or their coach worked with
+ * The copy to keep: one whose source outranks the others', then the one the athlete or their coach worked with
  * (commented or feedback answered, then linked to a planned session), then a
  * device's recording over Strava's copy of it, then the first imported.
- * Comments go first because they cannot follow the kept copy; a link to a
- * planned session can.
+ * What the athlete added to the others moves to it.
  */
 export function pickActivityToKeep<T extends SavedActivity>(group: T[]): T {
   const rank = (activity: T) => [
+    group.some((other) => outranks(other.source, activity.source)) ? 1 : 0,
     activity.hasConversation ? 0 : 1,
     activity.linkedToPlan ? 0 : 1,
     activity.source === ConnectorProvider.STRAVA ? 1 : 0,

@@ -35,6 +35,7 @@ const user = (i: number) => ({ userId: 6000 + i }) as AuthUser;
 describe('manual imports at the same moment (PostgreSQL)', () => {
   let prisma: PrismaService;
   let service: ManualFitImportService;
+  let duplicates: ActivityDuplicateService;
   const queue = {
     addActivityProcessingJob: jest.fn().mockResolvedValue(undefined),
   };
@@ -52,10 +53,13 @@ describe('manual imports at the same moment (PostgreSQL)', () => {
       {} as never,
       {} as never,
     );
+    duplicates = new ActivityDuplicateService(prisma, events, {
+      notifyWeeklyLoadUpdated: jest.fn(),
+    } as never);
     service = new ManualFitImportService(
       prisma,
       queue as unknown as QueueService,
-      new ActivityDuplicateService(prisma, events, {} as never),
+      duplicates,
       emitter as unknown as EventEmitter2,
     );
   });
@@ -219,6 +223,219 @@ describe('manual imports at the same moment (PostgreSQL)', () => {
         ),
       ).rejects.toThrow('TCX_DUPLICATE_TIME');
       expect(await prisma.event.count({ where: { athleteId: 7000 } })).toBe(1);
+    });
+
+    describe("from OpenAthlete's watch app", () => {
+      const laps = [0, 30].map(
+        (from) =>
+          `<Lap StartTime="${new Date(Date.parse('2024-05-02T07:00:00Z') + from * 10000).toISOString()}"><TotalTimeSeconds>300</TotalTimeSeconds><Track>${points
+            .split('</Trackpoint>')
+            .slice(from, from ? 61 : 30)
+            .map((point) => `${point}</Trackpoint>`)
+            .join('')}</Track></Lap>`,
+      );
+      const LAPS = Buffer.from(
+        `<?xml version="1.0"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Running"><Id>2024-05-02T07:00:00Z</Id>${laps.join('')}</Activity></Activities></TrainingCenterDatabase>`,
+      );
+      const sendWatch = () =>
+        service.importWatchApp(
+          user(0),
+          { buffer: LAPS, originalname: 'workout.tcx', size: LAPS.length },
+          'Trail run',
+          'TRAIL_RUNNING' as never,
+          workoutId,
+        );
+      const sendHealth = () =>
+        service.importAppleHealth(
+          user(0),
+          workout(),
+          'Morning run',
+          'RUNNING' as never,
+          workoutId,
+        );
+      const idOf = async (eventId: number) =>
+        (await prisma.eventActivity.findUniqueOrThrow({ where: { eventId } }))
+          .eventActivityId;
+      const saveBrand = (
+        provider: 'SUUNTO' | 'STRAVA',
+        stream: object = { time: 'x' },
+      ) =>
+        prisma.event.create({
+          data: {
+            athleteId: 7000,
+            type: 'ACTIVITY',
+            name: provider,
+            startDate: new Date('2024-05-02T07:00:30Z'),
+            endDate: new Date('2024-05-02T07:10:30Z'),
+            activity: {
+              create: {
+                sport: 'RUNNING',
+                provider,
+                externalId: `${provider}-1`,
+                movingTime: 600,
+                distance: 2000,
+                elevationGain: 0,
+                averageSpeed: 3.3,
+                maxSpeed: 4,
+                stream,
+              },
+            },
+          },
+        });
+
+      it('keeps the laps, the sport and the title, once', async () => {
+        const first = await sendWatch();
+        const again = await sendWatch();
+
+        expect([first.alreadyImported, again.alreadyImported]).toEqual([
+          false,
+          true,
+        ]);
+        expect(
+          await prisma.eventActivity.findFirstOrThrow({
+            include: { event: true, segments: true },
+          }),
+        ).toMatchObject({
+          provider: null,
+          deviceName: 'Apple Watch',
+          sport: 'TRAIL_RUNNING',
+          movingTime: 600,
+          event: { name: 'Trail run' },
+          segments: [expect.anything(), expect.anything()],
+        });
+      });
+
+      it('refuses the Apple Health copy that comes later', async () => {
+        await sendWatch();
+        await expect(sendHealth()).rejects.toThrow('TCX_DUPLICATE_TIME');
+        expect(await prisma.event.count()).toBe(1);
+      });
+
+      it('replaces the Apple Health copy that came first, with all that was added to it', async () => {
+        jest
+          .spyOn(Date, 'now')
+          .mockReturnValue(Date.parse('2024-05-02T18:00:00Z'));
+        const health = await sendHealth();
+        const healthId = await idOf(health.eventId);
+        await prisma.eventActivity.update({
+          where: { eventActivityId: healthId },
+          data: { rpe: 0.6, description: 'Good legs' },
+        });
+        await prisma.messageThread.create({
+          data: {
+            eventActivityId: healthId,
+            messages: { create: { content: 'Nice', senderId: 6000 } },
+          },
+        });
+        await prisma.activityFeedbackQuestion.create({
+          data: {
+            eventActivityId: healthId,
+            questionText: 'How was it?',
+            answerText: 'Fine',
+          },
+        });
+        const planned = await prisma.event.create({
+          data: {
+            athleteId: 7000,
+            type: 'TRAINING',
+            name: 'Tempo',
+            startDate: new Date('2024-05-02T07:00:00Z'),
+            endDate: new Date('2024-05-02T08:00:00Z'),
+            training: {
+              create: { sport: 'RUNNING', relatedActivityId: healthId },
+            },
+          },
+        });
+
+        const watch = await sendWatch();
+        const watchId = await idOf(watch.eventId);
+        await expect(duplicates.replaceCopies(watchId)).resolves.toBe(1);
+        await expect(duplicates.replaceCopies(watchId)).resolves.toBe(0);
+
+        // Told once, when Apple Health's came
+        expect(notices()).toBe(1);
+        expect(
+          await prisma.eventActivity.findMany({
+            include: {
+              messageThread: { include: { messages: true } },
+              feedbackQuestions: true,
+              relatedTraining: true,
+            },
+          }),
+        ).toMatchObject([
+          {
+            eventActivityId: watchId,
+            rpe: 0.6,
+            description: 'Good legs',
+            messageThread: { messages: [{ content: 'Nice' }] },
+            feedbackQuestions: [{ answerText: 'Fine' }],
+            relatedTraining: { eventId: planned.eventId },
+          },
+        ]);
+      });
+
+      it('joins the comments of both copies', async () => {
+        const health = await idOf((await sendHealth()).eventId);
+        const watch = await idOf((await sendWatch()).eventId);
+        for (const [eventActivityId, content] of [
+          [health, 'first'],
+          [watch, 'second'],
+        ] as const)
+          await prisma.messageThread.create({
+            data: {
+              eventActivityId,
+              participants: { create: { userId: 6000 } },
+              messages: { create: { content, senderId: 6000 } },
+            },
+          });
+
+        await duplicates.replaceCopies(watch);
+
+        expect(
+          await prisma.messageThread.findMany({
+            include: { messages: { orderBy: { messageId: 'asc' } } },
+          }),
+        ).toMatchObject([
+          { messages: [{ content: 'first' }, { content: 'second' }] },
+        ]);
+      });
+
+      it.each(['SUUNTO', 'STRAVA'] as const)(
+        "replaces %s's copy, and the one sent again is skipped",
+        async (provider) => {
+          await saveBrand(provider);
+          const watch = await sendWatch();
+          await duplicates.replaceCopies(await idOf(watch.eventId));
+
+          expect(await prisma.event.findMany()).toMatchObject([
+            { eventId: watch.eventId },
+          ]);
+          await expect(
+            duplicates.findDuplicate(7000, {
+              source: provider,
+              startDate: new Date('2024-05-02T07:00:30Z'),
+              endDate: new Date('2024-05-02T07:10:30Z'),
+              movingTime: 600,
+            }),
+          ).resolves.toMatchObject({ eventId: watch.eventId });
+        },
+      );
+
+      it("replaces Apple Health's copy by a watch brand's, once its series are there", async () => {
+        await sendHealth();
+        const suunto = await saveBrand('SUUNTO', {});
+        const suuntoId = await idOf(suunto.eventId);
+
+        await expect(duplicates.replaceCopies(suuntoId)).resolves.toBe(0);
+        await prisma.eventActivity.update({
+          where: { eventActivityId: suuntoId },
+          data: { stream: { time: 'x' } },
+        });
+        await expect(duplicates.replaceCopies(suuntoId)).resolves.toBe(1);
+        expect(await prisma.event.findMany()).toMatchObject([
+          { eventId: suunto.eventId },
+        ]);
+      });
     });
   });
 });
