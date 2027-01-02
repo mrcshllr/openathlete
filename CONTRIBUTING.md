@@ -536,7 +536,7 @@ model Workout {
 - Import messages: `import { m } from '@/paraglide/messages'`
 - Use message keys: `{m.my_message()}`
 - Message keys use `snake_case`
-- Add translations to every catalog in `apps/web/messages/` (`en`, `fr`, `it`, `es`, `pt-BR`, `de`, `pl`, `nl`, `ja`)
+- Add translations to every catalog in `apps/web/messages/` (`en`, `fr`, `it`, `es`, `pt-BR`, `de`, `pl`, `nl`, `ja`, `zh-Hant`, `zh-Hans`)
 
 **Adding new translations:**
 1. Add the message key to `apps/web/messages/en.json`:
@@ -836,7 +836,7 @@ Thank you for helping make OpenAthlete better! 🎉
 
 ## License
 
-By contributing to OpenAthlete, you agree that your contributions will be licensed under the project's [MPL-2.0 License](LICENSE).
+By contributing to OpenAthlete, you agree that your contributions will be licensed under the project's [AGPL-3.0 License](LICENSE).
 
 ---
 

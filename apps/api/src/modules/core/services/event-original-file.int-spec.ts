@@ -1,3 +1,5 @@
+import { buffer } from 'node:stream/consumers';
+
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { CaslAbilityFactory } from 'src/modules/auth';
@@ -8,6 +10,7 @@ import {
   accountFixtureSql,
 } from 'src/modules/auth/services/account-deletion.fixture';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
+import { ActivityFileService } from 'src/modules/stored-files/activity-file.service';
 
 import { EventService } from './event.service';
 
@@ -54,6 +57,16 @@ describe('the device file of an activity (PostgreSQL)', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
+      undefined,
+      undefined,
+      undefined,
+      // No bucket: the file comes from the database
+      new ActivityFileService(
+        prisma,
+        { isEnabled: () => false } as never,
+        {} as never,
+      ),
     );
   });
 
@@ -76,11 +89,11 @@ describe('the device file of an activity (PostgreSQL)', () => {
     ['their coach', coach],
   ])('%s sees the file on the activity and downloads it', async (_, who) => {
     const run = await events.getEventById(who, RUN_EVENT_ID);
-    expect(run).toMatchObject({ originalFile: { fileType: 'FIT', size: 4 } });
+    expect(run).toMatchObject({ originalFileFormat: 'FIT' });
 
     const file = await events.getEventOriginalFile(who, RUN_EVENT_ID);
-    expect(file.content.toString('ascii')).toBe('.FIT');
-    expect(file.fileName).toMatch(/\.fit$/);
+    expect((await buffer(file.body)).toString('ascii')).toBe('.FIT');
+    expect(file.fileName).toMatch(/-original\.fit$/);
   });
 
   it("refuses the file to a coach of someone else's athletes", async () => {

@@ -1,8 +1,4 @@
-import {
-  isFitFile,
-  originalFileName,
-  saveActivityOriginalFile,
-} from './activity-original-file';
+import { isFitFile, saveActivityOriginalFile } from './activity-original-file';
 
 function fitFile(): Buffer {
   const file = Buffer.alloc(14);
@@ -54,23 +50,5 @@ describe('activity original file', () => {
 
     expect(saved).toBe(false);
     expect(upsert).not.toHaveBeenCalled();
-  });
-
-  it('names the download after the date and the activity', () => {
-    expect(
-      originalFileName(
-        {
-          name: 'Länger Lauf / Zürich!',
-          startDate: new Date('2026-01-06T23:30:00Z'),
-        },
-        'FIT',
-      ),
-    ).toBe('2026-01-06-Langer-Lauf-Zurich.fit');
-    expect(
-      originalFileName(
-        { name: '🏃', startDate: new Date('2026-01-06T07:00:00Z') },
-        'FIT',
-      ),
-    ).toBe('2026-01-06-activity.fit');
   });
 });

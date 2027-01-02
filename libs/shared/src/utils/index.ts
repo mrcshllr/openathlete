@@ -2,10 +2,12 @@ export * from './numeric-stats.formatter';
 export * from './numeric-stats.converter';
 export * from './activity';
 export * from './geoposition';
+export * from './gpx-sport';
 export * from './date';
 export * from './metric-unit.map';
 export * from './ftp-model';
 export * from './performance-model';
+export * from './vdot';
 export * from './cycling-analysis';
 export * from './running-economy';
 export * from './training-check';
@@ -64,7 +66,11 @@ export {
   isMetricCompatibleWithTarget,
   targetMetricMap,
 } from './target-metric.map';
-export { getTargetIntensity, DEFAULT_METRIC_VALUES } from './target-intensity';
+export {
+  getTargetIntensity,
+  looksLikePercentage,
+  DEFAULT_METRIC_VALUES,
+} from './target-intensity';
 export * from './activity-decoupling';
 export * from './activity-detection';
 export * from './activity-corrections';
@@ -74,6 +80,8 @@ export * from './workout-text';
 export * from './strength';
 export * from './questionnaire';
 export * from './critical-model';
+export * from './race-prediction';
+export * from './wbal-model';
 export * from './capacity-profile';
 export * from './browser-noise';
 export * from './fueling';
@@ -81,6 +89,7 @@ export * from './race-conditions';
 export * from './race-plan';
 export * from './race-review';
 export * from './monitoring';
+export * from './menstrual-cycle';
 export * from './zone-colors';
 export * from './zone-models';
 export * from './threshold-zones';
@@ -92,3 +101,4 @@ export * from './route-terrain';
 export * from './map-area';
 export * from './course-line';
 export * from './region-shape';
+export * from './weather';

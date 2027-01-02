@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActivityEvent, EVENT_TYPE } from '@openathlete/shared';
 
 import { ActivityDownloadMenu } from './activity-download-menu';
-import { originalFileName } from './original-file-name';
 
 const state = vi.hoisted(() => ({
   stream: undefined as unknown,
@@ -74,7 +73,7 @@ const activity = (extra: Partial<ActivityEvent> = {}) =>
     startDate: new Date(2026, 9, 14, 7, 44),
     ...extra,
   }) as ActivityEvent;
-const kept = { originalFile: { fileType: 'FIT', size: 1024 } };
+const kept = { originalFileFormat: 'FIT' as const };
 
 describe('ActivityDownloadMenu', () => {
   let container: HTMLDivElement;
@@ -192,17 +191,5 @@ describe('ActivityDownloadMenu', () => {
     state.stream = track;
     render(activity(kept));
     expect(container.querySelector('[data-activity-download]')).toBeNull();
-  });
-});
-
-describe('originalFileName', () => {
-  it('takes the local day, like the GPX track', () => {
-    expect(
-      originalFileName({
-        name: 'Trail – Heimgarten!',
-        startDate: new Date(2026, 10, 18, 23, 30),
-        originalFile: { fileType: 'FIT', size: 1 },
-      }),
-    ).toBe('2026-11-18-Trail-Heimgarten.fit');
   });
 });

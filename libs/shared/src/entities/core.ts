@@ -142,17 +142,10 @@ export interface PlannedSession {
   type: EVENT_TYPE.TRAINING | EVENT_TYPE.COMPETITION;
   eventId: number;
   name: string;
+  objectives?: TrainingEvent['objectives'];
   goalDuration: number | null;
   goalDistance: number | null;
   workout?: Workout;
-}
-
-/** The device file an activity was imported from */
-export interface ActivityOriginalFile {
-  /** Its format, FIT for now */
-  fileType: string;
-  /** In bytes */
-  size: number;
 }
 
 export type ActivityEvent = Omit<
@@ -165,6 +158,11 @@ export type ActivityEvent = Omit<
     sport: SPORT_TYPE;
     records?: Record[];
     equipment?: Equipment;
+    /** Every equipment carried by the activity, when read with the include */
+    equipmentAssignments?: {
+      equipmentId: number;
+      equipment: Pick<Equipment, 'equipmentId' | 'name' | 'type'>;
+    }[];
     segments?: ActivitySegment[];
     feedbackQuestions?: ActivityFeedbackQuestion[];
     extractedInjuries?: ActivityInjuryNote[];
@@ -172,11 +170,8 @@ export type ActivityEvent = Omit<
     trainingLoad?: number | null;
     /** Only when the activity is read on its own */
     plannedSession?: PlannedSession;
-    /**
-     * The device file the activity was imported from, when it was kept and
-     * can be downloaded. Only when the activity is read on its own
-     */
-    originalFile?: ActivityOriginalFile;
+    /** The file it was imported from can be downloaded; for one event only */
+    originalFileFormat?: 'FIT' | 'GPX' | 'TCX';
   };
 
 export type Event =

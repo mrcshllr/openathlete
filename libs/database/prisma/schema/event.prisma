@@ -121,10 +121,44 @@ model EventTraining {
   relatedActivity   EventActivity? @relation(fields: [relatedActivityId], references: [eventActivityId])
   relatedActivityId Int?           @unique @map("related_activity_id")
   workout           Workout? // structured workout definition
+  route             TrainingRoute? // where to run it
   messageThread     MessageThread? @relation("TrainingCommentThread", fields: [messageThreadId], references: [messageThreadId])
   messageThreadId   Int?           @unique @map("message_thread_message_thread_id")
 
   @@map("event_training")
+}
+
+/// The route planned for a session, taken from an earlier activity or from
+/// someone's kept routes. A copy, so changing or deleting those leaves the plan
+/// as it is; it holds the way only, never the times, heart rate or pace of the
+/// recording.
+model TrainingRoute {
+  // primary key
+  trainingRouteId Int @id @default(autoincrement()) @map("training_route_id")
+
+  // fields
+  /// Name of the activity or of the kept route it was taken from
+  name          String
+  /// Distance in meters, as recorded
+  distance      Float
+  /// Elevation gain in meters; null when the track has no altitude
+  elevationGain Float?    @map("elevation_gain")
+  /// Simplified track: [[latitude, longitude, altitude or null], ...]
+  points        Json
+  /// Who the track comes from when they must be named ("Garmin fenix 8")
+  source        String?
+  /// Day the athlete ran it; null for a kept route
+  recordedAt    DateTime? @map("recorded_at")
+
+  // relationships
+  training        EventTraining @relation(fields: [eventTrainingId], references: [eventTrainingId], onDelete: Cascade)
+  eventTrainingId Int           @unique @map("event_training_id")
+
+  // timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("training_route")
 }
 
 /// Competition/race event.
@@ -233,7 +267,7 @@ model EventNote {
 /// Activities can have segments, feedback questions, and extracted injury information.
 model EventActivity {
   garminPersonalItems GarminPersonalItem[]
-  file                EventActivityFile?
+  databaseFile        EventActivityFile?
   // primary key
   eventActivityId     Int                  @id @default(autoincrement()) @map("event_activity_id")
 
@@ -256,7 +290,8 @@ model EventActivity {
   averageSpeed           Float              @map("average_speed")
   /// Maximum speed in meters per second
   maxSpeed               Float              @map("max_speed")
-  /// Average cadence in revolutions/steps per minute
+  /// Average cadence in revolutions per minute; on foot, the steps of one
+  /// foot per minute, as in FIT files
   averageCadence         Float?             @map("average_cadence")
   /// Average power in watts
   averageWatts           Float?             @map("average_watts")
@@ -276,11 +311,18 @@ model EventActivity {
   carbsPerHour           Int?               @map("carbs_per_hour")
   /// Whether the stomach gave trouble during the outing; null when not noted
   stomachTrouble         Boolean?           @map("stomach_trouble")
+  /// Energy intake in kcal — Garmin FIT session field 177
+  caloriesConsumed       Float?             @map("calories_consumed")
+  /// Sweat loss in ml — Garmin FIT session field 178
+  sweatLostMl            Float?             @map("sweat_lost_ml")
+  /// Fluid intake in ml — Garmin FIT session field 179
+  fluidsIngestedMl       Float?             @map("fluids_ingested_ml")
   /// External ID from the provider (for deduplication and webhook matching)
   externalId             String             @map("external_id")
   /// Sport type
   sport                  SportType
-  /// Time-series data stream (GPS, heart rate, power, etc.) stored as JSON
+  /// Time-series data stream (GPS, heart rate, power, etc.) as JSON: the
+  /// former place of storedStream. Not null, it is the current one
   stream                 Json?
   /// Version of the record computation its records come from: older ones
   /// are recomputed in the background
@@ -342,16 +384,22 @@ model EventActivity {
   isRace              Boolean                     @default(false) @map("is_race")
   equipment           Equipment?                  @relation(fields: [equipmentId], references: [equipmentId])
   equipmentId         Int?                        @map("equipment_id")
+  /// Every equipment carried by the activity (bike, chain, cassette...);
+  /// the legacy equipmentId column stays in sync with the primary one
+  equipmentAssignments EventActivityEquipment[]
   weather             EventActivityWeather?
   normalization       EventActivityNormalization?
   trainingLoadEntries TrainingLoadEntry[]
   profileBins         ActivityProfileBin[]
   tiles               ActivityTiles?
+  storedStream        StoredStream?
   messageThread       MessageThread?              @relation("ActivityCommentThread") // comment thread for this activity
   segments            ActivitySegment[]
   feedbackQuestions   ActivityFeedbackQuestion[]
   extractedInjuries   AthleteInjury[] // injuries extracted from feedback
   feedbackEmbedding   ActivityFeedbackEmbedding? // vector embedding of feedback responses
+  /// The file it was imported from, when the instance keeps them
+  file                ActivityFile?
 
   @@unique([externalId]) // Index for fast lookup by external provider ID
   // The intensity backfill looks for the few activities left behind
@@ -516,6 +564,9 @@ model Cycle {
   phase       CyclePhase?
   /// Training block, or a period without training (travel, illness, injury)
   kind        CycleKind   @default(TRAINING)
+  /// Sports still possible during a period without training. Empty: none.
+  /// Always empty on a training block.
+  allowedSports SportType[] @default([]) @map("allowed_sports")
 
   // relationships
   athlete        Athlete?       @relation(fields: [athleteId], references: [athleteId])
@@ -571,4 +622,28 @@ model ActivityTiles {
 
   @@index([version])
   @@map("activity_tiles")
+}
+
+/// The recording of an activity (GPS, heart rate, power...), packed
+/// (core/helpers/stream-codec.ts). Read it with readStream(), which also
+/// knows the JSON column it replaces.
+model StoredStream {
+  eventActivityId Int      @id @map("event_activity_id")
+  /// Version of the packing
+  format          Int      @db.SmallInt
+  /// The packed recording, or null once it is in the bucket
+  data            Bytes?
+  /// Key of the packed recording in the bucket, or null while it is here
+  objectKey       String?  @map("object_key")
+  /// Of the packed bytes, in hexadecimal
+  sha256          String
+  /// Of the packed bytes
+  size            Int
+  /// The channels it holds, so that SQL can filter without unpacking
+  channels        String[]
+  writtenAt       DateTime @default(now()) @map("written_at")
+
+  eventActivity EventActivity @relation(fields: [eventActivityId], references: [eventActivityId], onDelete: Cascade)
+
+  @@map("activity_stream")
 }

@@ -141,6 +141,11 @@ const COPY: Record<
     what: m.metric_reserve_balance_what,
     limits: m.metric_reserve_balance_limits,
   },
+  wbal: {
+    name: m.wbal,
+    what: m.metric_wbal_what,
+    limits: m.metric_wbal_limits,
+  },
 };
 
 interface P {

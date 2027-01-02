@@ -29,19 +29,3 @@ export async function saveActivityOriginalFile(
   });
   return true;
 }
-
-/** The name a downloaded file gets: the activity's date and name */
-export function originalFileName(
-  event: { name: string; startDate: Date },
-  fileType: string,
-): string {
-  const name =
-    event.name
-      .normalize('NFKD')
-      .replace(/[^\w\s-]/g, '')
-      .trim()
-      .replace(/\s+/g, '-')
-      .slice(0, 60) || 'activity';
-  const date = event.startDate.toISOString().slice(0, 10);
-  return `${date}-${name}.${fileType.toLowerCase()}`;
-}

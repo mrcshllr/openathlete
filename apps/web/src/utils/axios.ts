@@ -68,10 +68,10 @@ export const routes = {
     search: '/event/search',
     getEvent: (eventId: Event['eventId']) => `/event/${eventId}`,
     getEventStream: (eventId: Event['eventId']) => `/event/${eventId}/stream`,
-    getEventOriginalFile: (eventId: Event['eventId']) =>
-      `/event/${eventId}/original-file`,
     getEventGpx: (eventId: Event['eventId']) => `/event/${eventId}/gpx`,
     getEventFit: (eventId: Event['eventId']) => `/event/${eventId}/fit`,
+    getEventOriginalFile: (eventId: Event['eventId']) =>
+      `/event/${eventId}/original-file`,
     activityCorrections: (eventId: Event['eventId']) =>
       `/event/${eventId}/activity/corrections`,
     getEventWeather: (eventId: Event['eventId']) => `/event/${eventId}/weather`,
@@ -84,6 +84,10 @@ export const routes = {
     ) => `/event/${eventId}/related-activity/${activityId}`,
     unsetRelatedActivity: (eventId: Event['eventId']) =>
       `/event/${eventId}/related-activity`,
+    route: (eventId: Event['eventId']) => `/event/${eventId}/route`,
+    routeGpx: (eventId: Event['eventId']) => `/event/${eventId}/route/gpx`,
+    routeCandidates: (eventId: Event['eventId']) =>
+      `/event/${eventId}/route/candidates`,
     sessionDone: (eventId: Event['eventId']) => `/event/${eventId}/done`,
     getMyIcalCalendarSecret: '/event/ical/secret',
     getUnvalidatedSessions: (
@@ -191,6 +195,13 @@ export const routes = {
     all: '/workout-block',
     one: (id: number) => `/workout-block/${id}`,
   },
+  coachRoute: {
+    all: '/coach-route',
+    one: (id: number) => `/coach-route/${id}`,
+    gpx: '/coach-route/gpx',
+    run: '/coach-route/run',
+    runs: '/coach-route/runs',
+  },
   files: {
     uploadImage: '/files/images',
     get: (fileId: string) => `/files/${fileId}`,
@@ -247,6 +258,7 @@ export const routes = {
   metric: {
     getMetrics: '/metric',
     getLatestMetrics: '/metric/latest',
+    getRecentlyUpdatedMetrics: '/metric/recently-updated',
     heartRateSuggestion: '/metric/heart-rate-suggestion',
     getMetricHistory: (type: string) => `/metric/history/${type}`,
     calculateMetric: (type: string) => `/metric/calculate/${type}`,
@@ -495,6 +507,7 @@ export const routes = {
     history: '/training-load/history',
     weeklySummary: '/training-load/weekly-summary',
     days: '/training-load/days',
+    calendarSummary: '/training-load/calendar-summary',
     recalculate: '/training-load/recalculate',
   },
   subscription: {

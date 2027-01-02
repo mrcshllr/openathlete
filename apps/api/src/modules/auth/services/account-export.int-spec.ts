@@ -45,6 +45,7 @@ const EXPORTED_TABLES = [
   'coach_monitoring_episode',
   'coach_activity_alert_settings',
   'coach_note',
+  'coach_route',
   'coach_search_request',
   'coach_notebook',
   'custom_exercise',
@@ -58,6 +59,10 @@ const EXPORTED_TABLES = [
   'event_template',
   'lifecycle_email',
   'map_area',
+  'menstrual_day_log',
+  'menstrual_period',
+  'menstrual_settings',
+  'menstrual_share',
   'message',
   'provider_account',
   'questionnaire',
@@ -126,6 +131,10 @@ interface ExportDocument {
     sleepNights: unknown[];
     trainingZones: { values: unknown[] }[];
     injuries: unknown[];
+    menstrualSettings: unknown;
+    menstrualPeriods: unknown[];
+    menstrualDayLogs: unknown[];
+    menstrualShares: unknown[];
     cycles: { weeks: unknown[] }[];
     mapAreas: { name: string }[];
     watchMapSettings: { kind: string } | null;
@@ -139,11 +148,12 @@ interface ExportDocument {
   questionnaires: { title: string; questions: { label: string }[] }[];
   customExercises: { name: string }[];
   workoutBlocks: { name: string }[];
+  coachRoutes: { name: string; points: unknown }[];
   aiSettings: { keys: unknown[]; instructions: unknown[] };
   messages: unknown[];
   events: {
     eventId: number;
-    training?: { workout: { steps: unknown[] } };
+    training?: { workout: { steps: unknown[] }; route: unknown };
     activity?: { feedbackQuestions: unknown[]; stream?: unknown };
     questionnaire?: {
       answers: { valueNumber: number | null; question: { label: string } }[];
@@ -239,6 +249,16 @@ describe('AccountExportService (PostgreSQL)', () => {
     expect(data.workoutBlocks).toEqual([
       expect.objectContaining({ name: 'My warm-up' }),
     ]);
+    expect(data.coachRoutes).toEqual([
+      expect.objectContaining({
+        name: 'Heath loop',
+        sport: 'GRAVEL_RIDE',
+        points: [
+          [51.05, 13.73, 110],
+          [51.06, 13.74, null],
+        ],
+      }),
+    ]);
     expect(data.aiAssistant[0].messages[0].blocks[0].content).toBe('hi');
     // The notes the user wrote, never those their coach wrote about them
     expect(data.coachNotes.map((note) => note.title)).toEqual([
@@ -280,6 +300,13 @@ describe('AccountExportService (PostgreSQL)', () => {
     const training = data.events[0].training;
     expect(training).toMatchObject({ objectives: ['ENDURANCE', 'CLIMBING'] });
     expect(training?.workout.steps.length).toBeGreaterThan(0);
+    expect(training?.route).toMatchObject({
+      name: 'River loop',
+      points: [
+        [51.05, 13.73, 110],
+        [51.06, 13.74, null],
+      ],
+    });
     const activity = data.events[1].activity;
     expect(activity).toMatchObject({ distance: 10000, sport: 'RUNNING' });
     expect(activity?.feedbackQuestions).toHaveLength(1);
@@ -329,6 +356,35 @@ describe('AccountExportService (PostgreSQL)', () => {
     expect(coach.data.events.map((event) => event.eventId)).toEqual([
       3007, 3008,
     ]);
+  });
+
+  it('exports the menstrual cycle to the athlete, never to their coach', async () => {
+    const { data } = await exportOf(USER_ID);
+    expect(data.athlete.menstrualSettings).toMatchObject({
+      hormonalContraception: false,
+    });
+    expect(data.athlete.menstrualPeriods).toEqual([
+      expect.objectContaining({ startDate: '2026-01-02T00:00:00.000Z' }),
+    ]);
+    expect(data.athlete.menstrualDayLogs).toEqual([
+      expect.objectContaining({
+        flow: 'HEAVY',
+        symptoms: [{ symptom: 'CRAMPS', severity: 2 }],
+      }),
+    ]);
+    expect(data.athlete.menstrualShares).toEqual([
+      expect.objectContaining({ coach: { firstName: 'Co', lastName: 'Ach' } }),
+    ]);
+
+    // The coach has a tracking of their own, and only that one
+    const coach = await exportOf(COACH_USER_ID);
+    expect(coach.data.athlete.menstrualPeriods).toHaveLength(1);
+    expect(coach.data.athlete.menstrualDayLogs).toEqual([
+      expect.objectContaining({
+        symptoms: [{ symptom: 'HEADACHE', severity: 2 }],
+      }),
+    ]);
+    expect(coach.text).not.toContain('CRAMPS');
   });
 
   it('decides, for every table holding user data, whether it is exported', async () => {

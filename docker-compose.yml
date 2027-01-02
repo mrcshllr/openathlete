@@ -101,6 +101,10 @@ services:
       STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
       STRAVA_REDIRECT_URI: ${STRAVA_REDIRECT_URI:-}
       STRAVA_WEBHOOK_TOKEN: ${STRAVA_WEBHOOK_TOKEN:-}
+      CONCEPT2_CLIENT_ID: ${CONCEPT2_CLIENT_ID:-}
+      CONCEPT2_CLIENT_SECRET: ${CONCEPT2_CLIENT_SECRET:-}
+      CONCEPT2_REDIRECT_URI: ${CONCEPT2_REDIRECT_URI:-}
+      CONCEPT2_WEBHOOK_SECRET: ${CONCEPT2_WEBHOOK_SECRET:-}
       POLAR_CLIENT_ID: ${POLAR_CLIENT_ID:-}
       POLAR_CLIENT_SECRET: ${POLAR_CLIENT_SECRET:-}
       POLAR_REDIRECT_URI: ${POLAR_REDIRECT_URI:-}
@@ -128,6 +132,8 @@ services:
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       S3_REGION: ${S3_REGION:-}
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-}
+      # Original files of imported activities, in the same bucket (optional)
+      KEEP_ACTIVITY_FILES: ${KEEP_ACTIVITY_FILES:-}
 
       # Email (Resend, Brevo or SMTP, optional)
       RESEND_API_KEY: ${RESEND_API_KEY:-}
@@ -193,6 +199,7 @@ services:
 
       # Vector maps for the watch: empty reads the packages on GitHub
       MAP_PACKAGES_URL: ${MAP_PACKAGES_URL:-}
+      OPEN_METEO_GEOCODING_BASE_URL: ${OPEN_METEO_GEOCODING_BASE_URL:-}
 
       # Push notifications (optional)
       FIREBASE_FUNCTIONS_URL: ${FIREBASE_FUNCTIONS_URL:-}

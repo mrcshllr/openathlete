@@ -380,6 +380,9 @@ test('a year in review sums the year up, and shares only on demand', async ({
   await prepare(page, request, weeks(3, run));
   const problems = trackPageProblems(page);
   await open(page, 'view=review');
+  // The latest run is from yesterday: last year's, on 1 January
+  const year = new Date(Date.now() - 86_400_000).getFullYear();
+  await page.getByRole('tab', { name: String(year), exact: true }).click();
   const review = page.locator('[data-year-review]');
   await expect(review).toContainText('Longest streak');
   // Headless Chromium has no share sheet: the image is saved instead
@@ -447,6 +450,8 @@ for (const [locale, section] of [
   ['pl', 'Regularność'],
   ['nl', 'Regelmaat'],
   ['ja', '規則性'],
+  ['zh-Hant', '規律性'],
+  ['zh-Hans', '规律性'],
 ]) {
   test(`every statistics text exists in ${locale}`, async ({
     page,

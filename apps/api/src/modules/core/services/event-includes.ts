@@ -79,6 +79,9 @@ export const EVENT_INCLUDES = {
       rpe: true,
       carbsPerHour: true,
       stomachTrouble: true,
+      caloriesConsumed: true,
+      sweatLostMl: true,
+      fluidsIngestedMl: true,
       externalId: true,
       sport: true,
       provider: true,
@@ -99,6 +102,18 @@ export const EVENT_INCLUDES = {
           equipmentId: true,
           name: true,
           type: true,
+        },
+      },
+      equipmentAssignments: {
+        select: {
+          equipmentId: true,
+          equipment: {
+            select: {
+              equipmentId: true,
+              name: true,
+              type: true,
+            },
+          },
         },
       },
       segments: {
@@ -160,6 +175,19 @@ export const EVENT_INCLUDES = {
           status: true,
         },
       },
+    },
+  },
+};
+
+// Calendar cards use the activity summary, not the full personal-record or
+// segment payloads. The event detail endpoint keeps EVENT_INCLUDES.
+export const CALENDAR_EVENT_INCLUDES = {
+  ...EVENT_INCLUDES,
+  activity: {
+    select: {
+      ...EVENT_INCLUDES.activity.select,
+      records: false,
+      segments: false,
     },
   },
 };

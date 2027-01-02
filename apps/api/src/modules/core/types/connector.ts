@@ -1,5 +1,13 @@
 /** The digits, as a string, when a number would round it: see parseStravaJson */
 export type StravaId = number | string;
+export interface StravaLap {
+  name?: string;
+  start_date: string;
+  /** Seconds, pauses included */
+  elapsed_time: number;
+  moving_time?: number;
+  distance?: number;
+}
 
 export interface StravaSummaryActivity {
   id: StravaId;
@@ -48,6 +56,8 @@ export interface StravaSummaryActivity {
   manual: boolean;
   // Detailed activity only, 1-10; absent from the activity list
   perceived_exertion?: number | null;
+  // Detailed activity only
+  laps?: StravaLap[];
   private: boolean;
   flagged: boolean;
   gear_id: string;

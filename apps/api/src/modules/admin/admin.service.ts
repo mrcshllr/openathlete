@@ -133,12 +133,15 @@ export class AdminService {
         LEFT JOIN athlete a ON a.user_id = u.user_id
         LEFT JOIN LATERAL (
           SELECT count(*) AS activities, max(e.start_date) AS last_activity_at,
-            sum(coalesce(pg_column_size(ea.stream), 0) + coalesce(f.size, 0))
+            sum(coalesce(pg_column_size(ea.stream), 0)
+              + coalesce(octet_length(s.data), 0) + coalesce(f.size, 0))
               AS storage_bytes
           FROM event e
           LEFT JOIN event_activity ea ON ea.event_id = e.event_id
           LEFT JOIN event_activity_file f
             ON f.event_activity_id = ea.event_activity_id
+          LEFT JOIN activity_stream s
+            ON s.event_activity_id = ea.event_activity_id
           WHERE e.athlete_id = a.athlete_id AND e.type = 'ACTIVITY'
         ) act ON true
         LEFT JOIN LATERAL (

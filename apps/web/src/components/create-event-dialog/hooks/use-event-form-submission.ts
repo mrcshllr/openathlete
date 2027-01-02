@@ -24,8 +24,10 @@ import type {
 } from '@openathlete/shared';
 import { EVENT_TYPE } from '@openathlete/shared';
 
+import { useCalendarContext } from '../../calendar/hooks/use-calendar-context';
 import type { SeriesScope } from '../../calendar/series-scope-dialog';
 import { endOfLocalDateInput } from '../../calendar/utils/local-date';
+import { noticePeriods } from '../../calendar/utils/period-notice';
 import {
   type EventFormValues,
   withEquipmentId,
@@ -51,15 +53,23 @@ export function useEventFormSubmission(
   /** Editing a repeated session: asks whether the following ones change too */
   chooseSeriesScope?: () => Promise<SeriesScope | null>,
   onSaved?: (event: Event) => void,
+  /**
+   * Completes the saved sessions. Awaited in the mutations' own onSuccess: the
+   * copies of a repeated session are made after it, so they have it too.
+   */
+  complete?: (saved: Event[]) => Promise<void>,
 ) {
   const edit = 'event' in props;
   const create = 'type' in props && 'date' in props;
   const posthog = usePostHog();
+  const { cycles } = useCalendarContext();
   const queryClient = useQueryClient();
 
   const updateSeriesMutation = useUpdateEventSeriesMutation({
-    onSuccess: (updated) => {
+    onSuccess: async (updated) => {
+      await complete?.(updated);
       toast.success(m.series_updated({ count: updated.length }));
+      noticePeriods(updated, cycles);
       onClose();
     },
     onError: (error) => {
@@ -83,6 +93,8 @@ export function useEventFormSubmission(
         until: endOfLocalDateInput(until),
       });
       toast.success(m.repeat_done({ count: copies.length }));
+      // The form showed the first date only
+      noticePeriods(copies, cycles);
     } catch {
       toast.error(m.repeat_failed());
     }
@@ -125,7 +137,8 @@ export function useEventFormSubmission(
   });
 
   const createEventMutation = useCreateEventMutation({
-    onSuccess: (created, variables) => {
+    onSuccess: async (created, variables) => {
+      await complete?.([created]);
       posthog?.capture('event_created', { event_type: variables.type });
       toast.success(m.event_created_successfully());
       onSaved?.(created);
@@ -137,7 +150,8 @@ export function useEventFormSubmission(
   });
 
   const updateEventMutation = useUpdateEventMutation({
-    onSuccess: (updated, variables) => {
+    onSuccess: async (updated, variables) => {
+      await complete?.([updated]);
       posthog?.capture('event_updated', { event_type: variables.body.type });
       toast.success(m.event_updated_successfully());
       onSaved?.(updated);
@@ -240,6 +254,7 @@ export function useEventFormSubmission(
       updateEventMutation,
       createEventTemplateMutation,
       chooseSeriesScope,
+      cycles,
     ],
   );
 

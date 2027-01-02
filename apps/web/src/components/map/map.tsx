@@ -170,7 +170,14 @@ export function Map({
       {mapSport ? (
         <SportLayers sport={mapSport} polyline={polyline} noteSlot={noteSlot} />
       ) : (
-        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <TileLayer
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+          // OpenStreetMap answers requests without a Referer with a "403 Access
+          // blocked" tile. Set here, a stricter policy of the page or of a proxy
+          // in front of it does not remove the header
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
       )}
       <FitToSelection
         polylineBounds={polylineBounds}

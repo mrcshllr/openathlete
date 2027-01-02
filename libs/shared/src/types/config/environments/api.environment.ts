@@ -225,6 +225,28 @@ export const ApiEnvSchema = z
       .optional()
       .describe('Coros OAuth redirect URI. Defaults to APP_URL (optional)'),
 
+    // Concept2 OAuth (optional)
+    CONCEPT2_CLIENT_ID: z
+      .string()
+      .optional()
+      .describe('Concept2 OAuth client ID (optional)'),
+
+    CONCEPT2_CLIENT_SECRET: z
+      .string()
+      .optional()
+      .describe('Concept2 OAuth client secret (optional)'),
+
+    CONCEPT2_REDIRECT_URI: z
+      .string()
+      .url('CONCEPT2_REDIRECT_URI must be a valid URL')
+      .optional()
+      .describe('Concept2 OAuth redirect URI (optional)'),
+
+    CONCEPT2_WEBHOOK_SECRET: z
+      .string()
+      .optional()
+      .describe('Secret in the Concept2 webhook URL (optional)'),
+
     // Polar OAuth (optional)
     POLAR_CLIENT_ID: z
       .string()
@@ -685,6 +707,14 @@ export const ApiEnvSchema = z
         'Folder with the vector map packages the watch areas are cut from: an index alpen.json and the PMTiles files it names, on a server that answers range requests. Unset, the packages published with the code on GitHub',
       ),
 
+    OPEN_METEO_GEOCODING_BASE_URL: z
+      .string()
+      .url('OPEN_METEO_GEOCODING_BASE_URL must be a URL')
+      .optional()
+      .describe(
+        'Open-Meteo geocoder to ask for place names (/v1/search) instead of the public geocoding-api.open-meteo.com. It is its own host, so it does not follow OPEN_METEO_BASE_URL',
+      ),
+
     // Stripe (optional, required for subscription features)
     STRIPE_SECRET_KEY: z
       .string()
@@ -867,6 +897,16 @@ export const ApiEnvSchema = z
       .optional()
       .transform((val) => val === 'true')
       .describe('true for services that need path-style URLs, such as MinIO'),
+
+    // Apart from S3_*: a bucket set up for images must not start holding
+    // every activity after an update
+    KEEP_ACTIVITY_FILES: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((val) => val === 'true')
+      .describe(
+        'true to keep the original file (FIT, GPX, TCX) of each newly imported activity in the S3_* bucket. Default: off',
+      ),
 
     // Firebase
     FIREBASE_FUNCTIONS_URL: z

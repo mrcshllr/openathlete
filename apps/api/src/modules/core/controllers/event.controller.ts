@@ -7,6 +7,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   NotFoundException,
   Param,
@@ -17,6 +18,7 @@ import {
   Put,
   Query,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -308,12 +310,19 @@ export class EventController {
     status: 401,
     description: 'Unauthorized - invalid or missing authentication token',
   })
+  @ApiQuery({
+    name: 'calendarSummary',
+    type: Boolean,
+    required: false,
+    description: 'Omit activity records and segments for calendar list views.',
+  })
   getMyEvents(
     @JwtUser() user: AuthUser,
     @Query('coach') coach: string,
     @Query('athleteId') athleteId: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('calendarSummary') calendarSummary?: string,
   ) {
     return this.eventService.getMyEvents(
       user,
@@ -321,6 +330,7 @@ export class EventController {
       athleteId ? Number(athleteId) : undefined,
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
+      calendarSummary === 'true',
     );
   }
 
@@ -662,56 +672,6 @@ export class EventController {
 
   @UseGuards(AuthGuard('jwt'), UserTypeGuard)
   @ApiBearerAuth()
-  @Get(':eventId/original-file')
-  @Throttle(RATE_LIMITS.activityFile)
-  @ApiOperation({
-    summary: 'Download the original file of an activity',
-    description:
-      'The device file (FIT) an activity was imported from, as the provider served it. Kept for the activities imported from Suunto since this was added; the event carries `originalFile` when there is one. The athlete and their coaches can download it. Limited to 30 files a minute, like the GPX track. Uses CASL authorization to verify that the user has read access to the event.',
-  })
-  @ApiParam({
-    name: 'eventId',
-    type: Number,
-    description: 'ID of the activity event',
-    example: 1,
-  })
-  @ApiProduces('application/octet-stream')
-  @ApiResponse({
-    status: 200,
-    description: 'The file, as an attachment',
-    content: {
-      'application/octet-stream': {
-        schema: { type: 'string', format: 'binary' },
-      },
-    },
-  })
-  @ApiResponse({
-    status: 401,
-    description: 'Unauthorized - invalid or missing authentication token',
-  })
-  @ApiResponse({
-    status: 404,
-    description:
-      'Not found - event not found or not readable by the user, or no file kept for it',
-  })
-  async getEventOriginalFile(
-    @JwtUser() user: AuthUser,
-    @Param('eventId', ParseIntPipe) eventId: Event['eventId'],
-    @Res() res: Response,
-  ) {
-    const file = await this.eventService.getEventOriginalFile(user, eventId);
-    res.setHeader('Content-Type', 'application/octet-stream');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${file.fileName}"`,
-    );
-    // Private data: never from a shared cache
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.send(file.content);
-  }
-
-  @UseGuards(AuthGuard('jwt'), UserTypeGuard)
-  @ApiBearerAuth()
   @Get(':eventId/gpx')
   @Throttle(RATE_LIMITS.activityFile)
   @ApiOperation({
@@ -808,6 +768,48 @@ export class EventController {
     // Private data: never from a shared cache
     res.setHeader('Cache-Control', 'private, no-store');
     res.send(file.content);
+  }
+
+  @UseGuards(AuthGuard('jwt'), UserTypeGuard)
+  @ApiBearerAuth()
+  @Get(':eventId/original-file')
+  @Throttle(RATE_LIMITS.activityFile)
+  // Private data: never from a shared cache
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: 'Download the original file of an activity',
+    description:
+      'The file the activity was imported from (FIT, GPX or TCX), byte for byte, with everything the device recorded. Only on an instance that keeps them (`KEEP_ACTIVITY_FILES`), for activities imported since, and for activities from Suunto, kept in the database without it; `originalFileFormat` in the event says when there is one. Limited to 30 files a minute. Uses CASL authorization to verify that the user has read access to the event.',
+  })
+  @ApiParam({
+    name: 'eventId',
+    type: Number,
+    description: 'ID of the activity event',
+    example: 1,
+  })
+  @ApiProduces('application/octet-stream')
+  @ApiResponse({ status: 200, description: 'The file, as an attachment' })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - invalid or missing authentication token',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Not found - event not found or not readable by the user, or no original file',
+  })
+  @ApiResponse({ status: 429, description: 'Too many files requested' })
+  async getEventOriginalFile(
+    @JwtUser() user: AuthUser,
+    @Param('eventId', ParseIntPipe) eventId: Event['eventId'],
+  ): Promise<StreamableFile> {
+    const { body, size, fileName } =
+      await this.eventService.getEventOriginalFile(user, eventId);
+    return new StreamableFile(body, {
+      type: 'application/octet-stream',
+      disposition: `attachment; filename="${fileName}"`,
+      length: size,
+    });
   }
 
   @UseGuards(AuthGuard('jwt'), UserTypeGuard)

@@ -1,5 +1,5 @@
 import { useGetMyAthleteQuery } from '@/api/athlete';
-import { useGetMyEventsQuery } from '@/api/event';
+import { useCalendarEventsQuery } from '@/api/event/calendar-events.hooks';
 import { ActivityFeedbackDialog } from '@/components/activity-feedback/activity-feedback-dialog';
 import { findUnratedActivity } from '@/components/activity-feedback/unrated-activity';
 import { Calendar } from '@/components/calendar/calendar';
@@ -66,16 +66,13 @@ function OwnCalendar() {
     }
   }, [displayedMonth, isMobile]);
 
-  const { data, refetch, isPending } = useGetMyEventsQuery(
+  const { data, isPending } = useCalendarEventsQuery(
     undefined,
     undefined,
     startDate,
     endDate,
+    { cacheByMonth: !isMobile },
   );
-
-  useEffect(() => {
-    refetch();
-  }, [startDate, endDate, refetch]);
 
   useEffect(() => {
     // By task, an unrated session waits as a card on Today instead of

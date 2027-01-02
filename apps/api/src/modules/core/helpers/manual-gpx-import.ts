@@ -7,6 +7,7 @@ import {
   ActivityImportWarning,
   ActivityStream,
   SPORT_TYPE,
+  gpxSport,
 } from '@openathlete/shared';
 
 import { toNumber, toTimestamp } from './activity-parser.utils';
@@ -33,41 +34,7 @@ type GpxPoint = {
   time?: unknown;
   extensions?: Record<string, unknown>;
 };
-type GpxTrack = { type?: unknown; points?: GpxPoint[] };
-
-// <type> values written by Garmin, Strava, Komoot, Wahoo and others.
-const GPX_SPORTS: Record<string, SPORT_TYPE> = {
-  running: SPORT_TYPE.RUNNING,
-  run: SPORT_TYPE.RUNNING,
-  street_running: SPORT_TYPE.RUNNING,
-  track_running: SPORT_TYPE.RUNNING,
-  treadmill_running: SPORT_TYPE.RUNNING,
-  trail_running: SPORT_TYPE.TRAIL_RUNNING,
-  cycling: SPORT_TYPE.CYCLING,
-  biking: SPORT_TYPE.CYCLING,
-  ride: SPORT_TYPE.CYCLING,
-  road_biking: SPORT_TYPE.CYCLING,
-  road_cycling: SPORT_TYPE.CYCLING,
-  mountain_biking: SPORT_TYPE.MOUNTAIN_BIKE_RIDE,
-  mtb: SPORT_TYPE.MOUNTAIN_BIKE_RIDE,
-  gravel_cycling: SPORT_TYPE.GRAVEL_RIDE,
-  gravel_biking: SPORT_TYPE.GRAVEL_RIDE,
-  e_bike_ride: SPORT_TYPE.E_BIKE_RIDE,
-  hiking: SPORT_TYPE.HIKING,
-  hike: SPORT_TYPE.HIKING,
-  walking: SPORT_TYPE.WALK,
-  walk: SPORT_TYPE.WALK,
-  swimming: SPORT_TYPE.SWIMMING,
-  open_water_swimming: SPORT_TYPE.SWIMMING,
-  rowing: SPORT_TYPE.ROWING,
-  kayaking: SPORT_TYPE.KAYAKING,
-  cross_country_skiing: SPORT_TYPE.NORDIC_SKI,
-  backcountry_skiing: SPORT_TYPE.BACKCOUNTRY_SKI,
-  resort_skiing: SPORT_TYPE.ALPINE_SKI,
-  // Strava writes activity type numbers: 1 is a ride, 9 a run.
-  '1': SPORT_TYPE.CYCLING,
-  '9': SPORT_TYPE.RUNNING,
-};
+type GpxTrack = { name?: unknown; type?: unknown; points?: GpxPoint[] };
 
 /**
  * A sensor value from point extensions, by local name whatever the namespace
@@ -95,14 +62,22 @@ export function extensionValue(
   return null;
 }
 
-/** The sport a GPX track declares, if it is one we recognize. */
-export function gpxSport(type: unknown): SPORT_TYPE | undefined {
-  if (typeof type !== 'string' && typeof type !== 'number') return undefined;
-  const key = String(type)
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
-  return GPX_SPORTS[key];
+/** The tracks and planned routes of a GPX file */
+export function parseGpx(buffer: Buffer) {
+  try {
+    const [parsed, error] = parseGPXWithCustomParser(
+      buffer.toString('utf-8'),
+      (text) => new DOMParser().parseFromString(text, 'text/xml'),
+    );
+    if (error || !parsed) throw error;
+    return {
+      name: parsed.metadata?.name as unknown,
+      tracks: (parsed.tracks ?? []) as GpxTrack[],
+      routes: (parsed.routes ?? []) as GpxTrack[],
+    };
+  } catch {
+    throw new BadRequestException('GPX_INVALID');
+  }
 }
 
 /**
@@ -111,19 +86,7 @@ export function gpxSport(type: unknown): SPORT_TYPE | undefined {
  * computed from the track. `sport` overrides the sport the file declares.
  */
 export function prepareManualGpx(buffer: Buffer, sport?: SPORT_TYPE) {
-  let tracks: GpxTrack[];
-  let routes: unknown[];
-  try {
-    const [parsed, error] = parseGPXWithCustomParser(
-      buffer.toString('utf-8'),
-      (text) => new DOMParser().parseFromString(text, 'text/xml'),
-    );
-    if (error || !parsed) throw error;
-    tracks = (parsed.tracks ?? []) as GpxTrack[];
-    routes = parsed.routes ?? [];
-  } catch {
-    throw new BadRequestException('GPX_INVALID');
-  }
+  const { tracks, routes } = parseGpx(buffer);
   // The first track, all its segments. A route alone is a plan, not an activity.
   const track = tracks.find((item) => item.points?.length);
   if (!track) {

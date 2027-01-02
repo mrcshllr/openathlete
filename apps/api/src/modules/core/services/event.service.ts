@@ -26,7 +26,6 @@ import {
 import {
   ActivityStream,
   CompetitionByRefQuery,
-  CompressedActivityStream,
   CreateEventDto,
   DuplicateWorkoutDto,
   EVENT_TYPE,
@@ -41,7 +40,9 @@ import {
   mapWorkoutDtoToPrisma,
   readRecordingMetadata,
   startOfDay,
+  supportsCyclingAnalysis,
   updateWorkoutSchema,
+  wbalStream,
 } from '@openathlete/shared';
 
 import {
@@ -58,6 +59,7 @@ import { MessageThreadService } from 'src/modules/messages/services/message-thre
 import { MessageService } from 'src/modules/messages/services/message.service';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 import { QueueService } from 'src/modules/queue/queue.service';
+import { ActivityFileService } from 'src/modules/stored-files/activity-file.service';
 
 import { CoachActivityNoticeEvent } from '../../../events/coach-activity-notice.event';
 import { ProviderExportService } from '../../providers-sync/export.service';
@@ -68,19 +70,24 @@ import {
   garminSourceLabel,
   gpxFileName,
 } from '../helpers/activity-gpx';
-import { originalFileName } from '../helpers/activity-original-file';
-import {
-  reductActivityStreamToResolution,
-  uncompressActivityStream,
-} from '../helpers/activity-stream';
+import { reductActivityStreamToResolution } from '../helpers/activity-stream';
 import { OWN_SESSION, resolveStepsOrRefuse } from '../helpers/athlete-targets';
+import {
+  ensurePrimaryEquipmentPivot,
+  primaryEquipmentId,
+  setActivityEquipment,
+} from '../helpers/equipment-assignment';
+import { STREAM_SELECT, readStream } from '../helpers/stored-stream';
 import {
   PLANNED_LOAD_METRICS,
   PlannedWorkoutStep,
+  activityDayStart,
   estimatePlannedSessionTrimp,
   getHeartRateProfile,
 } from '../helpers/training-load';
-import { EVENT_INCLUDES } from './event-includes';
+import { routeCopy } from '../helpers/training-route';
+import { CALENDAR_EVENT_INCLUDES, EVENT_INCLUDES } from './event-includes';
+import { WbalService } from './wbal.service';
 import { WorkoutService } from './workout.service';
 
 type ComparableStep = PlannedWorkoutStep & {
@@ -128,6 +135,7 @@ export class EventService {
     private messageThreadService: MessageThreadService,
     private messageService: MessageService,
     private readonly providerExportService: ProviderExportService,
+    private readonly wbalService: WbalService,
     @Inject(forwardRef(() => WorkoutService))
     private workoutService: WorkoutService,
     @Optional()
@@ -137,6 +145,8 @@ export class EventService {
     private readonly calendarWebSocketService?: CalendarWebSocketService,
     @Optional()
     private readonly queueService?: QueueService,
+    @Optional()
+    private readonly activityFiles?: ActivityFileService,
   ) {}
 
   public prismaEventToEvent(
@@ -217,6 +227,7 @@ export class EventService {
     athleteId?: number,
     startDate?: Date,
     endDate?: Date,
+    calendarSummary = false,
   ) {
     if (isCoach) {
       user.athlete = null;
@@ -230,9 +241,12 @@ export class EventService {
       user.coachAthletes = undefined;
     }
 
-    return this.getEventsOfAthlete(user, startDate, endDate).then((events) =>
-      events.map((e) => this.prismaEventToEvent(e)),
-    );
+    return this.getEventsOfAthlete(
+      user,
+      startDate,
+      endDate,
+      calendarSummary,
+    ).then((events) => events.map((e) => this.prismaEventToEvent(e)));
   }
 
   async getUpcomingCompetitions(
@@ -405,49 +419,13 @@ export class EventService {
     const plannedSession = event.activity
       ? await this.getPlannedSessionOf(event.activity.eventActivityId)
       : null;
-    // Its size only: the bytes are read when the file is downloaded
-    const originalFile = event.activity
-      ? await this.prisma.eventActivityFile.findUnique({
-          where: { eventActivityId: event.activity.eventActivityId },
-          select: { fileType: true, size: true },
-        })
+    const originalFileFormat = event.activity
+      ? await this.activityFiles?.formatOf(eventId)
       : null;
     return {
       ...this.prismaEventToEvent(event),
       ...(plannedSession ? { plannedSession } : {}),
-      ...(originalFile ? { originalFile } : {}),
-    };
-  }
-
-  /**
-   * The device file an activity was imported from, for whoever may read the
-   * activity: the athlete, and their coach.
-   */
-  async getEventOriginalFile(user: AuthUser, eventId: Event['eventId']) {
-    const ability = await this.abilities.getFor({ user });
-
-    const event = await this.prisma.event.findFirst({
-      where: {
-        AND: [{ eventId: eventId }, accessibleBy(ability, 'read').Event],
-      },
-      select: {
-        name: true,
-        startDate: true,
-        activity: { select: { file: true } },
-      },
-    });
-
-    if (!event) {
-      throw new NotFoundException('Event not found');
-    }
-    const file = event.activity?.file;
-    if (!file) {
-      throw new NotFoundException('No original file for this activity');
-    }
-
-    return {
-      content: Buffer.from(file.content),
-      fileName: originalFileName(event, file.fileType),
+      ...(originalFileFormat ? { originalFileFormat } : {}),
     };
   }
 
@@ -467,7 +445,7 @@ export class EventService {
         activity: {
           select: {
             sport: true,
-            stream: true,
+            ...STREAM_SELECT,
             provider: true,
             deviceName: true,
           },
@@ -477,10 +455,9 @@ export class EventService {
     if (!event) {
       throw new NotFoundException('Event not found');
     }
-    const compressed = event.activity
-      ?.stream as CompressedActivityStream | null;
+    const stream = event.activity && (await readStream(event.activity));
     const gpx =
-      event.activity && compressed
+      event.activity && stream
         ? activityToGpx(
             {
               ...event,
@@ -491,7 +468,7 @@ export class EventService {
                   ? garminSourceLabel(event.activity.deviceName)
                   : null,
             },
-            uncompressActivityStream(compressed),
+            stream,
           )
         : null;
     if (!gpx) {
@@ -518,12 +495,19 @@ export class EventService {
         activity: {
           select: {
             sport: true,
-            stream: true,
+            ...STREAM_SELECT,
             provider: true,
             deviceName: true,
             distance: true,
             movingTime: true,
             elevationGain: true,
+            averageSpeed: true,
+            maxSpeed: true,
+            averageCadence: true,
+            maxWatts: true,
+            weightedAverageWatts: true,
+            kilojoules: true,
+            rpe: true,
             averageHeartrate: true,
             maxHeartrate: true,
             averageWatts: true,
@@ -535,9 +519,9 @@ export class EventService {
       throw new NotFoundException('Event not found');
     }
     const { activity } = event;
-    const compressed = activity?.stream as CompressedActivityStream | null;
+    const stream = activity && (await readStream(activity));
     const fit =
-      activity && compressed
+      activity && stream
         ? activityToFit(
             {
               ...activity,
@@ -550,13 +534,37 @@ export class EventService {
                   ? { name: activity.deviceName }
                   : null,
             },
-            uncompressActivityStream(compressed),
+            stream,
           )
         : null;
     if (!fit) {
       throw new NotFoundException('No recording for this activity');
     }
     return { content: Buffer.from(fit), fileName: fitFileName(event) };
+  }
+
+  /**
+   * The file an activity was imported from, byte for byte, for whoever may
+   * read the activity. Only when the instance kept it.
+   */
+  async getEventOriginalFile(user: AuthUser, eventId: Event['eventId']) {
+    const ability = await this.abilities.getFor({ user });
+    const event = await this.prisma.event.findFirst({
+      where: {
+        AND: [{ eventId }, accessibleBy(ability, 'read').Event],
+      },
+      select: { name: true, startDate: true },
+    });
+    if (!event || !this.activityFiles) {
+      throw new NotFoundException('Event not found');
+    }
+    const { body, format, size } = await this.activityFiles.open(eventId);
+    // Apart from the FIT and GPX the app writes itself
+    const fileName = fitFileName(event).replace(
+      /\.fit$/,
+      `-original.${format.toLowerCase()}`,
+    );
+    return { body, size, fileName };
   }
 
   /**
@@ -569,6 +577,7 @@ export class EventService {
       where: { relatedActivityId: eventActivityId },
       select: {
         eventId: true,
+        objectives: true,
         goalDuration: true,
         goalDistance: true,
         event: { select: { name: true } },
@@ -630,7 +639,12 @@ export class EventService {
     return event ? this.prismaEventToEvent(event) : null;
   }
 
-  async getEventsOfAthlete(user: AuthUser, startDate?: Date, endDate?: Date) {
+  async getEventsOfAthlete(
+    user: AuthUser,
+    startDate?: Date,
+    endDate?: Date,
+    calendarSummary = false,
+  ) {
     const ability = await this.abilities.getFor({ user });
 
     // Build date filter if dates are provided
@@ -673,7 +687,7 @@ export class EventService {
           dateFilter,
         ],
       },
-      include: EVENT_INCLUDES,
+      include: calendarSummary ? CALENDAR_EVENT_INCLUDES : EVENT_INCLUDES,
     });
   }
 
@@ -1105,6 +1119,10 @@ export class EventService {
       ...rest
     } = data;
     let endDate = requestedEndDate;
+    // Stashed equipment assignment, applied once the event update succeeded
+    let equipmentAssignment: number[] | undefined;
+    // Legacy single-equipment edit: swap ONLY the primary (see below)
+    let legacyPrimary: number | null | undefined;
 
     if ('workout' in rest) {
       delete rest.workout;
@@ -1118,15 +1136,61 @@ export class EventService {
             (event.endDate.getTime() - event.startDate.getTime()),
         );
       }
-      if ('equipmentId' in rest && rest.equipmentId != null) {
-        const equipment = await this.prisma.equipment.findFirst({
-          where: { equipmentId: rest.equipmentId, athleteId: event.athleteId! },
-        });
-        if (!equipment) {
-          throw new BadRequestException(
-            "The equipment does not belong to the activity's athlete",
-          );
+      // equipmentIds (every piece carried) replaces the whole assignment and
+      // wins over the legacy equipmentId slot; the legacy slot alone swaps
+      // ONLY the primary — the other pieces the activity carries stay
+      // attached (#266 review point 1: the web form only knows one slot, and
+      // editing it used to wipe chains and cassettes). Ownership of
+      // equipmentIds is validated here before the write (#336 minor), and
+      // re-checked (deduplicated) by the helper (#266 review point 9).
+      if ('equipmentIds' in rest) {
+        equipmentAssignment = (rest.equipmentIds as number[] | undefined) ?? [];
+        delete rest.equipmentIds;
+        // equipmentIds wins — the legacy slot is never written (review N1)
+        delete rest.equipmentId;
+        // Validate ownership BEFORE the write (#336 minor): setActivityEquipment
+        // runs after event.update, so a foreign id would 400 only after the
+        // rest of the edit had already persisted
+        if (equipmentAssignment.length > 0) {
+          const ownedAssignment = await this.prisma.equipment.findMany({
+            where: {
+              equipmentId: { in: equipmentAssignment },
+              athleteId: event.athleteId!,
+            },
+            select: { equipmentId: true },
+          });
+          const ownedIds = new Set(ownedAssignment.map((e) => e.equipmentId));
+          if (equipmentAssignment.some((id) => !ownedIds.has(id))) {
+            throw new BadRequestException(
+              "The equipment does not belong to the activity's athlete",
+            );
+          }
         }
+      } else if ('equipmentId' in rest) {
+        legacyPrimary = rest.equipmentId as number | null | undefined;
+        // Validate ownership BEFORE the column write: the FK only checks
+        // existence, and the pivot helper runs after the update — a foreign
+        // id must never reach event_activity.equipment_id (#266 review B1)
+        if (legacyPrimary != null) {
+          const ownedPrimary = await this.prisma.equipment.findFirst({
+            where: {
+              equipmentId: legacyPrimary,
+              athleteId: event.athleteId!,
+            },
+            select: { equipmentId: true, type: true },
+          });
+          if (!ownedPrimary) {
+            throw new BadRequestException(
+              "The equipment does not belong to the activity's athlete",
+            );
+          }
+          if (primaryEquipmentId([ownedPrimary]) === null) {
+            throw new BadRequestException(
+              'Only a bike or shoes can be the main equipment of an activity',
+            );
+          }
+        }
+        // equipmentId stays in `rest`: the normal update sets the column
       }
     }
     // Templates have no athlete: their targets are resolved once applied
@@ -1171,6 +1235,34 @@ export class EventService {
           : {}),
       },
     });
+
+    if (
+      equipmentAssignment !== undefined &&
+      event.activity?.eventActivityId &&
+      event.athleteId != null
+    ) {
+      await setActivityEquipment(
+        this.prisma,
+        event.athleteId,
+        event.activity.eventActivityId,
+        equipmentAssignment,
+      );
+    }
+    if (
+      legacyPrimary !== undefined &&
+      event.activity?.eventActivityId &&
+      event.athleteId != null
+    ) {
+      await ensurePrimaryEquipmentPivot(
+        this.prisma,
+        event.athleteId,
+        event.activity.eventActivityId,
+        legacyPrimary,
+        // Previous primary (legacy column before this update) so the pivot
+        // detaches it instead of leaving it to accrue distance (#336 blocker 2)
+        event.activity.equipmentId ?? null,
+      );
+    }
 
     // One sync per save: two listeners exporting the same workout at once
     // both create it on the device when it was never exported before
@@ -1539,49 +1631,57 @@ export class EventService {
       });
     }
 
-    // Workouts belong to the event's training (eventTrainingId is not the
-    // event id); deleting the training cascades to them
-    await this.prisma.providerWorkoutExport.deleteMany({
-      where: { workout: { eventTraining: { eventId } } },
-    });
-    await this.prisma.eventTraining.deleteMany({
-      where: { eventId: eventId },
-    });
-    await this.prisma.eventCompetition.deleteMany({
-      where: { eventId: eventId },
-    });
-    await this.prisma.eventNote.deleteMany({
-      where: { eventId: eventId },
-    });
-    // Answers cascade
-    await this.prisma.eventQuestionnaire.deleteMany({
-      where: { eventId: eventId },
-    });
-    await this.prisma.eventActivityWeather.deleteMany({
-      where: { eventActivity: { eventId: eventId } },
-    });
-    await this.prisma.eventActivityNormalizationFactor.deleteMany({
-      where: { normalization: { eventActivity: { eventId: eventId } } },
-    });
-    await this.prisma.eventActivityNormalization.deleteMany({
-      where: { eventActivity: { eventId: eventId } },
-    });
-    await this.prisma.record.deleteMany({
-      where: { eventActivity: { event: { eventId: eventId } } },
-    });
-    await this.prisma.activityFeedbackQuestion.deleteMany({
-      where: { activity: { eventId: eventId } },
-    });
-    await this.prisma.activityFeedbackEmbedding.deleteMany({
-      where: { activity: { eventId: eventId } },
-    });
-    await this.prisma.eventActivity.deleteMany({
-      where: { eventId: eventId },
-    });
+    // Before the rows: when the bucket fails, the activity stays whole
+    await this.activityFiles?.deleteObject(eventId);
 
-    const deletedEvent = await this.prisma.event.delete({
-      where: { eventId: eventId },
-    });
+    const deletedEvent = await this.prisma.$transaction(
+      async (tx) => {
+        // Workouts belong to the event's training (eventTrainingId is not the
+        // event id); deleting the training cascades to them
+        await tx.providerWorkoutExport.deleteMany({
+          where: { workout: { eventTraining: { eventId } } },
+        });
+        await tx.eventTraining.deleteMany({
+          where: { eventId: eventId },
+        });
+        await tx.eventCompetition.deleteMany({
+          where: { eventId: eventId },
+        });
+        await tx.eventNote.deleteMany({
+          where: { eventId: eventId },
+        });
+        // Answers cascade
+        await tx.eventQuestionnaire.deleteMany({
+          where: { eventId: eventId },
+        });
+        await tx.eventActivityWeather.deleteMany({
+          where: { eventActivity: { eventId: eventId } },
+        });
+        await tx.eventActivityNormalizationFactor.deleteMany({
+          where: { normalization: { eventActivity: { eventId: eventId } } },
+        });
+        await tx.eventActivityNormalization.deleteMany({
+          where: { eventActivity: { eventId: eventId } },
+        });
+        await tx.record.deleteMany({
+          where: { eventActivity: { event: { eventId: eventId } } },
+        });
+        await tx.activityFeedbackQuestion.deleteMany({
+          where: { activity: { eventId: eventId } },
+        });
+        await tx.activityFeedbackEmbedding.deleteMany({
+          where: { activity: { eventId: eventId } },
+        });
+        await tx.eventActivity.deleteMany({
+          where: { eventId: eventId },
+        });
+
+        return tx.event.delete({
+          where: { eventId: eventId },
+        });
+      },
+      { timeout: 30_000 },
+    );
 
     if (event.athleteId && notify) {
       this.calendarWebSocketService?.notifyWeeklyLoadUpdated(event.athleteId, {
@@ -1605,7 +1705,10 @@ export class EventService {
       where: {
         AND: [{ eventId: eventId }, accessibleBy(ability, 'read').Event],
       },
-      include: { activity: true },
+      include: {
+        activity: true,
+        athlete: { select: { user: { select: { timeZone: true } } } },
+      },
     });
 
     if (!event) {
@@ -1614,15 +1717,14 @@ export class EventService {
 
     const activity = await this.prisma.eventActivity.findUnique({
       where: { eventId: eventId },
-      select: { stream: true },
+      select: STREAM_SELECT,
     });
 
     if (!activity) {
       throw new NotFoundException('Activity not found');
     }
 
-    const compressedStream = activity.stream as CompressedActivityStream;
-    const stream = uncompressActivityStream(compressedStream);
+    const stream = await readStream(activity);
 
     if (!stream) {
       throw new NotFoundException('Stream not found');
@@ -1632,10 +1734,42 @@ export class EventService {
       ? keys
       : (Object.keys(stream) as (keyof ActivityStream)[]);
 
+    // W'bal on the fly: derived from `watts` + the athlete's entered CP/W' as of
+    // the event date (never stored, D5). Eligible on the pedal-powered cycling
+    // sports (gravel and mountain bike included, review non-blocking 3). A
+    // failure here must never break the stream response.
+    const watts = stream.watts;
+    const time = stream.time;
+    const athleteId = event.athleteId;
+    const sport = event.activity?.sport as unknown as SPORT_TYPE | undefined;
+    let wbal: number[] | null = null;
+    if (
+      selectedStreams.includes('wbal') &&
+      sport !== undefined &&
+      supportsCyclingAnalysis(sport, 'wbal') &&
+      watts &&
+      time &&
+      athleteId !== null
+    ) {
+      try {
+        // Metrics are dated by the athlete's day, not the UTC one
+        const params = await this.wbalService.getParameters(
+          athleteId,
+          activityDayStart(event.startDate, event.athlete?.user?.timeZone),
+        );
+        if (params) {
+          wbal = wbalStream(watts, params.cp, params.wPrime, time);
+        }
+      } catch (err) {
+        wbal = null;
+        this.logger.warn('Wbal stream computation failed:', err);
+      }
+    }
+
     const compressedStreams: Partial<ActivityStream> = {};
 
     for (const key of selectedStreams) {
-      const streamValue = stream[key];
+      const streamValue = key === 'wbal' ? wbal : stream[key];
       if (!streamValue) {
         continue;
       }
@@ -2026,6 +2160,20 @@ export class EventService {
         data: {
           eventTrainingId: duplicatedTraining.eventTrainingId,
           ...mapWorkoutDtoToPrisma({ steps }),
+        },
+      });
+    }
+
+    // Same athlete, same route. Not in duplicateEvent, which also makes the
+    // templates a club shares
+    const route = await this.prisma.trainingRoute.findFirst({
+      where: { training: { eventId } },
+    });
+    if (route) {
+      await this.prisma.trainingRoute.create({
+        data: {
+          ...routeCopy(route),
+          training: { connect: { eventId: duplicatedEvent.eventId } },
         },
       });
     }

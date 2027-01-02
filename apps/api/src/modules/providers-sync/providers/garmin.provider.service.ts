@@ -1,6 +1,6 @@
 import axios, { isAxiosError } from 'axios';
 import Redis from 'ioredis';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 import {
   BadRequestException,
@@ -25,11 +25,13 @@ import { ApiEnvSchemaType } from '@openathlete/shared';
 import { isRecentActivity } from 'src/common/constants/recent-activity.constant';
 import { streamUpdate } from 'src/modules/core/helpers/activity-corrections';
 import { fitRecordingFields } from 'src/modules/core/helpers/fit-recording-fields';
+import { ActivityFileService } from 'src/modules/stored-files/activity-file.service';
 
 import { ActivityFileParserService } from '../../core/helpers/activity-file-parser.service';
 import { compressActivityStream } from '../../core/helpers/activity-stream';
 import { buildFitActivityDetails } from '../../core/helpers/fit-activity-details';
 import {
+  extractGarminFitNutrition,
   extractGarminFitRpe,
   mapGarminActivityType,
 } from '../../core/helpers/garmin';
@@ -83,6 +85,7 @@ import {
   ProviderImportCapability,
 } from '../base';
 import { providerRedirectUri } from '../base/provider-urls';
+import { matchesWebhookSecret } from '../base/webhook-secret';
 import { GarminActivityNotSavedError } from '../errors/garmin-activity-not-saved.error';
 import { InvalidRefreshTokenError } from '../errors/invalid-refresh-token.error';
 import { ProviderRateLimitError } from '../errors/provider-rate-limit.error';
@@ -285,9 +288,12 @@ export function toImportedGarminActivity(
 }
 
 function activityMetrics(summary: GarminActivitySummary) {
+  // Garmin counts the steps of both feet; averageCadence counts one foot, as
+  // FIT files and streams do
+  const runCadence = summary.averageRunCadenceInStepsPerMinute;
   const cadence =
     summary.averageBikeCadenceInRoundsPerMinute ??
-    summary.averageRunCadenceInStepsPerMinute ??
+    (runCadence == null ? undefined : runCadence / 2) ??
     summary.averageSwimCadenceInStrokesPerMinute;
   return {
     distance: roundDistance(summary.distanceInMeters || 0),
@@ -335,6 +341,7 @@ export class GarminProviderService
     @Optional()
     @Inject(forwardRef(() => SleepNightService))
     private readonly sleepNights?: SleepNightService,
+    @Optional() private readonly files?: ActivityFileService,
   ) {
     super(prisma, configService);
   }
@@ -948,11 +955,7 @@ export class GarminProviderService
       );
       return false;
     }
-    if (!received) return false;
-    // Hashed first so the comparison takes the same time whatever the length
-    const digest = (value: string) =>
-      createHash('sha256').update(value).digest();
-    return timingSafeEqual(digest(received), digest(secret));
+    return matchesWebhookSecret(received, secret);
   }
 
   /**
@@ -1404,6 +1407,10 @@ export class GarminProviderService
     );
     const details = buildFitActivityDetails(parsed);
     const fitRpe = extractGarminFitRpe(parsed.fit?.sessions);
+    const fitNutrition = extractGarminFitNutrition(
+      parsed.fit?.sessions,
+      parsed.fit?.manufacturer,
+    );
     const { eventActivityId } = activity;
 
     await this.prisma.$transaction(async (tx) => {
@@ -1416,6 +1423,9 @@ export class GarminProviderService
           ...(activity.rpe == null && fitRpe !== undefined
             ? { rpe: fitRpe }
             : {}),
+          // Nutrition/hydration come from the Garmin FIT decode; the helper
+          // returns only the fields present, so absent ones stay null.
+          ...(fitNutrition ?? {}),
         },
       });
       if (details.segments.length > 0) {
@@ -1435,6 +1445,12 @@ export class GarminProviderService
         activity.eventId,
       );
     }
+    await this.files?.keep(eventActivityId, {
+      bytes: file,
+      format: fileType as 'FIT' | 'GPX',
+      source: ConnectorProvider.GARMIN,
+      parsed,
+    });
   }
 
   // ---------------------------------------------------------------------------

@@ -37,6 +37,12 @@ export const accountFixtureSql = [
   `INSERT INTO provider_account (provider, access_token, athlete_id, updated_at) VALUES ('GARMIN', 'token', 2001, ${now})`,
   `INSERT INTO provider_skipped_import (provider_account_id, external_id, sport) SELECT provider_account_id, 'skipped-walk', 'WALK' FROM provider_account WHERE athlete_id = 2001`,
   `INSERT INTO athlete_injury (location, pain_score, context, status, athlete_id, updated_at) VALUES ('knee', 0.3, 'ctx', 'STABLE', 2001, ${now})`,
+  // Menstrual tracking of both, each sharing with the other as their coach
+  `INSERT INTO menstrual_settings (athlete_id, enabled_at, hormonal_contraception, updated_at) VALUES (2001, ${now}, false, ${now}), (2002, ${now}, NULL, ${now})`,
+  `INSERT INTO menstrual_period (athlete_id, start_date, end_date, updated_at) VALUES (2001, '2026-01-02', '2026-01-06', ${now}), (2002, '2026-01-12', NULL, ${now})`,
+  `INSERT INTO menstrual_day_log (athlete_id, date, flow, updated_at) VALUES (2001, '2026-01-02', 'HEAVY', ${now}), (2002, '2026-01-12', 'LIGHT', ${now})`,
+  `INSERT INTO menstrual_day_symptom (menstrual_day_log_id, symptom, severity) SELECT menstrual_day_log_id, CASE athlete_id WHEN 2001 THEN 'CRAMPS' ELSE 'HEADACHE' END, 2 FROM menstrual_day_log`,
+  `INSERT INTO menstrual_share (athlete_id, coach_user_id) VALUES (2001, 1002), (2002, 1001)`,
 
   // Coaching relationships and invitations, in both directions
   `INSERT INTO coach_athlete (user_id, athlete_id, updated_at) VALUES (1002, 2001, ${now}), (1001, 2002, ${now})`,
@@ -71,6 +77,7 @@ export const accountFixtureSql = [
   // Planned training with a structured workout exported to a watch
   `INSERT INTO event (event_id, start_date, end_date, name, type, athlete_id, training_week_id, training_plan_id, updated_at) VALUES (3001, '2026-01-06', '2026-01-06', 'Intervals', 'TRAINING', 2001, 3903, 3901, ${now})`,
   `INSERT INTO event_training (event_training_id, event_id, sport) VALUES (3101, 3001, 'RUNNING')`,
+  `INSERT INTO training_route (name, distance, elevation_gain, points, recorded_at, event_training_id, updated_at) VALUES ('River loop', 10000, 100, '[[51.05, 13.73, 110], [51.06, 13.74, null]]', '2025-12-01', 3101, ${now})`,
   `INSERT INTO workout (workout_id, event_training_id, updated_at) VALUES (3201, 3101, ${now})`,
   `INSERT INTO workout_step (workout_step_id, workout_id, order_index, step_type, duration_type, updated_at) VALUES (3301, 3201, 0, 'WARMUP', 'TIME', ${now}), (3302, 3201, 1, 'REPEAT', 'OPEN', ${now})`,
   `INSERT INTO workout_repeat (workout_repeat_id, repetitions, step_id, updated_at) VALUES (3401, 5, 3302, ${now})`,
@@ -81,6 +88,9 @@ export const accountFixtureSql = [
   // Completed activity and everything computed from it
   `INSERT INTO event (event_id, start_date, end_date, name, type, athlete_id, updated_at) VALUES (3002, '2026-01-06', '2026-01-06', 'Run', 'ACTIVITY', 2001, ${now})`,
   `INSERT INTO event_activity (event_activity_id, event_id, equipment_id, distance, elevation_gain, external_id, average_speed, max_speed, moving_time, sport) VALUES (3501, 3002, 2101, 10000, 100, 'garmin-1', 3, 5, 3300, 'RUNNING')`,
+  `INSERT INTO activity_file (key, format, size, sha256, event_activity_id) VALUES ('activity-files/run', 'FIT', 100, 'fixture-sha256', 3501)`,
+  `INSERT INTO activity_tiles (event_activity_id, tiles, track) VALUES (3501, ARRAY[1], '_p~iF~ps|U')`,
+  `INSERT INTO event_activity_equipment (event_activity_id, equipment_id) VALUES (3501, 2101)`,
   `UPDATE event_training SET related_activity_id = 3501 WHERE event_training_id = 3101`,
   `INSERT INTO event_activity_normalization (event_activity_normalization_id, event_activity_id, updated_at) VALUES (3601, 3501, ${now})`,
   `INSERT INTO event_activity_normalization_factor (factor, time_seconds, percent, event_activity_normalization_id, updated_at) VALUES ('SLOPE', 10, 0.1, 3601, ${now})`,
@@ -98,6 +108,7 @@ export const accountFixtureSql = [
   // Personal API credentials/receipts are owned by each athlete and cascade.
   `INSERT INTO garmin_personal_connection (id, athlete_id, encrypted_credentials, updated_at) VALUES (8001, 2001, 'fixture-encrypted-personal-key', ${now}), (8002, 2002, 'coach-encrypted-personal-key', ${now})`,
   `INSERT INTO garmin_personal_item (connection_id, external_id, event_activity_id) VALUES (8001, 'personal-activity', 3501), (8002, 'coach-personal-activity', NULL)`,
+  `INSERT INTO garmin_personal_import_incident (connection_id, external_id, name, window_start, window_end, stage, reason) VALUES (8001, 'personal-activity', 'Run', '2026-01-01', '2026-01-02', 'import', 'invalid_response')`,
   `INSERT INTO garmin_personal_metric_day (connection_id, date, batch_id, version, queued_at, updated_at) VALUES (8001, '2026-01-01', 'fixture-health-batch', 1, ${now}, ${now}), (8002, '2026-01-01', 'coach-health-batch', 1, ${now}, ${now})`,
 
   // Competition and note
@@ -174,6 +185,7 @@ export const accountFixtureSql = [
   `INSERT INTO coach_search_request (sport, goal, language, format, budget, user_id, updated_at) VALUES ('RUNNING', 'First marathon', 'fr', 'REMOTE', 'UNKNOWN', 1001, ${now})`,
   `INSERT INTO custom_exercise (name, user_id, updated_at) VALUES ('Pistol squat', 1001, ${now}), ('Pistol squat', 1002, ${now})`,
   `INSERT INTO workout_block (name, sport, steps, user_id, updated_at) VALUES ('My warm-up', 'RUNNING', '[]', 1001, ${now}), ('My warm-up', 'RUNNING', '[]', 1002, ${now})`,
+  `INSERT INTO coach_route (name, sport, distance, elevation_gain, points, user_id, updated_at) VALUES ('Heath loop', 'GRAVEL_RIDE', 8000, 60, '[[51.05, 13.73, 110], [51.06, 13.74, null]]', 1001, ${now}), ('Heath loop', NULL, 8000, NULL, '[[51.05, 13.73, null], [51.06, 13.74, null]]', 1002, ${now})`,
   `INSERT INTO oauth_authorization_code (code_hash, redirect_uri, code_challenge, scopes, resource, expires_at, client_id, user_id) VALUES ('code-1', 'https://agent.example/callback', 'x', '{read}', 'https://api.example/mcp', now(), 'client-1', 1001)`,
 
   // Imports from other platforms: the athlete's own, the coach's into the

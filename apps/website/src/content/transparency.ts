@@ -1,6 +1,6 @@
 import type { SupportedLocale } from '@/utils/locales';
 
-import type { Feature } from '@openathlete/shared';
+import { Feature } from '@openathlete/shared';
 
 /**
  * Figures of the transparency page that are kept by hand. The revenue and
@@ -75,6 +75,51 @@ export interface ShippedItem {
  * feature ships: the page shows the latest six.
  */
 export const SHIPPED: readonly ShippedItem[] = [
+  {
+    date: '2026-12-28',
+    title: {
+      en: 'Tile Explorer and heatmap',
+      fr: 'Tile Explorer et carte de chaleur',
+      it: 'Tile Explorer e heatmap',
+      es: 'Tile Explorer y mapa de calor',
+      'pt-br': 'Tile Explorer e mapa de calor',
+      de: 'Tile Explorer und Heatmap',
+      pl: 'Tile Explorer i mapa cieplna',
+      nl: 'Tile Explorer en heatmap',
+    },
+    href: '/features',
+    feature: Feature.ACTIVITY_MAPS,
+  },
+  {
+    date: '2026-12-28',
+    title: {
+      en: 'Routes for planned runs and rides',
+      fr: 'Des parcours pour les courses et sorties vélo prévues',
+      it: 'Percorsi per le corse e le uscite in bici pianificate',
+      es: 'Rutas para las carreras y salidas en bici planificadas',
+      'pt-br': 'Percursos para corridas e pedais planejados',
+      de: 'Strecken für geplante Läufe und Radfahrten',
+      pl: 'Trasy zaplanowanych biegów i jazd rowerem',
+      nl: 'Routes voor geplande lopen en fietsritten',
+    },
+    href: '/features/training-calendar',
+    feature: Feature.TRAINING_ROUTES,
+  },
+  {
+    date: '2026-12-23',
+    title: {
+      en: 'Training plan library',
+      fr: "Bibliothèque de plans d'entraînement",
+      it: 'Libreria dei piani di allenamento',
+      es: 'Biblioteca de planes de entrenamiento',
+      'pt-br': 'Biblioteca de planos de treino',
+      de: 'Trainingsplan-Bibliothek',
+      pl: 'Biblioteka planów treningowych',
+      nl: 'Bibliotheek met trainingsplannen',
+    },
+    href: '/training-plans',
+    feature: Feature.TRAINING_PLANS,
+  },
   {
     date: '2026-11-18',
     title: {
