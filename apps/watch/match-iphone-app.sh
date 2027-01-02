@@ -14,9 +14,21 @@ if grep -qE '^(<<<<<<<|>>>>>>>)' "$iphone" "$watch"; then
   exit 1
 fi
 
+# The build settings to read from a project. In the iPhone project only those of
+# the app itself: its test target has an identifier of its own, and no team.
+settings() {
+  if [ "$1" != "$iphone" ]; then cat "$1"; return; fi
+  awk '
+    /isa = XCBuildConfiguration;/ { block = ""; app = 0 }
+    { block = block $0 "\n" }
+    /INFOPLIST_FILE = "?App\/Info\.plist"?;/ { app = 1 }
+    /^[[:space:]]*name = / { if (app) printf "%s", block; block = ""; app = 0 }
+  ' "$1"
+}
+
 # The distinct values of a build setting, one per line
 values() {
-  sed -nE "s/^[[:space:]]*$2 = \"?([^\";]*)\"?;\$/\1/p" "$1" | sort -u
+  settings "$1" | sed -nE "s/^[[:space:]]*$2 = \"?([^\";]*)\"?;\$/\1/p" | sort -u
 }
 
 one() {
