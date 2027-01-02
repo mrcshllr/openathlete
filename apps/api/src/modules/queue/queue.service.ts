@@ -60,6 +60,12 @@ export type PolarNotificationJobData =
   | { kind: 'sync'; providerAccountId: number }
   | { kind: 'metrics'; providerAccountId: number };
 
+export interface Concept2NotificationJobData {
+  providerAccountId: number;
+  userId: string;
+  resultId: string;
+}
+
 /** COROS has no webhooks: its activities and metrics are polled */
 export type CorosSyncJobData =
   | { kind: 'sync'; providerAccountId: number }
@@ -120,6 +126,12 @@ export interface TrainingLoadRecalcJobData {
    * enter their estimate, not the TRIMP of activities
    */
   plannedOnly?: boolean;
+  /**
+   * POWER_TSS of all an athlete's activities instead of TRIMP: setting,
+   * changing or removing an FTP invalidates what POWER_TSS was scored
+   * against (#256)
+   */
+  powerTss?: boolean;
 }
 
 /** Map tiles and lines of an athlete's history, for the statistics maps */
@@ -164,6 +176,8 @@ export class QueueService {
     private readonly suuntoNotificationQueue: Queue<SuuntoNotificationJobData>,
     @InjectQueue('polar-notification')
     private readonly polarNotificationQueue: Queue<PolarNotificationJobData>,
+    @InjectQueue('concept2-notification')
+    private readonly concept2NotificationQueue: Queue<Concept2NotificationJobData>,
     @InjectQueue('coros-sync')
     private readonly corosSyncQueue: Queue<CorosSyncJobData>,
     @InjectQueue('duplicate-activities')
@@ -243,6 +257,21 @@ export class QueueService {
     }
   }
 
+  /**
+   * The POWER_TSS of all an athlete's activities after their FTP changed.
+   * Same contract as addTrainingLoadRecalcJob: never throws, the metric is
+   * already saved when this runs.
+   */
+  async addTrainingLoadPowerTssRecalcJob(athleteId: number): Promise<void> {
+    try {
+      await this.queueTrainingLoadPowerTssRecalc(athleteId);
+    } catch (error) {
+      this.logger.error(
+        `Could not queue the POWER_TSS recalculation for athlete ${athleteId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
   /** Read-only progress for clients following metric imports and their derived loads. */
   async isTrainingLoadRecalculationPending(
     athleteId: number,
@@ -250,6 +279,8 @@ export class QueueService {
     const ids = [
       `training-load-recalc-${athleteId}`,
       `training-load-recalc-${athleteId}-next`,
+      `training-load-power-tss-recalc-${athleteId}`,
+      `training-load-power-tss-recalc-${athleteId}-next`,
     ];
     const states = await Promise.all(
       ids.map(async (id) => {
@@ -295,6 +326,35 @@ export class QueueService {
     await this.trainingLoadRecalcQueue.add(
       'recalc',
       plannedOnly ? { athleteId, plannedOnly } : { athleteId },
+      { jobId: ids[free], delay: 60_000 },
+    );
+  }
+
+  private async queueTrainingLoadPowerTssRecalc(
+    athleteId: number,
+  ): Promise<void> {
+    // Own ids: a POWER_TSS recalculation must not collapse with a TRIMP one,
+    // and a TRIMP run under way must not absorb it
+    const ids = [
+      `training-load-power-tss-recalc-${athleteId}`,
+      `training-load-power-tss-recalc-${athleteId}-next`,
+    ];
+    const jobs = await Promise.all(
+      ids.map((id) => this.trainingLoadRecalcQueue.getJob(id)),
+    );
+    const states = await Promise.all(jobs.map((job) => job?.getState()));
+    const pending = states.findIndex(
+      (state) => state === 'delayed' || state === 'waiting',
+    );
+    if (pending !== -1) return; // already queued: FTP changes collapse into one
+    // A run under way reads the values it started with: the other id queues
+    // the next one. A finished run only holds its id, which is taken over
+    const free = states.findIndex((state) => state !== 'active');
+    if (free === -1) return;
+    await jobs[free]?.remove();
+    await this.trainingLoadRecalcQueue.add(
+      'recalc',
+      { athleteId, powerTss: true },
       { jobId: ids[free], delay: 60_000 },
     );
   }
@@ -368,6 +428,14 @@ export class QueueService {
       { kind: 'exercise', providerAccountId, exerciseId },
       { jobId: `polar-exercise-${exerciseId}` },
     );
+  }
+
+  async addConcept2NotificationJob(
+    data: Concept2NotificationJobData,
+  ): Promise<void> {
+    await this.concept2NotificationQueue.add('result-added', data, {
+      jobId: `concept2-${data.providerAccountId}-${data.resultId}`,
+    });
   }
 
   async addPolarSyncJob(providerAccountId: number, delayMs = 0): Promise<void> {

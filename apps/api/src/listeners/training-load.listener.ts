@@ -4,8 +4,10 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { TrainingLoadCalculationType } from '@openathlete/database';
 
 import { ActivityImportedEvent } from 'src/events';
+import { streamChannels } from 'src/modules/core/helpers/stored-stream';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
+import { activityDayStart } from '../modules/core/helpers/training-load';
 import { TrainingLoadService } from '../modules/core/services/training-load.service';
 
 /**
@@ -39,9 +41,11 @@ export class TrainingLoadListener {
           eventActivityId: eventActivityId,
         },
         include: {
+          storedStream: true,
           event: {
             select: {
               athleteId: true,
+              startDate: true,
             },
           },
         },
@@ -69,6 +73,7 @@ export class TrainingLoadListener {
               firstName: true,
               lastName: true,
               roles: true,
+              timeZone: true,
             },
           },
         },
@@ -153,6 +158,43 @@ export class TrainingLoadListener {
         } else {
           this.logger.debug(
             `HR metrics (HR_MAX: ${!!hrMax}, HR_REST: ${!!hrRest}) not available for athlete ${athleteId}, skipping TRIMP calculations`,
+          );
+        }
+      }
+
+      // Calculate POWER_TSS only when the activity carries a device watts
+      // channel: POWER_TSS is scored from measured power only (#256), so a
+      // watts stream is required. Averages without one (no power meter,
+      // estimated power) are not scored and must not trigger a calculation —
+      // runs/swims have GPS/HR streams but no power, so gating on
+      // `stream != null` alone made every such import attempt an error.
+      const streamHasWatts = streamChannels(activity).includes('watts');
+      if (streamHasWatts) {
+        const ftp = await this.trainingLoadService.getFtp(
+          athleteId,
+          activity.sport,
+          activityDayStart(activity.event.startDate, athlete.user.timeZone),
+        );
+        if (ftp != null) {
+          try {
+            await this.trainingLoadService.calculateActivityLoad(
+              authUser,
+              eventId,
+              'POWER_TSS' as TrainingLoadCalculationType,
+            );
+            this.logger.log(
+              `✓ POWER_TSS training load calculated for activity ${eventActivityId}`,
+            );
+          } catch (error) {
+            const message =
+              error instanceof Error ? error.message : String(error);
+            this.logger.error(
+              `Failed to calculate POWER_TSS for activity ${eventActivityId}: ${message}`,
+            );
+          }
+        } else {
+          this.logger.debug(
+            `No FTP metric for sport ${activity.sport}, skipping POWER_TSS calculation for athlete ${athleteId}`,
           );
         }
       }

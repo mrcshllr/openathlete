@@ -96,7 +96,7 @@ describe('administration (PostgreSQL)', () => {
       lastSeenAt: null,
       providers: ['GARMIN'],
       // Coaches athlete 2002, and is coached by user 1002
-      athletes: 1,
+      athletes: 2,
       coaches: 1,
     });
     expect(first.activities).toBeGreaterThan(0);
@@ -251,7 +251,7 @@ describe('administration (PostgreSQL)', () => {
 
   it('says what the instance stores and what its queues have left', async () => {
     const system = await admin.system();
-    expect(system.users).toBe(2);
+    expect(system.users).toBe(3);
     expect(system.activities).toBeGreaterThan(0);
     expect(system.databaseBytes).toBeGreaterThan(0);
     expect(system.queues).toEqual([

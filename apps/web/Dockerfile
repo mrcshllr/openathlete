@@ -51,8 +51,8 @@ ARG VITE_SATELLITE_MAP
 ARG VITE_OUTDOOR_MAPS
 
 WORKDIR /app/apps/web
-# Node's default heap (about 2 GB on a small builder) runs out on World's bundle
-RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm build
+# More than 4 GB: the messages in 11 languages are a module each
+RUN NODE_OPTIONS=--max-old-space-size=6144 pnpm build
 
 # ---- Runtime stage ----
 FROM nginx:alpine AS runtime

@@ -38,6 +38,7 @@ import {
   MessageCircle,
   NotebookPen,
   PieChart,
+  Route,
   TrendingUp,
   User,
   Users,
@@ -104,6 +105,11 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
               url: getPath(['dashboard', 'plans']),
               icon: ClipboardList,
             },
+            {
+              title: m.coach_routes(),
+              url: getPath(['dashboard', 'routes']),
+              icon: Route,
+            },
             settings,
           ]
         : [
@@ -135,6 +141,12 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
               title: term.trainingPlans(),
               url: getPath(['dashboard', 'plans']),
               icon: ClipboardList,
+              spaces: ['COACH'] as UserRole[],
+            },
+            {
+              title: m.coach_routes(),
+              url: getPath(['dashboard', 'routes']),
+              icon: Route,
               spaces: ['COACH'] as UserRole[],
             },
           ];
@@ -264,6 +276,12 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         title: term.trainingPlans(),
         url: getPath(['dashboard', 'plans']),
         icon: ClipboardList,
+        spaces: ['ATHLETE'] as UserRole[],
+      },
+      {
+        title: m.coach_routes(),
+        url: getPath(['dashboard', 'routes']),
+        icon: Route,
         spaces: ['ATHLETE'] as UserRole[],
       },
       {

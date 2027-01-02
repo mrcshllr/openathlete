@@ -64,6 +64,8 @@ export enum Feature {
   ACTIVITY_MAPS = 'activity-maps',
   /** The library of training plans: saving a plan and applying it */
   TRAINING_PLANS = 'training-plans',
+  /** Planning a run or a ride on a route: of an earlier one, or one kept in My routes */
+  TRAINING_ROUTES = 'training-routes',
 }
 
 /** Who gets a feature once its early access is over */
@@ -272,7 +274,7 @@ export const FEATURES: Record<Feature, FeatureRule> = {
   // deploy: set it then
   [Feature.ACTIVITY_MAPS]: {
     perk: 'everyone',
-    earlyAccess: { since: '2026-12-20' },
+    earlyAccess: { since: '2026-12-28' },
     teaser: 'hidden',
     serverEnforced: true,
   },
@@ -282,6 +284,14 @@ export const FEATURES: Record<Feature, FeatureRule> = {
   [Feature.TRAINING_PLANS]: {
     perk: 'everyone',
     earlyAccess: { since: '2026-12-23' },
+    teaser: 'locked-entry',
+    serverEnforced: true,
+  },
+  // Choosing a route and keeping new ones. One already in a session or kept can
+  // always be seen and removed. `since` is the day of the deploy: set it then
+  [Feature.TRAINING_ROUTES]: {
+    perk: 'everyone',
+    earlyAccess: { since: '2026-12-28' },
     teaser: 'locked-entry',
     serverEnforced: true,
   },

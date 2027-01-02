@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { compressActivityStream } from 'src/modules/core/helpers/activity-stream';
+import { readStream } from 'src/modules/core/helpers/stored-stream';
 import { EVENT_INCLUDES } from 'src/modules/core/services/event-includes';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 
@@ -13,6 +15,8 @@ export const ACCOUNT_EXPORT_FORMAT = 'openathlete-export-v1';
 
 /** Events are read and written in batches so large accounts stream. */
 const EVENT_BATCH = 100;
+/** Up to 5,000 points each */
+const ROUTE_BATCH = 50;
 
 /**
  * Everything a user can take with them (GDPR right to data portability), as
@@ -324,6 +328,11 @@ export class AccountExportService {
         orderBy: { workoutBlockId: 'asc' },
       }),
     );
+    // The routes the user kept to plan for their athletes
+    sink.write('"coachRoutes":[');
+    await this.writeCoachRoutes(userId, sink);
+    sink.write('],');
+
     // What the images in notes and messages are; their ids are those the
     // texts reference
     write(
@@ -397,6 +406,46 @@ export class AccountExportService {
         trainingZones: { include: { values: true } },
         equipment: true,
         injuries: true,
+        // The athlete's alone: a coach's export never holds what was shared
+        // with them
+        menstrualSettings: {
+          select: {
+            enabledAt: true,
+            hormonalContraception: true,
+            aiEnabledAt: true,
+            alertsPausedSince: true,
+          },
+        },
+        menstrualPeriods: {
+          select: {
+            startDate: true,
+            endDate: true,
+            source: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+          orderBy: { startDate: 'asc' },
+        },
+        menstrualDayLogs: {
+          select: {
+            date: true,
+            flow: true,
+            symptoms: {
+              select: { symptom: true, severity: true },
+              orderBy: { symptom: 'asc' },
+            },
+            createdAt: true,
+            updatedAt: true,
+          },
+          orderBy: { date: 'asc' },
+        },
+        menstrualShares: {
+          select: {
+            grantedAt: true,
+            coach: { select: { firstName: true, lastName: true } },
+          },
+          orderBy: { grantedAt: 'asc' },
+        },
         availability: true,
         trainingPlans: true,
         cycles: { include: { weeks: true } },
@@ -411,6 +460,21 @@ export class AccountExportService {
             status: true,
             lastSyncedAt: true,
             createdAt: true,
+            incidents: {
+              select: {
+                externalId: true,
+                name: true,
+                windowStart: true,
+                windowEnd: true,
+                stage: true,
+                reason: true,
+                occurrences: true,
+                firstSeenAt: true,
+                lastSeenAt: true,
+                resolvedAt: true,
+              },
+              orderBy: { firstSeenAt: 'asc' },
+            },
           },
         },
         // Connection details only, never the OAuth tokens
@@ -620,6 +684,34 @@ export class AccountExportService {
     };
   }
 
+  /** The routes a user kept, as items of a JSON array already open */
+  private async writeCoachRoutes(userId: number, sink: ExportSink) {
+    let after = 0;
+    for (;;) {
+      const routes = await this.prisma.coachRoute.findMany({
+        where: { userId, coachRouteId: { gt: after } },
+        select: {
+          coachRouteId: true,
+          name: true,
+          sport: true,
+          distance: true,
+          elevationGain: true,
+          points: true,
+          source: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+        orderBy: { coachRouteId: 'asc' },
+        take: ROUTE_BATCH,
+      });
+      for (const { coachRouteId, ...route } of routes) {
+        sink.write(`${after ? ',' : ''}${JSON.stringify(route)}`);
+        after = coachRouteId;
+      }
+      if (routes.length < ROUTE_BATCH) return;
+    }
+  }
+
   /** The events of an athlete, as items of a JSON array already open */
   async writeEvents(
     athleteId: number,
@@ -636,6 +728,23 @@ export class AccountExportService {
         ...(cursor ? { skip: 1, cursor: { eventId: cursor } } : {}),
         include: {
           ...EVENT_INCLUDES,
+          training: {
+            include: {
+              ...EVENT_INCLUDES.training.include,
+              // The route planned for the session: the athlete or their coach
+              // put it there
+              route: {
+                select: {
+                  name: true,
+                  distance: true,
+                  elevationGain: true,
+                  points: true,
+                  source: true,
+                  recordedAt: true,
+                },
+              },
+            },
+          },
           // The athlete's answers, with the questions they answer
           questionnaire: {
             select: {
@@ -657,21 +766,30 @@ export class AccountExportService {
           },
           activity: {
             include: {
+              storedStream: true,
               feedbackQuestions: true,
               segments: true,
               weather: true,
+              // Pivot assignments — the source of truth for what an activity
+              // carries (#336 minor); the legacy equipmentId alone would miss
+              // the chains/cassettes attached via the pivot
+              equipmentAssignments: { include: { equipment: true } },
             },
           },
         },
       });
       for (const event of events) {
         const { activity } = event;
+        const stream =
+          activity && includeStreams ? await readStream(activity) : null;
         const exported = activity
           ? {
               ...event,
-              activity: includeStreams
-                ? activity
-                : { ...activity, stream: undefined },
+              activity: {
+                ...activity,
+                stream: stream ? compressActivityStream(stream) : undefined,
+                storedStream: undefined,
+              },
             }
           : event;
         sink.write(`${first ? '' : ','}${JSON.stringify(exported)}`);

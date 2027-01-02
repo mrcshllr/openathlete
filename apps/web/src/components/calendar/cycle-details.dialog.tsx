@@ -18,6 +18,7 @@ import {
   cycleKindIcon,
   cycleKindLabel,
   isUnavailableKind,
+  possibleSportsText,
 } from './utils/cycle-kind';
 
 interface P {
@@ -62,6 +63,7 @@ export function CycleDetailsDialog({ open, onClose, cycle, onEditCycle }: P) {
   const duration = differenceInCalendarDays(endDate, startDate) + 1;
   const weeks = Math.round(duration / 7);
 
+  const possibleSports = possibleSportsText(cycle);
   const KindIcon = cycleKindIcon[cycle.kind as CYCLE_KIND];
 
   return (
@@ -138,6 +140,12 @@ export function CycleDetailsDialog({ open, onClose, cycle, onEditCycle }: P) {
                 )}
               </div>
             </div>
+          )}
+
+          {possibleSports && (
+            <p className="text-sm font-medium" data-possible-sports>
+              {possibleSports}
+            </p>
           )}
 
           <Separator />

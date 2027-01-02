@@ -14,6 +14,7 @@ import {
   outranks,
   pickActivityToKeep,
 } from '../helpers/activity-duplicates';
+import { STREAM_SELECT, streamChannels } from '../helpers/stored-stream';
 import { EventService } from './event.service';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -152,6 +153,7 @@ export class ActivityDuplicateService {
       )
         continue;
       await this.moveAdditions(eventActivityId, copy.eventActivityId);
+      await this.moveOriginalFile(eventActivityId, [copy.eventActivityId]);
       await this.events.removeEvent(copy.eventId, { notify: false });
       removed++;
       this.logger.log(
@@ -168,9 +170,13 @@ export class ActivityDuplicateService {
   private async hasSeries(eventActivityId: number): Promise<boolean> {
     const activity = await this.prisma.eventActivity.findUnique({
       where: { eventActivityId },
-      select: { stream: true },
+      select: STREAM_SELECT,
     });
-    return Object.values((activity?.stream ?? {}) as object).some(Boolean);
+    if (!activity) return false;
+    // The JSON column wins when it is set, as in readStream()
+    return activity.stream !== null
+      ? Object.values(activity.stream as object).some(Boolean)
+      : streamChannels(activity).length > 0;
   }
 
   /**
@@ -238,6 +244,10 @@ export class ActivityDuplicateService {
     for (const group of groups) {
       const kept = pickActivityToKeep(group);
       const others = group.filter((activity) => activity !== kept);
+      await this.moveOriginalFile(
+        kept.eventActivityId,
+        others.map((activity) => activity.eventActivityId),
+      );
       for (const activity of others) {
         await this.moveAdditions(
           kept.eventActivityId,
@@ -261,10 +271,30 @@ export class ActivityDuplicateService {
     return { groups: groups.length, removed };
   }
 
+  /** The original file of a deleted copy moves to a kept one without any */
+  private async moveOriginalFile(keptId: number, copyIds: number[]) {
+    const files = await this.prisma.activityFile.findMany({
+      where: { eventActivityId: { in: [keptId, ...copyIds] } },
+      select: { activityFileId: true, eventActivityId: true },
+      // FIT first, as the enum declares them: it holds the most
+      orderBy: { format: 'asc' },
+    });
+    if (
+      files.length > 0 &&
+      !files.some((file) => file.eventActivityId === keptId)
+    ) {
+      await this.prisma.activityFile.update({
+        where: { activityFileId: files[0].activityFileId },
+        data: { eventActivityId: keptId },
+      });
+    }
+  }
+
   /**
    * What the athlete and their coach added to a copy about to be deleted
    * moves to the kept one, unless that has its own: the link to the planned
-   * session (which stays done) or race, comments, answers and notes.
+   * session (which stays done) or race, comments, answers, notes and
+   * equipment.
    */
   private async moveAdditions(keptId: number, copyId: number) {
     await this.prisma.$transaction(async (tx) => {
@@ -278,6 +308,8 @@ export class ActivityDuplicateService {
             stomachTrouble: true,
             isRace: true,
             equipmentId: true,
+            equipmentAssignments: { select: { equipmentId: true } },
+            databaseFile: { select: { eventActivityFileId: true } },
             feedbackSkipped: true,
             feedbackAnalyzedAt: true,
             strengthLog: true,
@@ -349,6 +381,20 @@ export class ActivityDuplicateService {
         where: { eventActivityId: copyId },
         data: { eventActivityId: keptId },
       });
+
+      if (
+        copy.equipmentAssignments.length > 0 &&
+        kept.equipmentAssignments.length === 0
+      )
+        await tx.eventActivityEquipment.updateMany({
+          where: { eventActivityId: copyId },
+          data: { eventActivityId: keptId },
+        });
+      if (copy.databaseFile && !kept.databaseFile)
+        await tx.eventActivityFile.update({
+          where: { eventActivityFileId: copy.databaseFile.eventActivityFileId },
+          data: { eventActivityId: keptId },
+        });
 
       await tx.eventActivity.update({
         where: { eventActivityId: keptId },

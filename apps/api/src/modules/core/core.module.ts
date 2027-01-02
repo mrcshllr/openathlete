@@ -15,6 +15,7 @@ import { ActivityFeedbackController } from './controllers/activity-feedback.cont
 import { AthleteController } from './controllers/athlete.controller';
 import { AvalancheBulletinController } from './controllers/avalanche-bulletin.controller';
 import { CoachNoteController } from './controllers/coach-note.controller';
+import { CoachRouteController } from './controllers/coach-route.controller';
 import { CoachController } from './controllers/coach.controller';
 import { CycleController } from './controllers/cycle.controller';
 import { EquipmentController } from './controllers/equipment.controller';
@@ -24,6 +25,7 @@ import { ExerciseController } from './controllers/exercise.controller';
 import { InjuryController } from './controllers/injury.controller';
 import { ManualFitImportController } from './controllers/manual-fit-import.controller';
 import { MapAreaController } from './controllers/map-area.controller';
+import { MenstrualCycleController } from './controllers/menstrual-cycle.controller';
 import { MetricController } from './controllers/metric.controller';
 import { MonitoringViewController } from './controllers/monitoring-view.controller';
 import { RaceCourseController } from './controllers/race-course.controller';
@@ -33,9 +35,11 @@ import { SleepNightController } from './controllers/sleep-night.controller';
 import { StatisticsController } from './controllers/statistics.controller';
 import { TrainingLoadController } from './controllers/training-load.controller';
 import { TrainingPlanController } from './controllers/training-plan.controller';
+import { TrainingRouteController } from './controllers/training-route.controller';
 import { TrainingZoneController } from './controllers/training-zone.controller';
 import { WatchController } from './controllers/watch.controller';
 import { WeatherForecastController } from './controllers/weather-forecast.controller';
+import { WeatherController } from './controllers/weather.controller';
 import { WorkoutBlockController } from './controllers/workout-block.controller';
 import { YearReviewController } from './controllers/year-review.controller';
 import { ActivityFileParserService } from './helpers/activity-file-parser.service';
@@ -55,8 +59,11 @@ import { AthleteSettingsService } from './services/athlete-settings.service';
 import { AthleteService } from './services/athlete.service';
 import { AvalancheBulletinService } from './services/avalanche/avalanche-bulletin.service';
 import { CalendarFeedService } from './services/calendar-feed.service';
+import { CalendarWeatherScheduler } from './services/calendar-weather.scheduler';
+import { CalendarWeatherService } from './services/calendar-weather.service';
 import { CoachGettingStartedService } from './services/coach-getting-started.service';
 import { CoachNoteService } from './services/coach-note.service';
+import { CoachRouteService } from './services/coach-route.service';
 import { CoachService } from './services/coach.service';
 import { ConnectNudgeService } from './services/connect-nudge.service';
 import { CustomExerciseService } from './services/custom-exercise.service';
@@ -76,6 +83,7 @@ import { MapAreaService } from './services/map-area/map-area.service';
 import { MapPackageService } from './services/map-area/map-package.service';
 import { MapPlaceService } from './services/map-area/map-place.service';
 import { RouteTerrainService } from './services/map-area/route-terrain.service';
+import { MenstrualCycleService } from './services/menstrual-cycle.service';
 import { MetricThresholdService } from './services/metric-threshold.service';
 import { MetricService } from './services/metric.service';
 import { MonitoringViewService } from './services/monitoring-view.service';
@@ -96,6 +104,7 @@ import {
 } from './services/race-course.service';
 import { RecordService } from './services/record.service';
 import { RouteMapService } from './services/route-map/route-map.service';
+import { RouteRunService } from './services/route-run.service';
 import { RouteService } from './services/route.service';
 import { RoutingService } from './services/routing.service';
 import { SleepNightService } from './services/sleep-night.service';
@@ -105,8 +114,10 @@ import { TileExplorerService } from './services/tile-explorer.service';
 import { TrainingCheckService } from './services/training-check.service';
 import { TrainingLoadService } from './services/training-load.service';
 import { TrainingPlanLibraryService } from './services/training-plan-library.service';
+import { TrainingRouteService } from './services/training-route.service';
 import { TrainingZoneService } from './services/training-zone.service';
 import { WatchService } from './services/watch.service';
+import { WbalService } from './services/wbal.service';
 import { OpenMeteoWeatherProvider } from './services/weather/providers/openmeteo.provider';
 import { WeatherForecastService } from './services/weather/weather-forecast.service';
 import { WeatherService } from './services/weather/weather.service';
@@ -128,6 +139,8 @@ import { YearReviewService } from './services/year-review.service';
     MonitoringViewController,
     ExerciseController,
     WorkoutBlockController,
+    TrainingRouteController,
+    CoachRouteController,
     ActivityDuplicatesController,
     ActivityFeedbackController,
     EventController,
@@ -141,6 +154,7 @@ import { YearReviewService } from './services/year-review.service';
     EquipmentController,
     CoachNoteController,
     InjuryController,
+    MenstrualCycleController,
     MetricController,
     SleepNightController,
     TrainingZoneController,
@@ -154,11 +168,15 @@ import { YearReviewService } from './services/year-review.service';
     WeatherForecastController,
     MapAreaController,
     WatchController,
+    WeatherController,
   ],
   providers: [
     LabTeaserService,
     CustomExerciseService,
     WorkoutBlockService,
+    TrainingRouteService,
+    RouteRunService,
+    CoachRouteService,
     StrengthSessionService,
     EventService,
     ActivityDuplicateService,
@@ -195,9 +213,11 @@ import { YearReviewService } from './services/year-review.service';
     TrainingCheckService,
     YearReviewService,
     RecordService,
+    WbalService,
     EquipmentService,
     CoachNoteService,
     InjuryService,
+    MenstrualCycleService,
     MetricService,
     SleepNightService,
     TrainingZoneService,
@@ -207,6 +227,8 @@ import { YearReviewService } from './services/year-review.service';
     TrainingPlanLibraryService,
     CycleService,
     WeatherService,
+    CalendarWeatherService,
+    CalendarWeatherScheduler,
     ActivityFeedbackService,
     CalendarFeedService,
     EventBulkService,

@@ -167,6 +167,7 @@ model User {
   coachSearchRequest        CoachSearchRequest?
   customExercises           CustomExercise[]
   workoutBlocks             WorkoutBlock[]
+  coachRoutes               CoachRoute[]
   clubMemberships           ClubMember[]
   ownedAthleteGroups        AthleteGroup[]
   athleteGroupStaff         AthleteGroupStaff[]
@@ -190,6 +191,7 @@ model User {
   referredBy                User?                        @relation("Referrals", fields: [referredById], references: [userId], onDelete: SetNull)
   referrals                 User[]                       @relation("Referrals")
   trainingPlanTemplates     TrainingPlanTemplate[]
+  menstrualShares           MenstrualShare[]
 
   // timestamps
   /// The last sign-in or session renewal, for the administrator's overview

@@ -12,7 +12,6 @@ import {
 
 import { Prisma } from '@openathlete/database';
 import {
-  CompressedActivityStream,
   GradeSpeed,
   MAX_PLAN_FADE,
   RaceCourseDto,
@@ -33,12 +32,12 @@ import { accessibleBy } from 'src/modules/auth/services/casl-prisma';
 import { PrismaService } from 'src/modules/prisma/services/prisma.service';
 import type { SuuntoProviderService } from 'src/modules/providers-sync/providers/suunto.provider.service';
 
-import { uncompressActivityStream } from '../helpers/activity-stream';
 import {
   StoredCourseProfile,
   courseFromGpx,
   courseToGpx,
 } from '../helpers/race-course';
+import { STREAM_SELECT, readStream } from '../helpers/stored-stream';
 
 export type CourseFile = { buffer: Buffer; size: number };
 
@@ -332,13 +331,12 @@ export class RaceCourseService {
     const race = await this.race(user, eventId, 'read');
     const linked = await this.prisma.eventCompetition.findUnique({
       where: { eventCompetitionId: race.eventCompetitionId },
-      select: { relatedActivity: { select: { stream: true } } },
+      select: { relatedActivity: { select: STREAM_SELECT } },
     });
-    const stored = linked?.relatedActivity?.stream;
-    if (!stored) return null;
-    const { time, distance, altitude, gap } = uncompressActivityStream(
-      stored as unknown as CompressedActivityStream,
-    );
+    const stream =
+      linked?.relatedActivity && (await readStream(linked.relatedActivity));
+    if (!stream) return null;
+    const { time, distance, altitude, gap } = stream;
     if (!time?.length || !distance?.length) return null;
     const course = race.course
       ? await this.toDto(race.athleteId, race.startDate, race.course)

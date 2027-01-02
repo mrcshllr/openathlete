@@ -58,6 +58,7 @@ export class EventAPI {
     athleteId?: number,
     startDate?: Date,
     endDate?: Date,
+    calendarSummary = false,
   ): Promise<Event[]> {
     const params: Record<string, unknown> = { coach: isCoach, athleteId };
 
@@ -67,6 +68,8 @@ export class EventAPI {
     if (endDate) {
       params.endDate = endDate.toISOString();
     }
+
+    if (calendarSummary) params.calendarSummary = true;
 
     const res = await client.get(routes.event.getMyEvents, { params });
     const data = res.data as Event[];
@@ -171,6 +174,14 @@ export class EventAPI {
     return res.data;
   }
 
+  /** The file an activity was imported from, as it came */
+  static async getEventOriginalFile(eventId: Event['eventId']): Promise<Blob> {
+    const res = await client.get(routes.event.getEventOriginalFile(eventId), {
+      responseType: 'blob',
+    });
+    return res.data;
+  }
+
   static async getEventStream(
     eventId: Event['eventId'],
     resolution: number,
@@ -178,14 +189,6 @@ export class EventAPI {
   ): Promise<ActivityStream> {
     const res = await client.get(routes.event.getEventStream(eventId), {
       params: { resolution, keys: keys?.join(',') },
-    });
-    return res.data;
-  }
-
-  /** The device file (FIT) the activity was imported from */
-  static async getEventOriginalFile(eventId: Event['eventId']): Promise<Blob> {
-    const res = await client.get(routes.event.getEventOriginalFile(eventId), {
-      responseType: 'blob',
     });
     return res.data;
   }

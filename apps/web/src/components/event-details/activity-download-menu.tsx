@@ -20,7 +20,6 @@ import {
   ACTIVITY_STREAM_KEYS,
   ACTIVITY_STREAM_RESOLUTION,
 } from './activity-stream-keys';
-import { originalFileName } from './original-file-name';
 
 /**
  * The downloads of an activity in one place: a FIT file, and the GPS track
@@ -46,7 +45,7 @@ export function ActivityDownloadMenu({
     !native,
   );
   const hasTrack = Boolean(stream?.latlng?.some((point) => point.length === 2));
-  const hasFile = Boolean(event.originalFile);
+  const hasFile = event.originalFileFormat === 'FIT';
   const hasRecording = Boolean(stream?.time?.length);
   const hasFit = hasFile || hasRecording;
   if (native || (!hasTrack && !hasFit)) return null;
@@ -85,7 +84,7 @@ export function ActivityDownloadMenu({
           onClick={() =>
             hasFile
               ? download(
-                  originalFileName(event),
+                  activityFileName(event, 'fit'),
                   () => EventAPI.getEventOriginalFile(event.eventId),
                   m.activity_original_file_failed,
                 )

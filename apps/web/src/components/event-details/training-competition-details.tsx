@@ -25,6 +25,7 @@ import {
   type Event,
   TrainingEvent,
   type WorkoutStepDto,
+  isRouteSport,
   normalizeWorkoutForCreate,
 } from '@openathlete/shared';
 
@@ -53,6 +54,8 @@ import {
 import { CompetitionInfo } from './competition-info';
 import { MarkDoneDialog } from './mark-done-dialog';
 import { RaceWeekSleepCard } from './race-week-sleep-card';
+import { TrainingRouteCard } from './training-route-card';
+import { WorkoutFitDownload } from './workout-fit-download';
 import { WorkoutZwoDownload } from './workout-zwo-download';
 
 interface P {
@@ -378,6 +381,16 @@ export function TrainingCompetitionDetails({ event }: P) {
         </CardContent>
       </Card>
     );
+  // A session in an athlete's calendar: a template has no activities to choose from
+  const route = isTraining &&
+    !!event.athleteId &&
+    isRouteSport((event as TrainingEvent).sport) && (
+      <TrainingRouteCard
+        key={event.eventId}
+        eventId={event.eventId}
+        sport={(event as TrainingEvent).sport}
+      />
+    );
   const facts = [
     event.goalDuration && {
       label: m.duration(),
@@ -443,10 +456,12 @@ export function TrainingCompetitionDetails({ event }: P) {
           {racePreparation}
           {description}
           {workout}
+          {route}
           {competition}
           {portal}
           {related}
           {isTraining && <SessionExplanation eventId={event.eventId} />}
+          {isTraining && <WorkoutFitDownload event={event} />}
           {isTraining && <WorkoutZwoDownload event={event} />}
           {(play || toMark) && (
             <div className="sticky -bottom-(--sheet-end) z-10 -mx-4 flex gap-2 border-t bg-background/90 px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))] backdrop-blur-xl [&>*]:flex-1">
@@ -468,6 +483,7 @@ export function TrainingCompetitionDetails({ event }: P) {
       ) : (
         <div className="space-y-4">
           {isTraining && <TrainingObjectives objectives={event.objectives} />}
+          {isTraining && <WorkoutFitDownload event={event} />}
           {isTraining && <WorkoutZwoDownload event={event} />}
           {isTraining && <SessionExplanation eventId={event.eventId} />}
           {portal}
@@ -480,6 +496,7 @@ export function TrainingCompetitionDetails({ event }: P) {
           {competition}
           {description}
           {workout}
+          {route}
         </div>
       )}
     </>

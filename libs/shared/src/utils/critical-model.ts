@@ -15,7 +15,12 @@ const RUNNING = new Set([SPORT_TYPE.RUNNING, SPORT_TYPE.TRAIL_RUNNING]);
 export interface CriticalFit extends CriticalModel {
   kind: 'speed' | 'power';
   /** The bests it was read from: metres for speed, seconds for power */
-  efforts: { distance: number | null; seconds: number }[];
+  efforts: {
+    distance: number | null;
+    seconds: number;
+    /** Metres for speed, joules for power */
+    work: number;
+  }[];
 }
 
 /**
@@ -44,6 +49,7 @@ export function criticalFit(
       efforts: criticalSpeedEfforts(efforts).map(({ distance, value }) => ({
         distance,
         seconds: value,
+        work: distance,
       })),
     };
   }
@@ -58,9 +64,10 @@ export function criticalFit(
     model && {
       kind: 'power',
       ...model,
-      efforts: criticalPowerEfforts(efforts).map(({ duration }) => ({
+      efforts: criticalPowerEfforts(efforts).map(({ duration, value }) => ({
         distance: null,
         seconds: duration,
+        work: value * duration,
       })),
     }
   );
