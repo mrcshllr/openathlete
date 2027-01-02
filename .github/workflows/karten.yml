@@ -99,14 +99,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Not "latest", and no version tag: this is no release of OpenAthlete
-          gh release view karten > /dev/null 2>&1 || gh release create karten \
-            --target "$GITHUB_SHA" --latest=false --prerelease --title 'Karten für die Watch-App' \
-            --notes-file selfhost/karten/release.md
-          gh release edit karten --notes-file selfhost/karten/release.md
-          # The list last: it names the size and checksum of the files
-          gh release upload karten --clobber "$RUNNER_TEMP/out"/*.pmtiles
-          gh release upload karten --clobber "$RUNNER_TEMP/out/$AREA.json"
+          selfhost/karten/publish.sh "$RUNNER_TEMP/out" "$AREA"
           {
             echo "### Karten: $AREA"
             jq -r '.packages[] | "- \(.name): Karte \(.map.bytes / 1e6 | round) MB, Höhen \(.height.bytes / 1e6 | round) MB"' "$RUNNER_TEMP/out/$AREA.json"
